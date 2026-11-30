@@ -46,7 +46,7 @@ This document specifies F5 and does not claim that the feature is implemented or
 16. Progress includes a simple **Mistakes over time** chart. It shows a small set of the learner's most common session mistakes and how often each one appeared in each recent week.
 17. A mistake is grouped using the existing session mistake identity: the pair of **what the learner said** and **the correction**, ignoring capitalization, accents, extra spaces, and formatting. The same mistake with different reasons is one group; the same correction for different things the learner said is a separate group.
 18. A repeated mistake row in the same box of the same question counts as **one appearance**, matching the existing Collections rule. The chart must use the same identity and appearance rules as Collections, not a separate approximation.
-19. The chart uses **session dates** to place appearances in weeks, because that is when the practice conversation happened. It includes mistakes from finished sessions, including archived ones, and excludes unfinished sessions.
+19. The chart uses each session's stored `session_date` to place appearances in weeks, because that is when the practice conversation happened. It includes mistakes from finished sessions, including archived ones, and excludes unfinished sessions.
 20. The chart shows up to a small number of common mistakes (initially five) across the recent weeks (initially six). They are the mistake groups with the most appearances across the displayed weeks, with ties following the existing Collections order. These starting numbers may be tuned after use without changing the meaning of the chart.
 21. When a session is edited, archived, restored, or deleted, the chart reflects its current mistake content on the next load. Deleting a finished session removes its mistake appearances; deleting an unfinished session changes nothing.
 22. Notebooks contribute **no mistake entries** to the chart. A notebook-only learner sees an honest empty state rather than invented mistakes.
@@ -55,12 +55,12 @@ This document specifies F5 and does not claim that the feature is implemented or
 
 ### Weekly summary and encouragement
 
-25. Progress includes a **weekly summary card**. It shows the current week when at least one finished session has its **session date** in that week; otherwise it shows the most recent week with a finished session, clearly labelled with the week it covers, so a learner returning after a gap still sees a meaningful summary.
+25. Progress includes a **weekly summary card**. It shows the current week when at least one finished session has its stored `session_date` in that week; otherwise it shows the most recent week with a finished session, clearly labelled with the week it covers, so a learner returning after a gap still sees a meaningful summary.
 26. The weekly summary reports the learner's real activity for that week, such as:
-    - finished sessions whose session date falls in that week, including archived ones;
+    - finished sessions whose stored `session_date` falls in that week, including archived ones;
     - words, phrases, and grammar points collected in sessions dated that week;
     - how many mistake appearances that week held compared with the previous week, when enough data exists, using the same mistake identity and session-date rules as the chart.
-27. The weekly summary uses **session dates** for its activity, content, and mistakes, and the learner's local calendar week. Practice days and the streak remain separate measures based on the date each conversation was completed.
+27. The weekly summary uses the stored `session_date` for its activity, content, and mistakes, and the learner's local calendar week. Practice days and the streak remain separate measures based on the date each conversation was completed.
 28. The summary must not call collected words “learned” or “mastered”, and must not claim mistakes were “fixed” unless the data actually supports that statement. It may celebrate what the learner did: sessions finished, words collected, phrases saved, or a recurring mistake appearing less often.
 29. The weekly summary offers one short **highlight** drawn from real data, for example the longest streak so far, the most sessions dated in a week, or a recurring mistake that appeared less often than the week before. It never invents a win.
 30. When there is not enough data for a comparison, the card shows the activity that does exist and uses encouraging wording without a false comparison.
@@ -103,10 +103,10 @@ This document specifies F5 and does not claim that the feature is implemented or
 ### Assumptions
 
 - The app is for **one learner** in this version. All progress belongs to that learner.
-- **Practice sessions** already provide sessions, questions, answers, feedback entries, session dates, finished state, archived state, and content counts.
+- **Practice sessions** already provide sessions, questions, answers, feedback entries, a stored session date, finished state, archived state, and content counts.
 - Content totals and the finished-session count come only from **finished** sessions. Archived finished sessions still count toward totals, the finished-session count, the mistakes chart, and the weekly summary. Unfinished sessions never add totals or sessions, but a complete conversation inside one still counts for practice days and the streak.
 - Progress totals can be higher than the content shown in Collections and Review, because archived sessions count in Progress while those features hide them. This is by design.
-- The **session date** is the day the practice conversation happened. The **completion date** is the moment a question first became a complete conversation, and the **finish date** is when the learner marked the session finished. Practice days and the streak use the completion date; mistake weeks and weekly content summaries use the session date.
+- The **session date** is the day the practice conversation happened. It is stored in `practice_sessions.session_date` and is the only value that decides a session's day: ordinary sessions set it when they are created, and an import may supply the original day there. `created_at` records when the row was saved and is only an audit timestamp and stable tie-breaker; it never stands in for the session date. The **completion date** is the moment a question first became a complete conversation, recorded in `practice_questions.completed_at`, and the **finish date** is when the learner marked the session finished. Practice days and the streak use the completion date; mistake weeks, weekly content summaries, Library date filters and cards, Collections provenance, review sources and deletion previews use the stored session date.
 - The learner's **local day** decides day and week boundaries, including around midnight and daylight-saving changes. A week starts on Monday.
 - **Collections** already defines session mistake identity, appearance counting, and the “Seen N times” rules. Progress reuses those rules rather than defining its own.
 - **Notebooks** supply no mistakes, questions, answers, natural versions, session dates, or finished sessions. Notebook entries do not change the session-derived measures.
@@ -119,7 +119,7 @@ This document specifies F5 and does not claim that the feature is implemented or
 
 ### Dependencies
 
-- **[Practice sessions](feature-Practice%20sessions%20%28copy%20and%20paste%20entry%29.md):** finished state, session date, finish date, archived state, content counts, and the source of all session-derived progress.
+- **[Practice sessions](feature-Practice%20sessions%20%28copy%20and%20paste%20entry%29.md):** finished state, stored session date, finish date, archived state, content counts, and the source of all session-derived progress.
 - **[Library](feature-F2%20Library%20of%20saved%20sessions.md):** archive, restore, delete, and the exact effect of deleting a finished session, including the deletion preview that must agree with Progress.
 - **[Collections](feature-F3-Personal%20collections.md):** session mistake identity, appearance counting, seen counts, and the distinction between collected content and mastery. Collections' “Learned” marks do not change Progress totals.
 - **[Review and re-practice](feature-F4-Review%20and%20re-practice.md):** daily, Review a bit more, and Quick review history, ratings, local-day handling, and the boundary that reviewing never extends the session-based streak. Saved custom attempts remain isolated.
@@ -145,8 +145,9 @@ This document specifies F5 and does not claim that the feature is implemented or
 - **A finished session archived or restored:** totals, session count, practice days, streak, and the mistakes chart do not change.
 - **A finished session edited:** totals and the mistakes chart reflect the current content on the next load, including mistakes added or removed. A conversation's completion date never moves.
 - **The same word or phrase in two finished sessions:** it counts once for each session in the content totals. Deleting one session lowers the totals by that session's contribution even though the same item remains elsewhere.
-- **A session finished after its conversations:** practice day and streak use each conversation's completion date; weekly content and mistake weeks use the session date.
-- **An imported session with an older date:** its content and mistakes sit in the week of its session date; its practice day sits on the day its conversation was completed.
+- **A session finished after its conversations:** practice day and streak use each conversation's completion date; weekly content and mistake weeks use the session's stored `session_date`.
+- **An imported session with an older date:** its stored `session_date` carries the original day, so its content and mistakes sit in that week and its Library card, Collections provenance, review sources and deletion preview show that day; its practice day still sits on the day its conversation was completed.
+- **A session saved later than its session date:** `created_at` records the save, but it does not move the stored session date in filters, ordering, week buckets or provenance.
 - **The same mistake in several sessions:** one chart series, with appearances counted under the existing mistake identity.
 - **The same mistake with different reasons:** one group, matching Collections.
 - **A repeated mistake row in one box:** counted once.
@@ -196,9 +197,9 @@ This describes the intended approach at a high level, using the agreed stack (La
 1. **Build on the existing progress calculation.** The app already has a progress reader that loads finished sessions, including archived ones, and a calculator that produces words, phrases, mistakes, grammar notes, practice days, and the current streak from a list of sessions and the moments their conversations were completed. Reuse those rules as the single source of truth so Progress, the Library deletion warning, and Home cannot disagree.
 2. **Replace the placeholder page with a real read model.** Keep the existing `/progress` address and main-navigation link. Replace the sample data with a server-side read query and an Inertia payload resource. Keep the page read-only: no writes, repairs, or task creation during rendering.
 3. **Add the missing session-derived measures.** Extend the existing progress result with the finished-session count and the longest streak, both worked out in the same calculator from the same practice-day set, plus any values the weekly summary needs. Derive them from the same progress result, not from a second tally. Home's streak and practice-day tiles read the same result.
-4. **Make day and week handling explicit.** Record the moment a question first becomes a complete conversation — an answer plus a non-empty natural version — once in `practice_questions.completed_at`, and never move it on a later edit. Use the learner's timezone for the local day of that moment and the Monday-based week. Practice days and streak use the completion moment; weekly content, mistake weeks, and the weekly summary use the session date. Keep this rule in one place and test midnight and daylight-saving boundaries.
-5. **Build the mistakes trend as a bounded read.** Read session mistake entries from finished sessions, including archived ones, group them with the shared mistake identity, and bucket appearances by the local week of the session date in the database, the same way Notebooks groups its review candidates. Select the top common mistakes there and return only their weekly counts plus a plain-text/table representation for accessibility. Do not load every entry or session into the page just to draw the chart.
-6. **Build the weekly summary from the same data.** Use the session-derived counts and the mistake trend for the week being summarised and the week before it. Show the current week when a finished session has its session date in it; otherwise show the most recent week with a finished session. Do not create a separate tally that can drift. Keep the wording honest: report sessions, collected content, and measured changes, not “mastery” or unsupported “fixed” claims.
+4. **Make day and week handling explicit.** Record the moment a question first becomes a complete conversation — an answer plus a non-empty natural version — once in `practice_questions.completed_at`, and never move it on a later edit. Store the day practice happened in `practice_sessions.session_date`: normal sessions set it at creation, and an import supplies the original day in the same column. Keep `created_at` as the row's audit timestamp and tie-breaker, never as a substitute for the session date. Use the learner's timezone for local day and Monday-based week boundaries, computed in the application and passed to the database as parameterised instants, so no database-server timezone function is needed. Practice days and streak use the completion moment; weekly content, mistake weeks, and the weekly summary use the stored session date. Keep this rule in one place and test midnight and daylight-saving boundaries.
+5. **Build the mistakes trend as a bounded read.** Read session mistake entries from finished sessions, including archived ones, group them with the shared mistake identity, and bucket appearances by the local week of the stored `session_date` in the database, the same way Notebooks groups its review candidates. Select the top common mistakes there and return only their weekly counts plus a plain-text/table representation for accessibility. Do not load every entry or session into the page just to draw the chart.
+6. **Build the weekly summary from the same data.** Use the session-derived counts and the mistake trend for the week being summarised and the week before it. Show the current week when a finished session has its stored `session_date` in it; otherwise show the most recent week with a finished session. Do not create a separate tally that can drift. Keep the wording honest: report sessions, collected content, and measured changes, not “mastery” or unsupported “fixed” claims.
 7. **Choose the highlight from real measures.** The longest streak can be calculated from the practice-day set. A weekly or mistake highlight must be backed by the same data. When the data cannot support a highlight, show the activity that exists without inventing a win.
 8. **Add a separate review-activity area.** Add a read query over the started review sittings and their ratings — daily, Review a bit more, and Quick — producing items practised, review days, and reviews finished, and expose them as their own payload area. Keep it visually and conceptually separate from session-content totals and the streak. The Quick chooser's sittings are stored as reviews marked custom by the Review feature, which is not a saved F13 review; saved attempts keep their ratings on their own attempt records. Read the review sittings and their ratings directly, so saved attempts cannot leak in and a flag name is never mistaken for the distinction.
 9. **Respect scoped review sources.** Review activity must use the same scoped identities as Review and Collections, so a notebook word and a same-spelling session word stay separate. Do not guess a source from text.
@@ -252,16 +253,17 @@ These steps are ordered so each one leaves a usable, reviewable piece of Progres
 - Mistakes from finished, non-archived and archived sessions appear; unfinished sessions never appear.
 - Notebooks contribute no mistake rows, and a notebook-only learner sees an honest empty state.
 - The same word or phrase in a notebook does not create a mistake series or change the chart.
-- Mistakes are bucketed by the local week of the session date, including sessions near midnight and daylight-saving changes.
+- Mistakes are bucketed by the local week of the stored `session_date`, including sessions near midnight and daylight-saving changes.
+- An older-dated session imported today puts its mistakes and weekly content in the week of its stored `session_date`, while its practice day stays on the completion moment.
 - Editing a finished session updates its mistake appearances on the next load.
 - Archiving or restoring a finished session leaves the chart unchanged.
 - Deleting a finished session removes its mistake appearances; deleting an unfinished session changes nothing.
 - With no mistakes, the page shows an honest empty state and does not draw a fake downward trend.
 - With only one week of mistake data, the page shows that week and explains that a trend needs more weeks.
 - The chart has a plain-text summary and an accessible table or list with the same values.
-- The weekly summary shows the current week when a finished session has its session date in it, and otherwise shows the most recent week with a finished session, clearly labelled with the week it covers.
+- The weekly summary shows the current week when a finished session has its stored `session_date` in it, and otherwise shows the most recent week with a finished session, clearly labelled with the week it covers.
 - The weekly summary reports finished sessions dated in that week, including archived ones, plus collected words, phrases, and grammar points, accurately.
-- Weekly content and mistake comparisons use the session date; practice days and streak continue to use the date each conversation was completed.
+- Weekly content and mistake comparisons use the stored `session_date`; practice days and streak continue to use `practice_questions.completed_at`.
 - The summary does not describe collected content as “learned” or “mastered”, and does not claim mistakes were “fixed” without supporting data.
 - When there is not enough data for a comparison, the summary shows the activity that exists and avoids a false comparison.
 - The highlight is drawn from real data, such as the longest streak so far or a mistake appearing less often, and is not fabricated.
@@ -341,6 +343,7 @@ These steps are ordered so each one leaves a usable, reviewable piece of Progres
 - Completing a daily or Quick review changes no session-derived measure or streak.
 - Completing a saved custom review changes nothing on Progress or on the Daily activity card.
 - The Library deletion warning and Progress show the same session-derived totals and streak after a deletion.
+- An older-dated imported session shows one consistent stored session date in the chart, the weekly summary, Library filters and cards, Collections provenance, review sources and the deletion preview, while practice days and streak stay on the completion moments.
 - Home and Progress show the same session-based streak and practice days.
 - Opening Progress or Home performs no writes, and no sample progress values remain on Progress or Home.
 - Existing session, Library, Collections, Review, Notebooks, and Custom reviews behaviour is unchanged; Home changes only in its streak and practice-day tiles and the new Daily activity card.

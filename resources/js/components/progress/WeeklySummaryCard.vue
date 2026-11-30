@@ -81,7 +81,8 @@ const highlightText = computed(() => {
 
     switch (highlight.kind) {
         case 'mistake_easing':
-            return `A recurring mistake appeared ${plural(highlight.current, 'time', 'times')} ${period.value}, down from ${plural(highlight.previous, 'time', 'times')} the week before.`;
+            // These are the week's totals across all mistakes, not one mistake.
+            return `Mistakes appeared ${plural(highlight.current, 'time', 'times')} ${period.value}, down from ${plural(highlight.previous, 'time', 'times')} the week before.`;
         case 'longest_streak':
             return `Your longest streak so far is ${plural(highlight.days, 'day', 'days')}.`;
         case 'busiest_week':

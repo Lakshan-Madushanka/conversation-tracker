@@ -235,6 +235,28 @@ describe('the Progress page', () => {
         expect(chart.find('table').text()).toContain('Total');
     });
 
+    it('keeps the screen-reader table out of the page width', () => {
+        const table = page().findComponent(MistakesChart).find('table');
+
+        expect(table.classes()).not.toContain('sr-only');
+        expect(table.element.parentElement?.classList.contains('sr-only')).toBe(
+            true,
+        );
+    });
+
+    it('labels each chart column with the week it covers', () => {
+        const chart = page().findComponent(MistakesChart);
+        const lastWeek = chart.find('[data-week="2026-10-26"]');
+
+        expect(lastWeek.text().replace(/\s+/g, ' ').trim()).toBe(
+            '26 Oct– 1 Nov',
+        );
+        expect(lastWeek.attributes('title')).toBe('26 October–1 November 2026');
+        expect(chart.find('[data-week="2026-09-21"]').text()).toContain(
+            '27 Sep',
+        );
+    });
+
     it('says plainly when there are no mistakes at all', () => {
         const chart = page({ mistakes: emptyMistakes() }).findComponent(
             MistakesChart,
@@ -336,8 +358,9 @@ describe('the Progress page', () => {
         }).findComponent(WeeklySummaryCard);
 
         expect(card.text()).toContain(
-            'A recurring mistake appeared 2 times this week, down from 4 times the week before.',
+            'Mistakes appeared 2 times this week, down from 4 times the week before.',
         );
+        expect(card.text()).not.toContain('recurring mistake');
         expect(card.text()).not.toContain('longest streak');
     });
 

@@ -28,6 +28,37 @@ function barHeight(count: number): string {
     return `${Math.round((count / tallest.value) * 100)}%`;
 }
 
+/** Abbreviated months, in the same English the server's week labels use. */
+const monthFormat = new Intl.DateTimeFormat('en-GB', {
+    month: 'short',
+    timeZone: 'UTC',
+});
+
+/**
+ * The Monday and Sunday of a week, read from its `Y-m-d` key. The key is a
+ * calendar date in the learner's zone, so UTC formatting keeps those dates
+ * exactly as they were sent instead of shifting them through the browser's
+ * own time zone.
+ */
+function weekRange(key: string): [string, string] {
+    const [year, month, day] = key.split('-').map(Number);
+    const monday = new Date(Date.UTC(year, month - 1, day));
+    const sunday = new Date(Date.UTC(year, month - 1, day + 6));
+
+    return [
+        `${monday.getUTCDate()} ${monthFormat.format(monday)}`,
+        `${sunday.getUTCDate()} ${monthFormat.format(sunday)}`,
+    ];
+}
+
+/** The weeks to draw, with a readable range for each column. */
+const chartWeeks = computed(() =>
+    props.mistakes.weeks.map((week) => ({
+        ...week,
+        range: weekRange(week.key),
+    })),
+);
+
 /** What was said and its correction, in the order the learner reads it. */
 function mistakeText(series: ProgressMistakeSeries): string {
     const said = series.said.trim();
@@ -91,11 +122,14 @@ const emptyMessage = computed(() => {
 
                 <div class="mt-4 grid grid-cols-6 gap-1" aria-hidden="true">
                     <div
-                        v-for="week in mistakes.weeks"
+                        v-for="week in chartWeeks"
                         :key="week.key"
-                        class="truncate text-center text-[10px] text-muted-foreground"
+                        :data-week="week.key"
+                        :title="week.label"
+                        class="flex flex-wrap justify-center text-center text-[10px] leading-tight text-muted-foreground"
                     >
-                        {{ week.short_label }} 
+                        <span class="block">{{ week.range[0] }} </span>
+                        <span class="block">– {{ week.range[1] }}</span>
                     </div>
                 </div>
 
@@ -137,37 +171,47 @@ const emptyMessage = computed(() => {
                     </li>
                 </ul>
 
-                <!-- The same values as plain text for screen readers. -->
-                <table class="sr-only">
-                    <caption>
-                        Mistake appearances by week
-                    </caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Mistake</th>
-                            <th
-                                v-for="week in mistakes.weeks"
-                                :key="week.key"
-                                scope="col"
+                <!--
+                    The same values as plain text for screen readers. The
+                    wrapper is hidden, not the table: a table's minimum width
+                    ignores `width: 1px`, so hiding the table itself still adds
+                    its full width to the document and creates a scrollbar.
+                -->
+                <div class="sr-only">
+                    <table>
+                        <caption>
+                            Mistake appearances by week
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Mistake</th>
+                                <th
+                                    v-for="week in mistakes.weeks"
+                                    :key="week.key"
+                                    scope="col"
+                                >
+                                    {{ week.label }}
+                                </th>
+                                <th scope="col">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="series in mistakes.series"
+                                :key="series.key"
                             >
-                                {{ week.label }}
-                            </th>
-                            <th scope="col">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="series in mistakes.series" :key="series.key">
-                            <th scope="row">{{ mistakeText(series) }}</th>
-                            <td
-                                v-for="(count, index) in series.weeks"
-                                :key="index"
-                            >
-                                {{ count }}
-                            </td>
-                            <td>{{ series.total }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                                <th scope="row">{{ mistakeText(series) }}</th>
+                                <td
+                                    v-for="(count, index) in series.weeks"
+                                    :key="index"
+                                >
+                                    {{ count }}
+                                </td>
+                                <td>{{ series.total }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </template>
 
             <p v-else class="text-sm text-muted-foreground">

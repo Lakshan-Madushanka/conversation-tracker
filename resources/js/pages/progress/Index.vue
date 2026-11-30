@@ -9,6 +9,8 @@ import {
     MessageSquareIcon,
     TypeIcon,
 } from '@lucide/vue';
+import MistakesChart from '@/components/progress/MistakesChart.vue';
+import WeeklySummaryCard from '@/components/progress/WeeklySummaryCard.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatTile from '@/components/StatTile.vue';
 import { Button } from '@/components/ui/button';
@@ -21,12 +23,20 @@ import {
 } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { create as sessionsCreate } from '@/routes/sessions';
-import type { ProgressNumbers } from '@/types';
+import type {
+    ProgressHighlight,
+    ProgressMistakes,
+    ProgressNumbers,
+    ProgressWeeklySummary,
+} from '@/types';
 
 defineOptions({ layout: AppLayout });
 
 const props = defineProps<{
     progress: ProgressNumbers;
+    mistakes: ProgressMistakes;
+    weekly_summary: ProgressWeeklySummary | null;
+    highlight: ProgressHighlight | null;
 }>();
 
 function dayCount(value: number): string {
@@ -37,6 +47,11 @@ const streakHint = computed(() =>
     props.progress.current_streak === 0
         ? 'Complete a conversation to begin'
         : 'Practice days in a row',
+);
+
+/** A brand-new learner sees the explanation instead of two empty cards. */
+const hasProgress = computed(
+    () => props.progress.sessions > 0 || props.progress.practice_days > 0,
 );
 </script>
 
@@ -86,10 +101,7 @@ const streakHint = computed(() =>
             />
         </div>
 
-        <Card
-            v-if="progress.sessions === 0 && progress.practice_days === 0"
-            class="mt-6"
-        >
+        <Card v-if="!hasProgress" class="mt-6">
             <CardHeader>
                 <CardDescription>Your progress starts here</CardDescription>
                 <CardTitle class="text-base">
@@ -109,5 +121,17 @@ const streakHint = computed(() =>
                 </Button>
             </CardContent>
         </Card>
+
+        <template v-else>
+            <h2 class="sr-only">Mistakes and weekly activity</h2>
+            <div class="mt-6 grid gap-4">
+                <MistakesChart :mistakes="mistakes" />
+                <WeeklySummaryCard
+                    v-if="weekly_summary !== null"
+                    :summary="weekly_summary"
+                    :highlight="highlight"
+                />
+            </div>
+        </template>
     </div>
 </template>

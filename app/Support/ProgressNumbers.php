@@ -18,6 +18,7 @@ final readonly class ProgressNumbers
         public int $grammarNotes = 0,
         public int $practiceDays = 0,
         public int $currentStreak = 0,
+        public int $longestStreak = 0,
         public int $sessions = 0,
     ) {}
 
@@ -29,6 +30,7 @@ final readonly class ProgressNumbers
      *     grammar_notes: int,
      *     practice_days: int,
      *     current_streak: int,
+     *     longest_streak: int,
      *     sessions: int
      * }
      */
@@ -41,6 +43,7 @@ final readonly class ProgressNumbers
             'grammar_notes' => $this->grammarNotes,
             'practice_days' => $this->practiceDays,
             'current_streak' => $this->currentStreak,
+            'longest_streak' => $this->longestStreak,
             'sessions' => $this->sessions,
         ];
     }

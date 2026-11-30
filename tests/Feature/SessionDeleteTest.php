@@ -126,6 +126,7 @@ it('previews exactly what a finished deletion removes and changes', function ():
             'grammar_notes' => 1,
             'practice_days' => 3,
             'current_streak' => 3,
+            'longest_streak' => 3,
             'sessions' => 3,
         ])
         ->and($preview['progress']['after'])->toBe([
@@ -136,6 +137,7 @@ it('previews exactly what a finished deletion removes and changes', function ():
             'practice_days' => 2,
             // Today's only session is the one leaving; yesterday keeps it alive.
             'current_streak' => 2,
+            'longest_streak' => 2,
             'sessions' => 2,
         ])
         ->and($preview['token'])->toBeString()->toHaveLength(64);

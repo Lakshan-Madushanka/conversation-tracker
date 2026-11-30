@@ -167,6 +167,8 @@ export interface ProgressNumbers {
     grammar_notes: number;
     practice_days: number;
     current_streak: number;
+    /** The longest run of consecutive practice days anywhere in the history. */
+    longest_streak: number;
     sessions: number;
 }
 

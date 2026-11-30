@@ -34,6 +34,7 @@ function numbers(overrides: Partial<ProgressNumbers> = {}): ProgressNumbers {
         grammar_notes: 2,
         practice_days: 5,
         current_streak: 2,
+        longest_streak: 2,
         sessions: 8,
         ...overrides,
     };

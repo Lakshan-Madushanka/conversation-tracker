@@ -28,6 +28,7 @@ final class ProgressNumbersResource extends JsonResource
      *     grammar_notes: int,
      *     practice_days: int,
      *     current_streak: int,
+     *     longest_streak: int,
      *     sessions: int
      * }
      */

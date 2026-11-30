@@ -41,12 +41,15 @@ final readonly class CreatePracticeSession
         }
 
         return DB::transaction(function () use ($data, $clientKey): PracticeSession {
+            $moment = CarbonImmutable::now();
+
             try {
                 $session = PracticeSession::create([
                     'topic_id' => $this->findOrCreateTopic->handle((string) $data['topic'])->id,
+                    'session_date' => $moment,
                     'client_key' => $clientKey,
                 ]);
-                $session->forceFill(['last_changed_at' => CarbonImmutable::now()])->saveQuietly();
+                $session->forceFill(['last_changed_at' => $moment])->saveQuietly();
             } catch (UniqueConstraintViolationException) {
                 // Another request created it a moment ago; reuse that session.
                 return PracticeSession::query()->where('client_key', $clientKey)->firstOrFail();

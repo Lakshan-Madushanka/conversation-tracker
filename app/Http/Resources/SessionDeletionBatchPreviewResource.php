@@ -35,7 +35,7 @@ final class SessionDeletionBatchPreviewResource extends JsonResource
      *     unfinished_count: int,
      *     archivable_count: int,
      *     all_finished_archived: bool,
-     *     names: list<array{topic: string, session_date: string|null}>,
+     *     names: list<array{topic: string, session_date: string}>,
      *     more_count: int,
      *     counts: array{questions: int, words: int, phrases: int, mistakes: int, grammar_notes: int},
      *     progress: array{
@@ -54,12 +54,12 @@ final class SessionDeletionBatchPreviewResource extends JsonResource
 
         foreach (
             $effect->sessions
-                ->sortByDesc(fn (PracticeSession $session): string => (string) $session->created_at?->getTimestamp())
+                ->sortByDesc(fn (PracticeSession $session): int => $session->sessionDate()->getTimestamp())
                 ->take(self::NAMED_SESSIONS) as $session
         ) {
             $named[] = [
                 'topic' => $session->topic->name,
-                'session_date' => $session->created_at?->toIso8601String(),
+                'session_date' => $session->sessionDate()->toIso8601String(),
             ];
         }
 

@@ -80,7 +80,7 @@ final readonly class SessionDeletionBatchEffect
             ->map(fn (PracticeSession $session): array => [
                 'id' => $session->id,
                 'topic' => $session->topic->name,
-                'session_date' => $session->created_at?->toIso8601String(),
+                'session_date' => $session->sessionDate()->toIso8601String(),
                 'status' => $session->status,
                 'version' => $session->version,
                 'finished_at' => $session->finished_at?->toIso8601String(),

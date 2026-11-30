@@ -22,6 +22,7 @@ use Illuminate\Support\Collection;
  * @property int $id
  * @property int $topic_id
  * @property string $status
+ * @property CarbonImmutable $session_date
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $last_changed_at
  * @property CarbonImmutable|null $archived_at
@@ -33,7 +34,7 @@ use Illuminate\Support\Collection;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['topic_id', 'status', 'client_key'])]
+#[Fillable(['topic_id', 'status', 'session_date', 'client_key'])]
 class PracticeSession extends Model
 {
     /** @use HasFactory<PracticeSessionFactory> */
@@ -60,6 +61,7 @@ class PracticeSession extends Model
     {
         return [
             'version' => 'integer',
+            'session_date' => 'datetime',
             'finished_at' => 'datetime',
             'last_changed_at' => 'datetime',
             'archived_at' => 'datetime',
@@ -171,12 +173,12 @@ class PracticeSession extends Model
     }
 
     /**
-     * The day the practice happened. Recorded sessions use the day they were
-     * created; imported sessions will keep their original date here later.
+     * The day the practice happened. Recorded sessions use their creation
+     * moment; imported sessions keep the original date in this column.
      */
-    public function sessionDate(): ?CarbonImmutable
+    public function sessionDate(): CarbonImmutable
     {
-        return $this->created_at;
+        return $this->session_date;
     }
 
     /**

@@ -34,7 +34,7 @@ it('lists only finished sessions, newest change first', function (): void {
             ->count('recentSessions', 2)
             ->where('recentSessions.0.id', $newer->id)
             ->where('recentSessions.0.topic', 'Travel')
-            ->where('recentSessions.0.session_date', $newer->created_at?->toIso8601String())
+            ->where('recentSessions.0.session_date', $newer->sessionDate()->toIso8601String())
             ->where('recentSessions.0.status', PracticeSession::STATUS_FINISHED)
             ->where('recentSessions.1.id', $older->id));
 });

@@ -524,6 +524,7 @@ final class ReviewCandidates
             ->whereNull('sessions.archived_at')
             // The newest appearance wins, so the learner sees their latest
             // wording. Ties go to the row saved last.
+            ->orderByDesc('sessions.session_date')
             ->orderByDesc('sessions.created_at')
             ->orderByDesc('practice_feedback_entries.created_at')
             ->orderByDesc('practice_feedback_entries.id');

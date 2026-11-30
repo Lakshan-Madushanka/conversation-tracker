@@ -503,6 +503,7 @@ describe('say-it-again at scale', function (): void {
         $sessionId = (int) DB::table('practice_sessions')->insertGetId([
             'topic_id' => $topic->id,
             'status' => 'finished',
+            'session_date' => now(),
             'created_at' => now(),
             'updated_at' => now(),
             'finished_at' => now(),

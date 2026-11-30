@@ -235,7 +235,7 @@ final readonly class ProgressMistakes
         $ranked = $this->mistakeRows()
             ->whereIn('e.collection_key', $topKeys)
             ->select(['e.collection_key', 'e.content_text', 'e.correction_text'])
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.collection_key ORDER BY s.created_at DESC, e.id DESC) as row_number');
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.collection_key ORDER BY s.session_date DESC, e.id DESC) as row_number');
 
         $labels = [];
 
@@ -314,7 +314,7 @@ final readonly class ProgressMistakes
         $bindings = [];
 
         foreach ($weeks as $index => $week) {
-            $case .= ' WHEN s.created_at >= ? AND s.created_at < ? THEN ?';
+            $case .= ' WHEN s.session_date >= ? AND s.session_date < ? THEN ?';
             $bindings[] = $week->start->format('Y-m-d H:i:s');
             $bindings[] = $week->end->format('Y-m-d H:i:s');
             $bindings[] = $index;
@@ -326,12 +326,12 @@ final readonly class ProgressMistakes
         $newest = $weeks[count($weeks) - 1];
 
         return $this->mistakeRows()
-            ->where('s.created_at', '>=', $oldest->start->format('Y-m-d H:i:s'))
-            ->where('s.created_at', '<', $newest->end->format('Y-m-d H:i:s'))
+            ->where('s.session_date', '>=', $oldest->start->format('Y-m-d H:i:s'))
+            ->where('s.session_date', '<', $newest->end->format('Y-m-d H:i:s'))
             ->select([
                 'e.collection_key as group_key',
                 'e.practice_question_id',
-                's.created_at as session_at',
+                's.session_date as session_at',
             ])
             ->selectRaw("{$case} as week_index", $bindings);
     }

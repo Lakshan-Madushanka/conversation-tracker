@@ -839,7 +839,7 @@ describe('my mistakes', function (): void {
                 ->where('open_item.key', $key)
                 ->where('open_item.title', 'I am agree')
                 ->where('open_item.correction', 'I agree')
-                ->where('open_item.latest_date', $session->created_at?->toIso8601String())
+                ->where('open_item.latest_date', $session->sessionDate()->toIso8601String())
                 ->where('open_item.appearances.0.session_id', $session->id)
                 ->where('open_item.appearances.0.topic', 'Ordering at a restaurant')
                 ->where('open_item.appearances.0.question_position', 1)
@@ -1047,6 +1047,24 @@ describe('grammar notes', function (): void {
                     && ! str_contains($html, 'alert')));
     });
 
+    it('shows a stored historical session date for the note it came from', function (): void {
+        $topic = Topic::factory()->create(['name' => 'Tenses']);
+        $session = collectionSession(CarbonImmutable::parse('2026-11-30 10:00:00', 'UTC'), $topic, [
+            'session_date' => CarbonImmutable::parse('2026-11-16 09:00:00', 'UTC'),
+        ]);
+        $question = collectionQuestion($session, 1);
+        $note = collectionNote($question, 'First note', '', [
+            'position' => 1,
+            'client_id' => 'note-old-date',
+        ]);
+
+        $this->get(route('collections.index', ['tab' => 'grammar', 'item' => 'note-'.$note->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('open_item.session_id', $session->id)
+                ->where('open_item.session_date', CarbonImmutable::parse('2026-11-16 09:00:00', 'UTC')->toIso8601String()));
+    });
+
     it('names the session, topic, question and row one note came from', function (): void {
         $topic = Topic::factory()->create(['name' => 'Tenses']);
         $session = collectionSession(CarbonImmutable::now(), $topic);
@@ -1069,7 +1087,7 @@ describe('grammar notes', function (): void {
                 ->where('open_item.question_position', 1)
                 ->where('open_item.entry_id', 'note-a')
                 ->where('open_item.entry_position', 1)
-                ->where('open_item.session_date', $session->created_at?->toIso8601String()));
+                ->where('open_item.session_date', $session->sessionDate()->toIso8601String()));
     });
 
     it('orders newest session first, then by question and note position, on a stable cursor', function (): void {

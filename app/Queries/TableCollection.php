@@ -322,7 +322,7 @@ final class TableCollection
         // A grouped item is always from one source, because a notebook key
         // and a session key can never be equal. Its date is the latest session
         // it appeared in, or the moment its notebook row was first saved.
-        $moment = 'COALESCE(s.created_at, e.created_at)';
+        $moment = 'COALESCE(s.session_date, e.created_at)';
 
         return $query
             ->groupBy('e.collection_key')
@@ -364,8 +364,8 @@ final class TableCollection
             'e.id',
             'e.collection_key as group_key',
             'e.sort_text',
-            DB::raw('COALESCE(s.created_at, e.created_at) as latest_at'),
-            DB::raw($this->secondsOf('COALESCE(s.created_at, e.created_at)').' as latest_seconds'),
+            DB::raw('COALESCE(s.session_date, e.created_at) as latest_at'),
+            DB::raw($this->secondsOf('COALESCE(s.session_date, e.created_at)').' as latest_seconds'),
             // One number that keeps a note's place inside its question, or the
             // notebook's saved order, so the cursor can carry it.
             DB::raw('(CASE WHEN e.notebook_id IS NOT NULL THEN e.position ELSE q.position * '.self::NOTE_ORDER_STEP.' + e.position END) as note_order'),
@@ -604,7 +604,7 @@ final class TableCollection
                 AND a.type = \'mistake\'
                 AND ss.status = \'finished\'
                 AND ss.archived_at IS NULL
-            ORDER BY ss.created_at DESC, a.created_at DESC, a.id DESC
+            ORDER BY ss.session_date DESC, ss.created_at DESC, a.created_at DESC, a.id DESC
             LIMIT 1) IS NOT NULL';
     }
 
@@ -987,8 +987,8 @@ final class TableCollection
                 return [$a->position, $a->id] <=> [$b->position, $b->id];
             }
 
-            $aMoment = $a->practiceQuestion?->practiceSession?->created_at?->getTimestamp() ?? 0;
-            $bMoment = $b->practiceQuestion?->practiceSession?->created_at?->getTimestamp() ?? 0;
+            $aMoment = $a->practiceQuestion?->practiceSession?->sessionDate()?->getTimestamp() ?? 0;
+            $bMoment = $b->practiceQuestion?->practiceSession?->sessionDate()?->getTimestamp() ?? 0;
 
             return [$bMoment, $b->created_at?->getTimestamp() ?? 0, $b->id]
                 <=> [$aMoment, $a->created_at?->getTimestamp() ?? 0, $a->id];
@@ -1302,7 +1302,7 @@ final class TableCollection
                 ? ($entry->created_at !== null
                     ? CarbonImmutable::instance($entry->created_at)
                     : CarbonImmutable::now())
-                : ($session->created_at ?? CarbonImmutable::now());
+                : ($session->session_date ?? CarbonImmutable::now());
 
             $groups[$key] ??= [
                 'key' => $key,
@@ -1374,7 +1374,7 @@ final class TableCollection
             } elseif ($withAllAppearances || $group['appearances'] === []) {
                 $appearance = [
                     'session_id' => (int) $session->id,
-                    'session_date' => $session->created_at,
+                    'session_date' => $session->session_date,
                     'topic' => (string) $session->topic->name,
                     'question_position' => (int) $question->position,
                     'entry_id' => is_string($entry->client_id) && $entry->client_id !== ''
@@ -1490,9 +1490,9 @@ final class TableCollection
                     ? ($entry->created_at !== null
                         ? CarbonImmutable::instance($entry->created_at)
                         : CarbonImmutable::now())
-                    : ($session->created_at ?? CarbonImmutable::now()),
+                    : ($session->session_date ?? CarbonImmutable::now()),
                 'session_id' => $isNotebook ? null : (int) $session->id,
-                'session_date' => $isNotebook ? null : $session->created_at,
+                'session_date' => $isNotebook ? null : $session->session_date,
                 'topic' => $isNotebook
                     ? (string) $notebook->topic->name
                     : (string) $session->topic->name,
@@ -1595,7 +1595,7 @@ final class TableCollection
                 'correction' => '',
                 'correction_html' => '',
                 'reason' => '',
-                'latest_at' => $session->created_at ?? CarbonImmutable::now(),
+                'latest_at' => $session->session_date ?? CarbonImmutable::now(),
                 'seen_questions' => [],
                 'sighting_reasons' => [],
                 'attention' => RowAttention::reason(
@@ -1650,7 +1650,7 @@ final class TableCollection
 
                 $group['appearances'][] = [
                     'session_id' => (int) $session->id,
-                    'session_date' => $session->created_at,
+                    'session_date' => $session->session_date,
                     'topic' => (string) $session->topic->name,
                     'question_position' => (int) $question->position,
                     'entry_id' => is_string($entry->client_id) && $entry->client_id !== ''

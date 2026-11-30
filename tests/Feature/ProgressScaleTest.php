@@ -44,6 +44,7 @@ function progressScaleHistory(int $count): void
             'topic_id' => $topicId,
             'status' => PracticeSession::STATUS_FINISHED,
             'version' => 1,
+            'session_date' => $moment,
             'created_at' => $moment,
             'updated_at' => $moment,
             'finished_at' => $moment,

@@ -183,11 +183,11 @@ final readonly class LibrarySessions
             [$start, $end] = $range;
 
             if ($start !== null && $end !== null) {
-                $query->whereBetween('created_at', [$start, $end]);
+                $query->whereBetween('session_date', [$start, $end]);
             } elseif ($start !== null) {
-                $query->where('created_at', '>=', $start);
+                $query->where('session_date', '>=', $start);
             } elseif ($end !== null) {
-                $query->where('created_at', '<=', $end);
+                $query->where('session_date', '<=', $end);
             }
         }
 
@@ -326,13 +326,13 @@ final readonly class LibrarySessions
     {
         match ($sort) {
             LibraryFilters::SORT_OLDEST => $query
-                ->orderBy('created_at')
+                ->orderBy('session_date')
                 ->orderBy('id'),
             LibraryFilters::SORT_RECENTLY_EDITED => $query
                 ->orderByDesc('last_changed_at')
                 ->orderByDesc('id'),
             default => $query
-                ->orderByDesc('created_at')
+                ->orderByDesc('session_date')
                 ->orderByDesc('id'),
         };
     }

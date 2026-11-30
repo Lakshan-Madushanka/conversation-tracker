@@ -28,7 +28,7 @@ final class SessionCardResource extends JsonResource
     }
 
     /**
-     * @return array{id: int, topic: string, session_date: string|null, last_edited_at: string|null, archived_at: string|null, status: string, counts: array{questions: int, words: int, phrases: int, mistakes: int, grammar_notes: int}, topic_segments?: list<array{text: string, match: bool}>, match_count?: int, matches?: list<array{key: string, kind: string, type: string|null, question_position: int|null, entry_id: string|null, entry_position: int|null, segments: list<array{text: string, match: bool}>}>}
+     * @return array{id: int, topic: string, session_date: string, last_edited_at: string|null, archived_at: string|null, status: string, counts: array{questions: int, words: int, phrases: int, mistakes: int, grammar_notes: int}, topic_segments?: list<array{text: string, match: bool}>, match_count?: int, matches?: list<array{key: string, kind: string, type: string|null, question_position: int|null, entry_id: string|null, entry_position: int|null, segments: list<array{text: string, match: bool}>}>}
      */
     public function toArray(Request $request): array
     {
@@ -40,7 +40,7 @@ final class SessionCardResource extends JsonResource
         $payload = [
             'id' => $session->id,
             'topic' => $session->topic->name,
-            'session_date' => $session->sessionDate()?->toIso8601String(),
+            'session_date' => $session->sessionDate()->toIso8601String(),
             'last_edited_at' => $session->lastEditedAt()?->toIso8601String(),
             'archived_at' => $session->archived_at?->toIso8601String(),
             'status' => $session->status,

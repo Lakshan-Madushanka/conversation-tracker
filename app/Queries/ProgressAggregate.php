@@ -153,8 +153,8 @@ final readonly class ProgressAggregate
             ->selectRaw('COALESCE(SUM(grammar_notes), 0) as grammar_notes')
             ->selectRaw('MIN(first_completed_at) as first_completed_at')
             ->selectRaw('MAX(last_completed_at) as last_completed_at')
-            ->selectRaw('MIN(created_at) as first_session_at')
-            ->selectRaw('MAX(created_at) as last_session_at')
+            ->selectRaw('MIN(session_date) as first_session_at')
+            ->selectRaw('MAX(session_date) as last_session_at')
             ->first() ?? []);
 
         $moment = fn (string $key): ?string => isset($raw[$key])
@@ -213,12 +213,12 @@ final readonly class ProgressAggregate
                 $exceptIds !== [],
                 fn (Builder $query): Builder => $query->whereNotIn('s.id', $exceptIds),
             )
-            ->select('s.id', 's.created_at')
+            ->select('s.id', 's.session_date')
             ->selectRaw('CASE WHEN s.status = ? THEN 1 ELSE 0 END as finished', [PracticeSession::STATUS_FINISHED])
             ->selectRaw('MIN(q.completed_at) as first_completed_at')
             ->selectRaw('MAX(q.completed_at) as last_completed_at')
             ->selectRaw($sums, $bindings)
-            ->groupBy('s.id', 's.created_at', 's.status');
+            ->groupBy('s.id', 's.session_date', 's.status');
     }
 
     /**
@@ -320,7 +320,7 @@ final readonly class ProgressAggregate
             return [];
         }
 
-        $case = LearnerCalendar::case('p.created_at', $windows);
+        $case = LearnerCalendar::case('p.session_date', $windows);
         $keyed = DB::query()
             ->fromSub($this->sessionFacts($exceptIds), 'p')
             ->where('p.finished', 1)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Queries;
 
+use App\Models\Review;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -34,28 +35,21 @@ final readonly class ProgressReviewActivity
     {
         $rows = DB::query()
             ->from('ratings')
-            ->join('reviews', 'reviews.id', '=', 'ratings.review_id')
-            ->get(['ratings.review_id', 'ratings.created_at', 'reviews.finished_at']);
+            ->get(['review_id', 'created_at']);
 
         /** @var array<string, true> $days */
         $days = [];
-        /** @var array<int, true> $finished */
-        $finished = [];
 
         foreach ($rows as $row) {
             $days[CarbonImmutable::parse((string) $row->created_at)
                 ->setTimezone($timezone)
                 ->format('Y-m-d')] = true;
-
-            if ($row->finished_at !== null) {
-                $finished[(int) $row->review_id] = true;
-            }
         }
 
         return [
             'items_practised' => $rows->count(),
             'review_days' => count($days),
-            'reviews_finished' => count($finished),
+            'reviews_finished' => Review::query()->finishedWithRatings()->count(),
         ];
     }
 }

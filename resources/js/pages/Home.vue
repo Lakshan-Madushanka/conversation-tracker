@@ -7,6 +7,7 @@ import {
     TrophyIcon,
 } from '@lucide/vue';
 import ContinueSessionCard from '@/components/ContinueSessionCard.vue';
+import DailyActivityCard from '@/components/home/DailyActivityCard.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ReviewSuggestionCard from '@/components/ReviewSuggestionCard.vue';
 import SessionCard from '@/components/SessionCard.vue';
@@ -19,6 +20,7 @@ import {
 } from '@/routes/sessions';
 import type {
     ContinueCardData,
+    DailyActivity,
     ProgressNumbers,
     SessionCardData,
     TodayReviewData,
@@ -30,6 +32,8 @@ withDefaults(
     defineProps<{
         /** Session-derived streak and practice-day totals. */
         progress?: ProgressNumbers;
+        /** One month of conversations completed and reviews finished. */
+        dailyActivity?: DailyActivity | null;
         /** The most recent unfinished session, if there is one. */
         unfinishedSession?: ContinueCardData | null;
         /** The most recent finished sessions, newest first. */
@@ -49,6 +53,7 @@ withDefaults(
             sessions: 0,
         }),
         recentSessions: () => [],
+        dailyActivity: null,
         todayReview: () => ({
             state: 'nothing',
             count: null,
@@ -106,6 +111,12 @@ withDefaults(
                 hint="Days with a complete conversation"
             />
         </div>
+
+        <DailyActivityCard
+            v-if="dailyActivity"
+            class="mt-6"
+            :activity="dailyActivity"
+        />
 
         <!-- Recent sessions: the link to the Library is always here, so the
             full list is one step away even before anything is finished. -->

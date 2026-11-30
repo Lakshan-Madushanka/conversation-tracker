@@ -59,19 +59,19 @@ The explicit **Create review and practise** action creates a new saved custom re
 
 ## 6. Key Screens
 
-| Screen               | Purpose                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Home / Dashboard** | Today's review suggestion from eligible session and notebook items, session-based streak, quick "Start new session" button, recent sessions |
-| **New Session**      | Choose a topic and record questions, answers, and feedback                                                                                  |
-| **Session Detail**   | Read back one full session in a clear, easy-to-scan layout                                                                                  |
-| **Library**          | Browse and search past sessions only                                                                                                        |
-| **Notebooks**        | Create, search, and filter named notebooks by their shared topics and content                                                               |
-| **Notebook**         | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning                        |
-| **Collections**      | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels                      |
-| **Review**           | Daily and Quick review exercises using eligible content from both sources                                                                   |
-| **Custom reviews**   | Saved practice sets with fixed membership, repeatable attempts, and snapshot history                                                        |
-| **Progress**         | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished |
-| **Settings**         | Preferences, import, and export                                                                                                             |
+| Screen               | Purpose                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Home / Dashboard** | Today's review suggestion from eligible session and notebook items, session-based streak, current-month daily activity chart (conversations completed and reviews finished), quick "Start new session" button, recent sessions |
+| **New Session**      | Choose a topic and record questions, answers, and feedback                                                                                                                                                                     |
+| **Session Detail**   | Read back one full session in a clear, easy-to-scan layout                                                                                                                                                                     |
+| **Library**          | Browse and search past sessions only                                                                                                                                                                                           |
+| **Notebooks**        | Create, search, and filter named notebooks by their shared topics and content                                                                                                                                                  |
+| **Notebook**         | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning                                                                                                           |
+| **Collections**      | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels                                                                                                         |
+| **Review**           | Daily and Quick review exercises using eligible content from both sources                                                                                                                                                      |
+| **Custom reviews**   | Saved practice sets with fixed membership, repeatable attempts, and snapshot history                                                                                                                                           |
+| **Progress**         | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished                                                                                    |
+| **Settings**         | Preferences, import, and export                                                                                                                                                                                                |
 
 ## 7. Experience Principles
 
@@ -90,7 +90,8 @@ The explicit **Create review and practise** action creates a new saved custom re
 3. As each question gains an answer and a natural version, its conversation counts towards the learner's practice days and streak, even before the session is finished. They mark the session finished: its items enter Collections, and its content and session count join Progress.
 4. The next morning, Home suggests a five-minute review of eligible items, including words and mistakes from the session.
 5. They complete it and rate the items; difficult items return sooner. Reviewing itself does not extend the session-based streak.
-6. Later summaries help them see which material is becoming easier, without automatically changing their Learned labels.
+6. Home's Daily activity chart shows the conversation and the finished review on their respective days, so the month's practice adds up without changing the streak.
+7. Later summaries help them see which material is becoming easier, without automatically changing their Learned labels.
 
 ### From reading to notebook practice
 
@@ -123,6 +124,7 @@ The app is successful if the learner:
 - Notebooks use hard deletion with an impact preview and explicit acknowledgement, never archiving. Other scopes are unaffected, the deleted items' marks, review schedules and suggestion declines are removed with them, and existing custom-attempt snapshots survive source deletion.
 - Saved custom-review membership does not track later notebook additions. The 50-item limit counts every held scoped item, including ineligible items; a started attempt uses eligible members and preserves its snapshot.
 - Daily/Quick notebook practice counts in the separate review-activity area under the agreed measures. Merely collecting entries does not prove learning or create finished sessions. Session-derived totals, practice days, and streaks keep their existing definitions, and deleting a source never lowers review activity.
+- Home shows a **current-month daily activity chart**: conversations completed and reviews finished per local day, with previous/next month and a month picker. It reads the same completion moment and finished-sitting rule as Progress, never counts saved custom attempts, offers no future months or date range, and changes no Progress number.
 - Saved custom-review activity does not change marks, daily schedules, daily/Quick result totals, streaks, or Progress. Its finished attempts appear in recent results only as read-only history, alongside daily and Quick sittings.
 - Notebooks are included in **F7's all-data export/backup**, carrying their metadata, shared-topic references, entries, scoped identities, marks, review schedules and suggestion declines; a session-only export must say what it includes.
 - Notebook **review candidates are grouped and paged in the database**, 50 per page, so the selection screen stays responsive as a notebook grows; the page size never limits selection and is independent of the 20/50 review rules.

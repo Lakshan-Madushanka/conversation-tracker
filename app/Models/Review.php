@@ -6,6 +6,8 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -67,5 +69,21 @@ final class Review extends Model
     public function ratings(): HasMany
     {
         return $this->hasMany(Rating::class);
+    }
+
+    /**
+     * A sitting that reached the finish screen, every item rated or finished
+     * early, and still holds at least one rating. Undoing every rating stops it
+     * counting, so the same rule answers Progress and Home.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function finishedWithRatings(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('finished_at')
+            ->whereHas('ratings');
     }
 }

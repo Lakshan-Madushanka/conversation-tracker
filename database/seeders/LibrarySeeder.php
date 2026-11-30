@@ -50,13 +50,17 @@ use Illuminate\Support\Facades\DB;
  * Fills a fresh development database with enough sessions to exercise the
  * Library: a long list, both statuses, empty sessions, sessions edited on
  * a later day, archived sessions, several finished on the same day, and a
- * ten-day streak. The words mix plain English with accents, other languages
- * and punctuation, so search can be tried by hand against real variety. The
- * collections are topped up too: enough words, phrases, mistakes and grammar
- * notes to page through, with the awkward cases each page has to handle mixed
- * in. One showcase session per collection is the smallest set that still shows
- * every case, so the seed stays quick. It only runs locally and tops up to the
- * target instead of adding everything again on every run.
+ * ten-day streak. The first question of every session with content carries a
+ * natural version, so the seed records real practice days and a real streak
+ * instead of only finished sessions. The words mix plain English with accents,
+ * other languages and punctuation, so search can be tried by hand against real
+ * variety. The collections are topped up too: enough words, phrases, mistakes
+ * and grammar notes to page through, with the awkward cases each page has to
+ * handle mixed in. One showcase session per collection is the smallest set that
+ * still shows every case, so the seed stays quick. Finished sessions and
+ * sittings are spread across the current month, so Home's daily-activity chart
+ * shows both series by hand. It only runs locally and tops up to the target
+ * instead of adding everything again on every run.
  */
 class LibrarySeeder extends Seeder
 {
@@ -671,6 +675,7 @@ class LibrarySeeder extends Seeder
                 $this->seedArchivedSessions($topics);
                 $this->seedLongStreak($topics);
                 $this->seedSameDaySessions($topics);
+                $this->seedCurrentMonthSessions($topics);
             }
 
             $this->seedVocabularyShowcase($topics);
@@ -2001,7 +2006,10 @@ class LibrarySeeder extends Seeder
      * part-way, one rating taken back and given again, and histories that stop
      * exactly where the finish screen offers a status for one. Recent results,
      * a past sitting opened as a result and the status offers all read from
-     * these. Runs once; a second run adds nothing.
+     * these. Sittings are also spread across the current month, so Home's
+     * daily-activity chart has reviews to draw, and one is left before its
+     * finish screen so the chart proves it stays out of reviews finished.
+     * Runs once; a second run adds nothing.
      */
     private function seedRecentSittings(): void
     {
@@ -2075,6 +2083,41 @@ class LibrarySeeder extends Seeder
             ReviewRating::Easy, ReviewRating::Hard, ReviewRating::Okay,
         ], $at(1));
         $this->closeSitting($sixth, $at(1), daily: false);
+
+        // Straight through the current month, so Home's daily-activity chart
+        // has reviews on several days to draw. Fixed days keep the shape
+        // steady, and anything inside the last week is left to the six
+        // sittings above so Recent results keeps its order.
+        $monthStart = CarbonImmutable::now()->startOfMonth();
+        $now = CarbonImmutable::now();
+
+        foreach ([3, 7, 11, 15, 19, 23, 27] as $index => $day) {
+            $moment = $monthStart->addDays($day - 1)->setTime(19, 30);
+
+            if ($moment->greaterThan($now->subDays(8))) {
+                continue;
+            }
+
+            $daily = $index % 3 !== 1;
+
+            $sitting = $this->openSitting(
+                [$mixed[$index % 8], $mixed[($index + 3) % 8]],
+                daily: $daily,
+                at: $moment,
+            );
+            $this->rateSitting($sitting, [ReviewRating::Easy, ReviewRating::Okay], $moment);
+            $this->closeSitting($sitting, $moment, daily: $daily);
+        }
+
+        // One sitting the learner walked away from before the finish screen.
+        // Its ratings still count as practice, but it never counts as a
+        // finished review, so Home proves that difference by hand.
+        $leftAt = $monthStart->addDays(4)->setTime(20, 0);
+
+        if (! $leftAt->greaterThan($now->subDays(8))) {
+            $left = $this->openSitting([$mixed[0], $mixed[1], $mixed[2]], daily: false, at: $leftAt);
+            $this->rateSitting($left, [ReviewRating::Easy, ReviewRating::Okay], $leftAt);
+        }
 
         // The marks the offers are read against: two items carry no status at
         // all, two already carry the status a run would earn.
@@ -3200,6 +3243,29 @@ class LibrarySeeder extends Seeder
     }
 
     /**
+     * One finished session on fixed days of the current month, so Home's
+     * daily-activity chart has conversations on several days to draw. A day
+     * still in the future is skipped.
+     *
+     * @param  Collection<int, Topic>  $topics
+     */
+    private function seedCurrentMonthSessions(Collection $topics): void
+    {
+        $monthStart = CarbonImmutable::now()->startOfMonth();
+        $now = CarbonImmutable::now();
+
+        foreach ([2, 6, 10, 14, 18, 22, 26] as $day) {
+            $moment = $monthStart->addDays($day - 1)->setTime(19, 0);
+
+            if ($moment->greaterThan($now)) {
+                continue;
+            }
+
+            $this->finishedSessionAt($topics->random(), $moment);
+        }
+    }
+
+    /**
      * Tops one collection up to its target in rows of finished sessions,
      * eight questions with twelve rows in each one.
      *
@@ -3415,6 +3481,7 @@ class LibrarySeeder extends Seeder
     private function addContent(PracticeSession $session): void
     {
         $questionCount = fake()->numberBetween(1, 8);
+        $completedAt = $this->sessionMoment($session);
 
         foreach (range(1, $questionCount) as $position) {
             $exchange = fake()->randomElement(self::EXCHANGES);
@@ -3427,8 +3494,25 @@ class LibrarySeeder extends Seeder
                 'answer_html' => '<p>'.e($exchange['answer']).'</p>',
             ]);
 
-            $this->addFeedback($question);
+            // The editor records a practice day once a question has an answer
+            // and a more natural version, so the seed stamps the same moment
+            // instead of leaving every question without one.
+            if ($this->addFeedback($question, mustIncludeNatural: $position === 1)) {
+                $question->completed_at = $completedAt;
+                $question->save();
+            }
         }
+    }
+
+    /**
+     * The moment a seeded conversation became complete: when its session was
+     * finished, or the last time an unfinished one was touched.
+     */
+    private function sessionMoment(PracticeSession $session): CarbonImmutable
+    {
+        $moment = $session->finished_at ?? $session->last_changed_at ?? $session->created_at;
+
+        return $moment?->toImmutable() ?? CarbonImmutable::now();
     }
 
     /**
@@ -3453,15 +3537,25 @@ class LibrarySeeder extends Seeder
         return $moment->greaterThan(now()) ? now() : $moment;
     }
 
-    private function addFeedback(PracticeQuestion $question): void
+    /**
+     * The feedback written into one question's boxes, and whether a more
+     * natural version was among it. The session's first question always gets
+     * one, so the session holds a complete conversation.
+     */
+    private function addFeedback(PracticeQuestion $question, bool $mustIncludeNatural = false): bool
     {
         $kinds = fake()->randomElements(
             ['mistake', 'vocabulary', 'phrase', 'grammar_note', 'natural_version'],
             fake()->numberBetween(1, 3),
         );
 
+        if ($mustIncludeNatural && ! in_array('natural_version', $kinds, true)) {
+            $kinds[] = 'natural_version';
+        }
+
         // Positions are zero-based, the same as entries saved by the editor.
         $position = 0;
+        $wroteNatural = false;
 
         foreach ($kinds as $kind) {
             $entry = match ($kind) {
@@ -3472,11 +3566,17 @@ class LibrarySeeder extends Seeder
                 default => $this->naturalVersion(),
             };
 
+            if ($kind === 'natural_version') {
+                $wroteNatural = true;
+            }
+
             PracticeFeedbackEntry::factory()->for($question)->create([
                 ...$entry,
                 'position' => $position++,
             ]);
         }
+
+        return $wroteNatural;
     }
 
     /**

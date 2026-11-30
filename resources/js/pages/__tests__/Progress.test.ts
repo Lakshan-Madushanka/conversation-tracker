@@ -476,4 +476,106 @@ describe('the Progress page', () => {
         expect(text).not.toContain('learned');
         expect(text).not.toContain('mastered');
     });
+
+    it('uses one clear heading order with a name for every section', () => {
+        const wrapper = page();
+        const headings = wrapper
+            .findAll('h1, h2, h3')
+            .map((heading) => heading.text().replace(/\s+/g, ' ').trim());
+
+        expect(headings[0]).toBe('Progress');
+        expect(headings).toContain('Practice');
+        expect(headings).toContain('Collected in sessions');
+        expect(headings).toContain('Mistakes and weekly activity');
+        expect(headings).toContain('Mistakes over time');
+        expect(headings).toContain('Review practice');
+        expect(headings.indexOf('Practice')).toBeLessThan(
+            headings.indexOf('Mistakes over time'),
+        );
+        expect(headings.indexOf('Mistakes over time')).toBeLessThan(
+            headings.indexOf('Review practice'),
+        );
+
+        for (const section of wrapper.findAll('section[aria-labelledby]')) {
+            const id = section.attributes('aria-labelledby');
+
+            expect(id).toBeTruthy();
+            expect(wrapper.find(`#${id}`).exists()).toBe(true);
+        }
+
+        expect(
+            wrapper
+                .findComponent(MistakesChart)
+                .find('h3#mistakes-heading')
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .findComponent(WeeklySummaryCard)
+                .find('h3#weekly-summary-heading')
+                .exists(),
+        ).toBe(true);
+    });
+
+    it('keeps chart values in text while hiding decorative bars', () => {
+        const chart = page().findComponent(MistakesChart);
+
+        expect(chart.text()).toContain('I go → I went');
+        expect(chart.text()).toContain('I seen → I saw');
+        expect(chart.find('table').text()).toContain('I go → I went');
+        expect(chart.find('table').text()).toContain('3');
+        expect(chart.findAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
+    });
+
+    it('keeps long mistakes and large totals readable', () => {
+        const longSaid = 'I have been meaning to tell you about this';
+        const longCorrection = 'I meant to tell you about this';
+        const wrapper = page({
+            progress: numbers({ words: 1234567, practice_days: 987654 }),
+            mistakes: mistakes({
+                series: [
+                    {
+                        key: 'long|correction',
+                        said: longSaid,
+                        correction: longCorrection,
+                        total: 1234,
+                        weeks: [0, 0, 0, 0, 0, 1234],
+                    },
+                ],
+            }),
+        });
+        const total = wrapper
+            .findAll('p')
+            .find((paragraph) => paragraph.text() === '1234567');
+        const mistake = wrapper
+            .findComponent(MistakesChart)
+            .findAll('p')
+            .find(
+                (paragraph) =>
+                    paragraph.text() === `${longSaid} → ${longCorrection}`,
+            );
+
+        expect(wrapper.text()).toContain('1234567');
+        expect(wrapper.text()).toContain(`${longSaid} → ${longCorrection}`);
+        expect(total?.classes()).toContain('break-words');
+        expect(mistake?.classes()).toContain('break-words');
+    });
+
+    it('names the empty review card instead of leaving an unlabelled region', () => {
+        const wrapper = page({
+            review_activity: reviewActivity({
+                items_practised: 0,
+                review_days: 0,
+                reviews_finished: 0,
+            }),
+        });
+        const activity = wrapper.findComponent(ReviewActivity);
+        const card = activity.find('[role="region"]');
+        const id = card.attributes('aria-labelledby');
+
+        expect(id).toBe('review-activity-empty-heading');
+        expect(activity.find(`h3#${id}`).text()).toBe(
+            'Your review activity will appear here',
+        );
+    });
 });

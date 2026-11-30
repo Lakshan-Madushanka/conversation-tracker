@@ -92,10 +92,12 @@ const highlightText = computed(() => {
 </script>
 
 <template>
-    <Card>
+    <Card role="region" aria-labelledby="weekly-summary-heading">
         <CardHeader>
             <CardDescription>{{ kicker }}</CardDescription>
-            <CardTitle>{{ weekLabel }}</CardTitle>
+            <CardTitle id="weekly-summary-heading" as="h3">
+                {{ weekLabel }}
+            </CardTitle>
         </CardHeader>
 
         <CardContent class="grid gap-4">
@@ -109,7 +111,7 @@ const highlightText = computed(() => {
                         {{ stat.label }}
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-semibold tracking-tight tabular-nums"
+                        class="mt-1 text-xl font-semibold tracking-tight break-words tabular-nums"
                     >
                         {{ stat.value }}
                     </dd>

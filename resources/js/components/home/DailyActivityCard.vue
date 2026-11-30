@@ -79,11 +79,13 @@ const emptyMessage = computed(
 </script>
 
 <template>
-    <Card>
+    <Card role="region" aria-labelledby="daily-activity-heading">
         <CardHeader>
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <CardTitle>Daily activity</CardTitle>
+                    <CardTitle id="daily-activity-heading" as="h2">
+                        Daily activity
+                    </CardTitle>
                     <CardDescription>
                         Conversations completed and reviews finished, day by
                         day. These are two separate measures, never added
@@ -163,7 +165,9 @@ const emptyMessage = computed(
                 </p>
             </div>
 
-            <p class="text-sm text-muted-foreground">{{ summary }}</p>
+            <p class="text-sm text-muted-foreground" aria-live="polite">
+                {{ summary }}
+            </p>
 
             <p
                 v-if="!activity.has_activity"

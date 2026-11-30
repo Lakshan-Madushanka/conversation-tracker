@@ -121,4 +121,79 @@ describe('the Home page', () => {
         expect(wrapper.text()).toContain('Conversations completed');
         expect(wrapper.text()).toContain('Reviews finished');
     });
+
+    it('uses a clear heading order and names the daily activity region', () => {
+        const wrapper = mount(Home, {
+            props: {
+                recentSessions: [],
+                dailyActivity: dailyActivity(),
+            },
+        });
+        const headings = wrapper
+            .findAll('h1, h2')
+            .map((heading) => heading.text().replace(/\s+/g, ' ').trim());
+        const card = wrapper.findComponent(DailyActivityCard);
+
+        expect(headings[0]).toBe('Ready for today’s practice?');
+        expect(headings).toContain('Practice summary');
+        expect(headings).toContain('Daily activity');
+        expect(headings.indexOf('Practice summary')).toBeLessThan(
+            headings.indexOf('Daily activity'),
+        );
+        expect(
+            card
+                .find(
+                    '[role="region"][aria-labelledby="daily-activity-heading"]',
+                )
+                .exists(),
+        ).toBe(true);
+        expect(card.find('h2#daily-activity-heading').exists()).toBe(true);
+    });
+
+    it('shows no sample progress numbers on Home', () => {
+        const wrapper = mount(Home, {
+            props: {
+                recentSessions: [],
+                progress: {
+                    words: 0,
+                    phrases: 0,
+                    mistakes: 0,
+                    grammar_notes: 0,
+                    practice_days: 0,
+                    current_streak: 0,
+                    longest_streak: 0,
+                    sessions: 0,
+                },
+                dailyActivity: dailyActivity(),
+            },
+        });
+
+        expect(wrapper.text()).toContain('0 days');
+        expect(wrapper.text()).not.toContain('learned 18 new words');
+        expect(wrapper.text()).not.toContain('Your common mistakes are fading');
+    });
+
+    it('keeps a very large streak readable', () => {
+        const wrapper = mount(Home, {
+            props: {
+                recentSessions: [],
+                progress: {
+                    words: 0,
+                    phrases: 0,
+                    mistakes: 0,
+                    grammar_notes: 0,
+                    practice_days: 123456,
+                    current_streak: 98765,
+                    longest_streak: 98765,
+                    sessions: 0,
+                },
+            },
+        });
+        const total = wrapper
+            .findAll('p')
+            .find((paragraph) => paragraph.text() === '123456');
+
+        expect(wrapper.text()).toContain('98765 days');
+        expect(total?.classes()).toContain('break-words');
+    });
 });

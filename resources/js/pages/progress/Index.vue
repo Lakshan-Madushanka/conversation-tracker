@@ -67,47 +67,65 @@ const hasProgress = computed(
             description="A gentle look at how your practice is adding up."
         />
 
-        <h2 class="mb-3 text-sm font-semibold">Practice</h2>
-        <div class="grid grid-cols-2 gap-3 sm:gap-4">
-            <StatTile
-                label="Current streak"
-                :value="dayCount(progress.current_streak)"
-                :icon="FlameIcon"
-                :hint="streakHint"
-            />
-            <StatTile
-                label="Total practice days"
-                :value="progress.practice_days"
-                :icon="CalendarIcon"
-                hint="Days with a complete conversation"
-            />
-        </div>
+        <section aria-labelledby="progress-practice-heading">
+            <h2
+                id="progress-practice-heading"
+                class="mb-3 text-sm font-semibold"
+            >
+                Practice
+            </h2>
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <StatTile
+                    label="Current streak"
+                    :value="dayCount(progress.current_streak)"
+                    :icon="FlameIcon"
+                    :hint="streakHint"
+                />
+                <StatTile
+                    label="Total practice days"
+                    :value="progress.practice_days"
+                    :icon="CalendarIcon"
+                    hint="Days with a complete conversation"
+                />
+            </div>
+        </section>
 
-        <h2 class="mt-6 mb-3 text-sm font-semibold">Collected in sessions</h2>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            <StatTile
-                label="Sessions"
-                :value="progress.sessions"
-                :icon="MessageSquareIcon"
-                hint="Finished, archived included"
-            />
-            <StatTile label="Words" :value="progress.words" :icon="TypeIcon" />
-            <StatTile
-                label="Phrases"
-                :value="progress.phrases"
-                :icon="BookOpenIcon"
-            />
-            <StatTile
-                label="Grammar"
-                :value="progress.grammar_notes"
-                :icon="GraduationCapIcon"
-            />
-        </div>
+        <section class="mt-6" aria-labelledby="progress-collected-heading">
+            <h2
+                id="progress-collected-heading"
+                class="mb-3 text-sm font-semibold"
+            >
+                Collected in sessions
+            </h2>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                <StatTile
+                    label="Sessions"
+                    :value="progress.sessions"
+                    :icon="MessageSquareIcon"
+                    hint="Finished, archived included"
+                />
+                <StatTile
+                    label="Words"
+                    :value="progress.words"
+                    :icon="TypeIcon"
+                />
+                <StatTile
+                    label="Phrases"
+                    :value="progress.phrases"
+                    :icon="BookOpenIcon"
+                />
+                <StatTile
+                    label="Grammar"
+                    :value="progress.grammar_notes"
+                    :icon="GraduationCapIcon"
+                />
+            </div>
+        </section>
 
         <Card v-if="!hasProgress" class="mt-6">
             <CardHeader>
                 <CardDescription>Your progress starts here</CardDescription>
-                <CardTitle class="text-base">
+                <CardTitle as="h3" class="text-base">
                     Complete a conversation to see your progress grow
                 </CardTitle>
             </CardHeader>
@@ -125,8 +143,10 @@ const hasProgress = computed(
             </CardContent>
         </Card>
 
-        <template v-else>
-            <h2 class="sr-only">Mistakes and weekly activity</h2>
+        <section v-else aria-labelledby="progress-history-heading">
+            <h2 id="progress-history-heading" class="sr-only">
+                Mistakes and weekly activity
+            </h2>
             <div class="mt-6 grid gap-4">
                 <MistakesChart :mistakes="mistakes" />
                 <WeeklySummaryCard
@@ -135,7 +155,7 @@ const hasProgress = computed(
                     :highlight="highlight"
                 />
             </div>
-        </template>
+        </section>
 
         <section class="mt-6" aria-labelledby="review-activity-heading">
             <h2 id="review-activity-heading" class="mb-1 text-sm font-semibold">

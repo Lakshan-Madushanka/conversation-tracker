@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { router } from '@inertiajs/vue3';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import DailyActivityCard from '@/components/home/DailyActivityCard.vue';
 import { home } from '@/routes';
 import type { DailyActivity, DailyActivityDay } from '@/types';
@@ -48,6 +48,10 @@ function activity(overrides: Partial<DailyActivity> = {}): DailyActivity {
         ...overrides,
     };
 }
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 describe('the Daily activity card', () => {
     it('names both series and never adds them into one score', () => {
@@ -188,14 +192,35 @@ describe('the Daily activity card', () => {
         ).toBe(true);
     });
 
-    it('chooses a month and year directly through the month picker', async () => {
+    it('chooses a month and year directly through a named, focused control', async () => {
         const get = vi.spyOn(router, 'get').mockImplementation(() => {});
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const destroy = vi.spyOn(router, 'delete').mockImplementation(() => {});
         const wrapper = mount(DailyActivityCard, {
             props: { activity: activity() },
         });
         const picker = wrapper.find('[data-month-picker]');
 
+        expect(
+            wrapper
+                .find(
+                    '[role="region"][aria-labelledby="daily-activity-heading"]',
+                )
+                .exists(),
+        ).toBe(true);
+        expect(wrapper.find('label[for="daily-activity-month"]').text()).toBe(
+            'Choose a month and year',
+        );
+        expect(
+            wrapper.find('a[aria-label="Show the previous month"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .find('button[aria-label="A later month is not available"]')
+                .exists(),
+        ).toBe(true);
         expect(picker.attributes('max')).toBe('2026-11');
+        expect(picker.classes()).toContain('focus-visible:ring-3');
         expect((picker.element as HTMLInputElement).value).toBe('2026-11');
 
         (picker.element as HTMLInputElement).value = '2026-10';
@@ -210,5 +235,35 @@ describe('the Daily activity card', () => {
                 replace: true,
             }),
         );
+        expect(post).not.toHaveBeenCalled();
+        expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it('announces its totals and hides its decorative bars from screen readers', () => {
+        const wrapper = mount(DailyActivityCard, {
+            props: {
+                activity: activity({
+                    days: [day(1, 1200, 3400)],
+                    totals: {
+                        conversations_completed: 1200,
+                        reviews_finished: 3400,
+                    },
+                }),
+            },
+        });
+        const summary = wrapper.find('[aria-live="polite"]');
+
+        expect(summary.text()).toBe(
+            'In November 2026, 1200 conversations were completed and 3400 reviews were finished.',
+        );
+        expect(wrapper.text()).toContain('Conversations completed');
+        expect(wrapper.text()).toContain('Reviews finished');
+        expect(
+            wrapper
+                .find('[data-day="2026-11-01"] [aria-hidden="true"]')
+                .exists(),
+        ).toBe(true);
+        expect(wrapper.find('table').text()).toContain('1200');
+        expect(wrapper.find('table').text()).toContain('3400');
     });
 });

@@ -258,7 +258,7 @@ _Screen: Exercise_
 
 ## F5. Progress and Motivation 🟢
 
-Shows session-derived totals, streaks, and weekly summaries. The Notebook extension also includes a separate **daily/Quick review-activity area**: items practised, review days, and reviews finished, kept apart from session content totals.
+Shows session-derived totals, streaks, and weekly summaries, plus a **daily activity chart on Home** for one month at a time. The Notebook extension also includes a separate **daily/Quick review-activity area**: items practised, review days, and reviews finished, kept apart from session content totals.
 
 **What the learner can see**
 
@@ -268,8 +268,11 @@ Shows session-derived totals, streaks, and weekly summaries. The Notebook extens
 - **Mistakes reduced over time**, based on session-sourced mistakes; notebooks introduce no mistake entries.
 - A **weekly summary**.
 - A **review-activity area** that treats notebook and session items consistently for **daily and Quick reviews**, counting items practised, review days, and reviews finished. A review left part-way still counts its items and that day, deleting a source never lowers the numbers, and saved custom-review attempts remain excluded.
+- A **daily activity chart on Home** for one month at a time: **conversations completed** and **reviews finished** for each local day, with previous/next month and a month picker, a plain-text summary, and an accessible table. It changes no Progress number.
 
 **Review-activity decision (confirmed 16 November 2026):** items practised, review days, and reviews finished. Leaving a review part-way counts its items and that day; deleting a session or notebook never lowers the numbers; custom attempts never contribute. Do not invent a “words learned” formula, change session-derived totals/streaks, or copy custom-attempt ratings into Progress. See [Notebook Progress requirements](feature-Notebooks.md#open-questions).
+
+**Daily activity on Home (confirmed 30 November 2026):** one calendar month at a time. **Conversations completed** uses the same completion moment as practice days and the streak, counting finished, unfinished, and archived sessions but never notebook entries. **Reviews finished** uses the same rule as the review-activity measure: ordinary sittings that reached the finish screen and still hold at least one rating, bucketed by the local day they finished; saved custom attempts never appear. Previous/next month and a direct month picker are offered, future months are not, and the card changes no Progress number.
 
 **User flow**
 
@@ -301,6 +304,12 @@ _Screen: Progress_
 │ This week: 18 new words, 6 fixed 🎉 │
 └─────────────────────────────────────┘
 ```
+
+_Screen: Home (Daily activity card)_
+
+- **Card:** a grouped chart for one calendar month, one column per local day, with two clearly named series: **conversations completed** and **reviews finished**.
+- **Month controls:** previous and next month, plus a direct month-and-year picker. Future months are not offered.
+- **Below the chart:** the month's plain-text totals and an accessible table with the same values, so the chart is never the only way to read them.
 
 ---
 

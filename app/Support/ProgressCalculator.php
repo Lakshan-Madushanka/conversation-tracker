@@ -34,11 +34,10 @@ final readonly class ProgressCalculator
         $phrases = 0;
         $mistakes = 0;
         $grammarNotes = 0;
-
-        /** @var array<string, true> $practiceDays */
-        $practiceDays = [];
-
         $sessions = 0;
+
+        /** @var list<string> $practiceDays */
+        $practiceDays = [];
 
         foreach ($entries as $entry) {
             if ($entry->finished) {
@@ -51,9 +50,46 @@ final readonly class ProgressCalculator
 
             foreach ($entry->practiceMoments as $moment) {
                 // Practice happens on the learner's calendar day, not the server's.
-                $day = $moment->setTimezone($timezone)->format('Y-m-d');
-                $practiceDays[$day] = true;
+                $practiceDays[] = $moment->setTimezone($timezone)->format('Y-m-d');
             }
+        }
+
+        return $this->fromAggregated(
+            words: $words,
+            phrases: $phrases,
+            mistakes: $mistakes,
+            grammarNotes: $grammarNotes,
+            practiceDays: $practiceDays,
+            sessions: $sessions,
+            timezone: $timezone,
+            now: $now,
+        );
+    }
+
+    /**
+     * The same numbers from database-grouped totals and distinct practice days.
+     * Keeping this rule here means a SQL read and the entry-based tests ask one
+     * authority about days, streaks and what a finished session contributes.
+     *
+     * @param  list<string>  $practiceDays
+     */
+    public function fromAggregated(
+        int $words,
+        int $phrases,
+        int $mistakes,
+        int $grammarNotes,
+        array $practiceDays,
+        int $sessions,
+        string $timezone,
+        ?CarbonImmutable $now = null,
+    ): ProgressNumbers {
+        $now ??= CarbonImmutable::now($timezone);
+
+        /** @var array<string, true> $days */
+        $days = [];
+
+        foreach ($practiceDays as $day) {
+            $days[$day] = true;
         }
 
         return new ProgressNumbers(
@@ -61,9 +97,9 @@ final readonly class ProgressCalculator
             phrases: $phrases,
             mistakes: $mistakes,
             grammarNotes: $grammarNotes,
-            practiceDays: count($practiceDays),
-            currentStreak: $this->currentStreak($practiceDays, $now, $timezone),
-            longestStreak: $this->longestStreak($practiceDays),
+            practiceDays: count($days),
+            currentStreak: $this->currentStreak($days, $now, $timezone),
+            longestStreak: $this->longestStreak($days),
             sessions: $sessions,
         );
     }

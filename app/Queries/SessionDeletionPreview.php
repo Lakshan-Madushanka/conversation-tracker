@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\PracticeSession;
-use App\Support\ProgressCalculator;
-use App\Support\ProgressEntry;
 use App\Support\SessionDeletionEffect;
 use Carbon\CarbonImmutable;
 
@@ -18,10 +16,7 @@ use Carbon\CarbonImmutable;
  */
 final readonly class SessionDeletionPreview
 {
-    public function __construct(
-        private ProgressSessions $progressSessions,
-        private ProgressCalculator $calculator,
-    ) {}
+    public function __construct(private ProgressAggregate $aggregate) {}
 
     public function for(
         PracticeSession $session,
@@ -32,17 +27,11 @@ final readonly class SessionDeletionPreview
 
         $now ??= CarbonImmutable::now($timezone);
 
-        $entries = $this->progressSessions->entries();
-        $after = array_values(array_filter(
-            $entries,
-            fn (ProgressEntry $entry): bool => $entry->sessionId !== $session->id,
-        ));
-
         return new SessionDeletionEffect(
             session: $session,
             counts: $session->counts(),
-            before: $this->calculator->calculate($entries, $timezone, $now),
-            after: $this->calculator->calculate($after, $timezone, $now),
+            before: $this->aggregate->numbers($timezone, $now),
+            after: $this->aggregate->numbers($timezone, $now, [$session->id]),
             timezone: $timezone,
         );
     }

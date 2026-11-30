@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\Review;
-use Carbon\CarbonImmutable;
+use App\Support\LearnerCalendar;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\DB;
  * that reached their end or were finished early and still hold a rating, so a
  * sitting whose ratings were all undone stops counting.
  *
- * The whole read is one lean query, so the cost does not grow with the number
- * of sittings in separate round trips.
+ * The rows are reduced in the database: one facts row and one grouped day
+ * count, whatever the size of the learner's review history.
  */
 final readonly class ProgressReviewActivity
 {
@@ -33,23 +33,38 @@ final readonly class ProgressReviewActivity
      */
     public function read(string $timezone): array
     {
-        $rows = DB::query()
+        $finishedReviews = Review::query()
+            ->finishedWithRatings()
+            ->selectRaw('count(*)');
+
+        /** @var array<string, mixed> $facts */
+        $facts = (array) (DB::query()
             ->from('ratings')
-            ->get(['review_id', 'created_at']);
+            ->selectRaw('COUNT(*) as items_practised')
+            ->selectRaw('MIN(created_at) as first_rating_at')
+            ->selectRaw('MAX(created_at) as last_rating_at')
+            ->selectSub($finishedReviews, 'reviews_finished')
+            ->first() ?? []);
 
-        /** @var array<string, true> $days */
-        $days = [];
+        $first = isset($facts['first_rating_at']) ? (string) $facts['first_rating_at'] : null;
+        $last = isset($facts['last_rating_at']) ? (string) $facts['last_rating_at'] : null;
+        $windows = LearnerCalendar::days($first, $last, $timezone);
 
-        foreach ($rows as $row) {
-            $days[CarbonImmutable::parse((string) $row->created_at)
-                ->setTimezone($timezone)
-                ->format('Y-m-d')] = true;
+        $reviewDays = 0;
+
+        if ($windows !== []) {
+            $case = LearnerCalendar::case('r.created_at', $windows);
+
+            $reviewDays = (int) DB::query()
+                ->from('ratings as r')
+                ->selectRaw('COUNT(DISTINCT '.$case['sql'].') as review_days', $case['bindings'])
+                ->value('review_days');
         }
 
         return [
-            'items_practised' => $rows->count(),
-            'review_days' => count($days),
-            'reviews_finished' => Review::query()->finishedWithRatings()->count(),
+            'items_practised' => (int) ($facts['items_practised'] ?? 0),
+            'review_days' => $reviewDays,
+            'reviews_finished' => (int) ($facts['reviews_finished'] ?? 0),
         ];
     }
 }

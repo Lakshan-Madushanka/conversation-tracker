@@ -25,13 +25,13 @@ This document specifies the new feature; it is not a claim that the feature has 
 
 ### Dependencies
 
-- [Practice sessions](feature-Practice%20sessions%20%28copy%20and%20paste%20entry%29.md): the existing topic picker, entry editors, paste handling, rich-text editor, autosave feedback, and conflict behaviour. Reuse the components, not the session page or a fabricated session record.
-- [Collections](feature-F3-Personal%20collections.md): item grouping, stars, statuses, personal notes, attention rules, search, filters, panels, and Add to review actions.
-- [Review and re-practice](feature-F4-Review%20and%20re-practice.md): exercise eligibility, daily and Quick review selection, ratings, schedules, source navigation, and exercise screens.
-- [Custom reviews](feature-Custom%20reviews.md): saved review membership, allowed kinds, the recommended 20 items and maximum 50, attempt snapshots, and attempt history.
-- [Library](feature-F2%20Library%20of%20saved%20sessions.md): session-only inclusion rules and the safe preview-and-confirm deletion pattern. The Library remains a list of sessions, not notebooks.
-- [Feature list](features.md): Progress and motivation (F5), Export and backup (F7), and the feature summary.
-- [Product specification](spec.md): the application layout, mobile-first experience, accessibility, dark mode, and no-AI boundary.
+- [Practice sessions](feature-Practice sessions (copy and paste entry).md): the existing topic picker, entry editors, paste handling, rich-text editor, autosave feedback, and conflict behaviour. Reuse the components, not the session page or a fabricated session record.
+- [Collections](feature-F3-Personal collections.md): item grouping, stars, statuses, personal notes, attention rules, search, filters, panels, and Add to review actions.
+- [Review and re-practice](feature-F4-Review and re-practice.md): exercise eligibility, daily and Quick review selection, ratings, schedules, source navigation, and exercise screens.
+- [Custom reviews](feature-Custom reviews.md): saved review membership, allowed kinds, the recommended 20 items and maximum 50, attempt snapshots, and attempt history.
+- [Library](feature-F2 Library of saved sessions.md): session-only inclusion rules and the safe preview-and-confirm deletion pattern. The Library remains a list of sessions, not notebooks.
+- [Feature list](../features.md): Progress and motivation (F5), Export and backup (F7), and the feature summary.
+- [Product specification](../spec.md): the application layout, mobile-first experience, accessibility, dark mode, and no-AI boundary.
 
 ## Goals
 
@@ -185,7 +185,7 @@ Collections shows **three items**. The two comma-separated meanings in Nature re
 77. Notebook topics participate in the existing topic-based review chooser. Exercise hints and source actions identify the notebook rather than inventing a session date or question number. No notebook question or mistake exercise is generated.
 78. Deleting an entry or notebook removes its scoped items from future candidate selection. Existing handling of unavailable items during an active daily/Quick review applies without selecting a same-spelling replacement from another source.
 79. **Progress integration is in scope**, but entry collection and actual practice are different activities. Merely creating a notebook, typing words, or writing comma-separated meanings must not be counted as finished conversation sessions or as proof that words were learned.
-80. Daily/Quick practice of notebook items must be represented consistently in review-activity reporting, alongside the equivalent session-sourced practice. The measures are settled in [F5](feature-F5-Progress%20and%20motivation.md): items practised, review days, and reviews finished, where notebook and session practice count the same way under their own scoped items, and deleting a source never lowers them.
+80. Daily/Quick practice of notebook items must be represented consistently in review-activity reporting, alongside the equivalent session-sourced practice. The measures are settled in [F5](feature-F5-Progress and motivation.md): items practised, review days, and reviews finished, where notebook and session practice count the same way under their own scoped items, and deleting a source never lowers them.
 81. Existing **session-based streaks, practice days, and session-content totals** remain session-based unless separately changed by an explicit product decision. Notebook practice is not a fabricated finished session. The Home daily-activity chart's **conversations completed** therefore never includes notebook entries; notebook practice appears only in reviews finished and the review-activity counts. Saved custom-review attempts remain excluded under requirement 73.
 
 ### Hard deletion
@@ -344,13 +344,13 @@ These documents share the Notebook integration requirements. Keep their descript
 
 | Document                                                                               | Required coordination                                                                                                                                                                             |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [features.md](features.md)                                                             | Add Notebooks to the feature summary and its own section; update Collections, Review, Progress, Custom reviews, and clarify the all-data backup promise.                                          |
-| [spec.md](spec.md)                                                                     | Broaden the session-only intake story, add notebook screens and a reading-to-practice journey, and keep streak wording consistent with the agreed Progress boundary.                              |
-| [Collections](feature-F3-Personal%20collections.md)                                    | Replace session-only source assumptions with scoped source rules; update filters, panels, marks, search, counts, sorting, empty states, and edit/delete effects. The feature name is Collections. |
-| [Custom reviews](feature-Custom%20reviews.md)                                          | Add notebook sources and the explicit create-and-practise path; preserve limits, allowed kinds, membership, snapshots, deletion, and custom-attempt isolation.                                    |
-| [Review and re-practice](feature-F4-Review%20and%20re-practice.md)                     | Extend source-aware candidates, content, topics, schedules, navigation, empty states, and the agreed Progress reporting boundary.                                                                 |
-| [Practice sessions](feature-Practice%20sessions%20%28copy%20and%20paste%20entry%29.md) | Clarify that topics are shared with notebooks and that entry-component reuse does not give notebooks a session lifecycle.                                                                         |
-| [Library](feature-F2%20Library%20of%20saved%20sessions.md)                             | Keep session-only listing/filter rules while clarifying shared topic deletion and source-isolated content deletion.                                                                               |
+| [features.md](../features.md)                                                             | Add Notebooks to the feature summary and its own section; update Collections, Review, Progress, Custom reviews, and clarify the all-data backup promise.                                          |
+| [spec.md](../spec.md)                                                                     | Broaden the session-only intake story, add notebook screens and a reading-to-practice journey, and keep streak wording consistent with the agreed Progress boundary.                              |
+| [Collections](feature-F3-Personal collections.md)                                    | Replace session-only source assumptions with scoped source rules; update filters, panels, marks, search, counts, sorting, empty states, and edit/delete effects. The feature name is Collections. |
+| [Custom reviews](feature-Custom reviews.md)                                          | Add notebook sources and the explicit create-and-practise path; preserve limits, allowed kinds, membership, snapshots, deletion, and custom-attempt isolation.                                    |
+| [Review and re-practice](feature-F4-Review and re-practice.md)                     | Extend source-aware candidates, content, topics, schedules, navigation, empty states, and the agreed Progress reporting boundary.                                                                 |
+| [Practice sessions](feature-Practice sessions (copy and paste entry).md) | Clarify that topics are shared with notebooks and that entry-component reuse does not give notebooks a session lifecycle.                                                                         |
+| [Library](feature-F2 Library of saved sessions.md)                             | Keep session-only listing/filter rules while clarifying shared topic deletion and source-isolated content deletion.                                                                               |
 
 Existing quality reports remain historical evidence. Do not rewrite their test results to imply that Notebook behaviour has been verified; add new evidence after implementation.
 

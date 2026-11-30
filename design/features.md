@@ -2,7 +2,7 @@
 
 A plain-language specification of the app's intended behaviour, written so anyone on the team can follow it. Each feature gives a short description, what the learner can do, a **step-by-step user flow** showing how it feels to use, and a **UI overview** describing what the screen looks like.
 
-The Notebook extension below is planned behaviour, not a claim of completed implementation or testing. Its detailed requirements and agreed decisions are in [Notebooks](feature-Notebooks.md). Priority labels do not report implementation status.
+The Notebook extension below is planned behaviour, not a claim of completed implementation or testing. Its detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md). Priority labels do not report implementation status.
 
 **Priority key:** 🟢 First version · ⚪ Idea for the future
 
@@ -167,7 +167,7 @@ _Screen: Collections_
 - **Empty states:** notebook-only learners see their saved content, not a demand to finish a session first.
 - **My mistakes tab:** session-sourced groups retain their frequency counters; Notebooks filtering produces an honest empty result.
 
-**Full details:** [Collections](feature-F3-Personal%20collections.md) and [Notebooks](feature-Notebooks.md).
+**Full details:** [Collections](feature-F3-Personal%20collections.md) and [Notebooks](features/feature-Notebooks.md).
 
 ```
 ┌─────────────────────────────────────┐
@@ -270,7 +270,7 @@ Shows session-derived totals, streaks, and weekly summaries, plus a **daily acti
 - A **review-activity area** that treats notebook and session items consistently for **daily and Quick reviews**, counting items practised, review days, and reviews finished. A review left part-way still counts its items and that day, deleting a source never lowers the numbers, and saved custom-review attempts remain excluded.
 - A **daily activity chart on Home** for one month at a time: **conversations completed** and **reviews finished** for each local day, with previous/next month and a month picker, a plain-text summary, and an accessible table. It changes no Progress number.
 
-**Review-activity decision (confirmed 16 November 2026):** items practised, review days, and reviews finished. Leaving a review part-way counts its items and that day; deleting a session or notebook never lowers the numbers; custom attempts never contribute. Do not invent a “words learned” formula, change session-derived totals/streaks, or copy custom-attempt ratings into Progress. See [Notebook Progress requirements](feature-Notebooks.md#open-questions).
+**Review-activity decision (confirmed 16 November 2026):** items practised, review days, and reviews finished. Leaving a review part-way counts its items and that day; deleting a session or notebook never lowers the numbers; custom attempts never contribute. Do not invent a “words learned” formula, change session-derived totals/streaks, or copy custom-attempt ratings into Progress. See [Notebook Progress requirements](features/feature-Notebooks.md#open-questions).
 
 **Daily activity on Home (confirmed 30 November 2026):** one calendar month at a time. **Conversations completed** uses the same completion moment as practice days and the streak, counting finished, unfinished, and archived sessions but never notebook entries. **Reviews finished** uses the same rule as the review-activity measure: ordinary sittings that reached the finish screen and still hold at least one rating, bucketed by the local day they finished; saved custom attempts never appear. Previous/next month and a direct month picker are offered, future months are not, and the card changes no Progress number.
 
@@ -477,13 +477,13 @@ The app is built with a modern, single-codebase web stack:
 - Keep existing attempt snapshots with Deleted indications if a source notebook/item is deleted. Its references are removed, the deleted notebook's marks, review schedules and suggestion declines go with it, and losing the last member makes the review Empty, not deleted.
 - Search/filter reviews and delete a review with confirmation. Deleting the review removes its attempts but not source notebooks, sessions, or their items.
 
-**Full details:** [Custom reviews](feature-Custom%20reviews.md) and [Notebooks](feature-Notebooks.md).
+**Full details:** [Custom reviews](feature-Custom%20reviews.md) and [Notebooks](features/feature-Notebooks.md).
 
 ---
 
 ## F14. Notebooks
 
-**Status:** Planned extension. [The Notebook specification](feature-Notebooks.md) records the agreed behaviour, implementation stages, and acceptance criteria; this section does not claim it is implemented.
+**Status:** Planned extension. [The Notebook specification](features/feature-Notebooks.md) records the agreed behaviour, implementation stages, and acceptance criteria; this section does not claim it is implemented.
 
 Notebooks are named containers for language found outside conversations. They reuse familiar entry editors without requiring a session, question, answer, or finish step. Collections remains the combined index; the Library remains session-only.
 
@@ -513,7 +513,7 @@ Notebooks are named containers for language found outside conversations. They re
 - **Source context:** Collections and practice show the notebook name and Open notebook at the entry, not invented session dates or questions.
 - **Accessibility:** mobile-first layout, dark mode, visible keyboard focus, accessible editors, and clear save, selection, and deletion announcements.
 
-**Export and candidates:** notebooks are part of F7's all-data backup, and review candidates are grouped and paged in the database 50 at a time so a large notebook stays responsive; the page size never limits selection and is independent of the review rules. These decisions are recorded in [Notebook Open Questions](feature-Notebooks.md#open-questions). Neither the 20-item recommendation nor the 50-item review maximum limits notebook storage.
+**Export and candidates:** notebooks are part of F7's all-data backup, and review candidates are grouped and paged in the database 50 at a time so a large notebook stays responsive; the page size never limits selection and is independent of the review rules. These decisions are recorded in [Notebook Open Questions](features/feature-Notebooks.md#open-questions). Neither the 20-item recommendation nor the 50-item review maximum limits notebook storage.
 
 ---
 

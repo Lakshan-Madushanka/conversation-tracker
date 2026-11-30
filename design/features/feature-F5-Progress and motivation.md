@@ -119,12 +119,12 @@ This document specifies F5 and does not claim that the feature is implemented or
 
 ### Dependencies
 
-- **[Practice sessions](feature-Practice%20sessions%20%28copy%20and%20paste%20entry%29.md):** finished state, stored session date, finish date, archived state, content counts, and the source of all session-derived progress.
-- **[Library](feature-F2%20Library%20of%20saved%20sessions.md):** archive, restore, delete, and the exact effect of deleting a finished session, including the deletion preview that must agree with Progress.
-- **[Collections](feature-F3-Personal%20collections.md):** session mistake identity, appearance counting, seen counts, and the distinction between collected content and mastery. Collections' “Learned” marks do not change Progress totals.
-- **[Review and re-practice](feature-F4-Review%20and%20re-practice.md):** daily, Review a bit more, and Quick review history, ratings, local-day handling, and the boundary that reviewing never extends the session-based streak. Saved custom attempts remain isolated.
+- **[Practice sessions](feature-Practice sessions (copy and paste entry).md):** finished state, stored session date, finish date, archived state, content counts, and the source of all session-derived progress.
+- **[Library](feature-F2 Library of saved sessions.md):** archive, restore, delete, and the exact effect of deleting a finished session, including the deletion preview that must agree with Progress.
+- **[Collections](feature-F3-Personal collections.md):** session mistake identity, appearance counting, seen counts, and the distinction between collected content and mastery. Collections' “Learned” marks do not change Progress totals.
+- **[Review and re-practice](feature-F4-Review and re-practice.md):** daily, Review a bit more, and Quick review history, ratings, local-day handling, and the boundary that reviewing never extends the session-based streak. Saved custom attempts remain isolated.
 - **[Notebooks](feature-Notebooks.md):** the rule that notebook entries are not finished sessions, notebooks have no mistakes, and notebook daily/Quick practice counts in review-activity reporting under the same agreed measures as session practice.
-- **[Custom reviews](feature-Custom%20reviews.md):** saved attempts and snapshots that must never appear in Progress, streaks, or session totals. Their finished activity may appear in recent results as read-only history, which changes none of these measures.
+- **[Custom reviews](feature-Custom reviews.md):** saved attempts and snapshots that must never appear in Progress, streaks, or session totals. Their finished activity may appear in recent results as read-only history, which changes none of these measures.
 - **Base app layout:** the main navigation with the Progress link, page header, stat tiles, cards, empty states, and responsive layout.
 - **Home screen:** its streak and practice-day tiles move to the same calculation in Step 1, and its **Daily activity** card reads the same completion moments and finished sittings in Step 4, so the screens cannot disagree.
 

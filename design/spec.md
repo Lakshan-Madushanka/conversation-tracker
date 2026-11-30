@@ -8,7 +8,7 @@ The learner practices by chatting with an AI tutor and copies the results into t
 
 **Decision for this version:** the app contains **no AI**. Tutor conversations happen elsewhere; the learner copies and pastes their questions, answers, and feedback. Notebook entries are written or pasted by the learner. The app stores, organizes, and helps review that content; it does not generate meanings or grade answers.
 
-This is a product specification, including the planned [Notebook extension](feature-Notebooks.md), not an implementation or test report.
+This is a product specification, including the planned [Notebook extension](features/feature-Notebooks.md), not an implementation or test report.
 
 ## 2. The Problem
 

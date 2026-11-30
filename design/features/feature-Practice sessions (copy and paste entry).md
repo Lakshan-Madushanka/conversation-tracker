@@ -22,11 +22,11 @@ This feature has to be fast and low-effort. If recording a session feels like a 
 ### Dependencies
 
 - **Base app layout:** the app shell, navigation, and the focus layout used by guided mode.
-- **[Library of saved sessions](feature-F2%20Library%20of%20saved%20sessions.md):** where saved sessions are listed, searched, and reopened. This feature creates the sessions; the Library presents sessions only, not notebooks.
+- **[Library of saved sessions](feature-F2 Library of saved sessions.md):** where saved sessions are listed, searched, and reopened. This feature creates the sessions; the Library presents sessions only, not notebooks.
 - **[Notebooks](feature-Notebooks.md):** shares topics, applicable entry editors, autosave/conflict handling, rich text, and paste components, not the session page or a fabricated session. Each notebook has one vocabulary/phrases/grammar board, with no questions, answers, mistakes, natural versions, or session finish/archive workflow.
 - **Collections:** vocabulary, phrases, grammar notes, and common mistakes from finished, non-archived sessions feed Collections. Notebook items also feed Collections but remain separate scoped identities, even with the same spelling.
 - **Review and re-practice:** eligible session entries become exercise material under the existing session rules. Notebook support must not change session grouping, marks, schedules, or custom-review references.
-- **Progress and motivation:** session counts, session-based practice days and streaks, and session-content totals remain session-derived. Notebook daily/Quick review-activity reporting is separate and uses the [measures settled in F5](feature-F5-Progress%20and%20motivation.md).
+- **Progress and motivation:** session counts, session-based practice days and streaks, and session-content totals remain session-derived. Notebook daily/Quick review-activity reporting is separate and uses the [measures settled in F5](feature-F5-Progress and motivation.md).
 - **Import from spreadsheets:** imported session records must end up in the same shape as sessions created here, so both are treated identically afterward.
 
 ### Related notes
@@ -60,7 +60,7 @@ This feature has to be fast and low-effort. If recording a session feels like a 
 - Renaming a topic updates its label at every session and notebook reference, without changing study identities, marks, schedules, or custom-review membership. Changing one source's topic assignment changes only that source, not the shared label.
 - A topic can be deleted only when **no session and no notebook references it**. Empty notebooks, unfinished sessions, and archived sessions still protect their topics.
 - Refused deletion explains that the topic is in use. It must not cascade into content or silently reassign sources to General. Removing a session or notebook leaves the topic intact; once unused, it is eligible for a separate, explicit deletion.
-- See [Notebooks: Shared topics](feature-Notebooks.md#shared-topics) and [Library filtering](feature-F2%20Library%20of%20saved%20sessions.md#filtering-and-sorting): Library topic choices use relevant session references, not every globally protected topic.
+- See [Notebooks: Shared topics](feature-Notebooks.md#shared-topics) and [Library filtering](feature-F2 Library of saved sessions.md#filtering-and-sorting): Library topic choices use relevant session references, not every globally protected topic.
 
 ### Recording questions and answers
 

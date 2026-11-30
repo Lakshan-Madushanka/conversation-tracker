@@ -437,7 +437,7 @@ it('does not compare mistakes when the previous week has none', function (): voi
         ->and($summary['previous_mistake_appearances'])->toBeNull();
 });
 
-it('celebrates a mistake easing before other highlights', function (): void {
+it('celebrates fewer weekly mistake appearances before other highlights', function (): void {
     Carbon::setTestNow('2026-10-26 12:00:00');
 
     $previous = progressChartSession('2026-10-19 09:00:00');
@@ -452,9 +452,33 @@ it('celebrates a mistake easing before other highlights', function (): void {
 
     expect($props['weekly_summary']['previous_mistake_appearances'])->toBe(2)
         ->and($props['weekly_summary']['mistake_appearances'])->toBe(1)
-        ->and($props['highlight']['kind'])->toBe('mistake_easing')
+        ->and($props['highlight']['kind'])->toBe('weekly_mistakes_down')
         ->and($props['highlight']['previous'])->toBe(2)
         ->and($props['highlight']['current'])->toBe(1);
+});
+
+it('compares the whole week total, not one recurring mistake, for the highlight', function (): void {
+    Carbon::setTestNow('2026-10-26 12:00:00');
+
+    $previous = progressChartSession('2026-10-19 09:00:00');
+    progressChartMistake(progressChartQuestion($previous, '2026-10-19 09:00:00'), 'I go', 'I went');
+    progressChartMistake(progressChartQuestion($previous, '2026-10-19 09:00:00'), 'I does', 'I do');
+    progressChartMistake(progressChartQuestion($previous, '2026-10-19 09:00:00'), 'I does', 'I do');
+    progressChartMistake(progressChartQuestion($previous, '2026-10-19 09:00:00'), 'I does', 'I do');
+
+    $current = progressChartSession('2026-10-26 09:00:00');
+    progressChartMistake(progressChartQuestion($current, '2026-10-26 09:00:00'), 'I go', 'I went');
+    progressChartMistake(progressChartQuestion($current, '2026-10-26 09:00:00'), 'I go', 'I went');
+
+    $props = progressChartProps();
+
+    expect($props['weekly_summary']['previous_mistake_appearances'])->toBe(4)
+        ->and($props['weekly_summary']['mistake_appearances'])->toBe(2)
+        ->and($props['highlight'])->toBe([
+            'kind' => 'weekly_mistakes_down',
+            'previous' => 4,
+            'current' => 2,
+        ]);
 });
 
 it('celebrates the longest streak when there is no easing', function (): void {

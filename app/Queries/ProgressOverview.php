@@ -6,10 +6,7 @@ namespace App\Queries;
 
 use App\Support\LearnerDay;
 use App\Support\LearnerWeek;
-use App\Support\ProgressCalculator;
-use App\Support\ProgressEntry;
 use App\Support\ProgressNumbers;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
@@ -17,10 +14,10 @@ use Illuminate\Http\Request;
  * the recent mistake chart, the weekly summary, one honest highlight and the
  * separate review-activity totals.
  *
- * The numbers and the weekly content totals come from the same list of
- * sessions, so the page cannot show two different versions of the same week.
- * The mistake chart is a separate bounded read, placed in the learner's local
- * weeks by the session date.
+ * The numbers and the weekly content totals come from the same grouped
+ * database snapshot, so the page cannot show two different versions of the
+ * same week. The mistake chart is a separate bounded read, placed in the
+ * learner's local weeks by the session date.
  *
  * @phpstan-type WeeklyContent array{
  *     week: LearnerWeek,
@@ -36,8 +33,7 @@ final readonly class ProgressOverview
     public const int CHART_WEEKS = 6;
 
     public function __construct(
-        private ProgressSessions $sessions,
-        private ProgressCalculator $calculator,
+        private ProgressAggregate $aggregate,
         private ProgressMistakes $mistakes,
         private ProgressReviewActivity $reviewActivity,
         private LearnerDay $day,
@@ -64,7 +60,7 @@ final readonly class ProgressOverview
      *         previous_mistake_appearances: int|null
      *     }|null,
      *     highlight: array{
-     *         kind: 'mistake_easing'|'longest_streak'|'busiest_week',
+     *         kind: 'weekly_mistakes_down'|'longest_streak'|'busiest_week',
      *         previous?: int,
      *         current?: int,
      *         days?: int,
@@ -85,13 +81,13 @@ final readonly class ProgressOverview
         $timezone = $this->day->timezone($request);
         $now = $this->day->now($request);
 
-        $entries = $this->sessions->entries();
-        $numbers = $this->calculator->calculate($entries, $timezone, $now);
+        $snapshot = $this->aggregate->snapshot($timezone, $now);
+        $numbers = $snapshot['numbers'];
+        $content = $snapshot['weeks'];
 
         $chartWeeks = LearnerWeek::recent($now, $timezone, self::CHART_WEEKS);
         $currentKey = LearnerWeek::of($now, $timezone)->key;
 
-        $content = $this->contentWeeks($entries, $timezone);
         $summaryWeek = $this->summaryWeek($content, $currentKey);
 
         $weeks = $chartWeeks;
@@ -125,42 +121,6 @@ final readonly class ProgressOverview
             'highlight' => $this->highlight($numbers, $weeklySummary, $content),
             'review_activity' => $this->reviewActivity->read($timezone),
         ];
-    }
-
-    /**
-     * Finished sessions grouped by the learner-local week of their session
-     * date. Archived sessions are included because the entries already carry
-     * them.
-     *
-     * @param  list<ProgressEntry>  $entries
-     * @return array<string, WeeklyContent>
-     */
-    private function contentWeeks(array $entries, string $timezone): array
-    {
-        $weeks = [];
-
-        foreach ($entries as $entry) {
-            if (! $entry->finished || ! $entry->sessionDate instanceof CarbonImmutable) {
-                continue;
-            }
-
-            $week = LearnerWeek::of($entry->sessionDate, $timezone);
-
-            $weeks[$week->key] ??= [
-                'week' => $week,
-                'sessions' => 0,
-                'words' => 0,
-                'phrases' => 0,
-                'grammar_notes' => 0,
-            ];
-
-            $weeks[$week->key]['sessions'] += 1;
-            $weeks[$week->key]['words'] += $entry->words;
-            $weeks[$week->key]['phrases'] += $entry->phrases;
-            $weeks[$week->key]['grammar_notes'] += $entry->grammarNotes;
-        }
-
-        return $weeks;
     }
 
     /**
@@ -232,9 +192,10 @@ final readonly class ProgressOverview
     }
 
     /**
-     * One genuine win, chosen in a fixed order: a mistake easing, then the
-     * longest streak so far, then the busiest week. When none is supported,
-     * the page shows the activity without inventing one.
+     * One genuine win, chosen in a fixed order: fewer mistake appearances
+     * across the whole summary week than the week before (not one named
+     * mistake), then the longest streak so far, then the busiest week. When
+     * none is supported, the page shows the activity without inventing one.
      *
      * @param  array<string, WeeklyContent>  $content
      * @param  array{
@@ -247,7 +208,7 @@ final readonly class ProgressOverview
      *     previous_mistake_appearances: int|null
      * }|null  $summary
      * @return array{
-     *     kind: 'mistake_easing'|'longest_streak'|'busiest_week',
+     *     kind: 'weekly_mistakes_down'|'longest_streak'|'busiest_week',
      *     previous?: int,
      *     current?: int,
      *     days?: int,
@@ -266,7 +227,7 @@ final readonly class ProgressOverview
 
             if ($previous !== null && $previous >= 2 && $current < $previous) {
                 return [
-                    'kind' => 'mistake_easing',
+                    'kind' => 'weekly_mistakes_down',
                     'previous' => $previous,
                     'current' => $current,
                 ];

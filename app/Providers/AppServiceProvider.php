@@ -33,17 +33,27 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * A missing page renders a friendly Inertia error page instead of the
-     * framework's default, keeping the 404 status and the app's layout.
+     * A missing or temporarily unavailable page renders a friendly Inertia
+     * error page instead of the framework's default. The original status is
+     * kept, and a failed progress read never shows invented numbers.
      */
     protected function configureInertiaExceptions(): void
     {
         Inertia::handleExceptionsUsing(function ($exceptionResponse) {
+            if ($exceptionResponse->request->expectsJson()) {
+                return null;
+            }
+
             if (
                 $exceptionResponse->exception instanceof NotFoundHttpException
-                && ! $exceptionResponse->request->expectsJson()
             ) {
                 return $exceptionResponse->render('errors/404');
+            }
+
+            if (in_array($exceptionResponse->statusCode(), [500, 503], true)) {
+                return $exceptionResponse->render('errors/Unavailable', [
+                    'status' => $exceptionResponse->statusCode(),
+                ]);
             }
 
             return null;

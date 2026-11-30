@@ -49,10 +49,18 @@ const hasActivity = computed(() => props.activity.items_practised > 0);
             />
         </div>
 
-        <Card v-else>
+        <Card
+            v-else
+            role="region"
+            aria-labelledby="review-activity-empty-heading"
+        >
             <CardHeader>
                 <CardDescription>No review sittings yet</CardDescription>
-                <CardTitle class="text-base">
+                <CardTitle
+                    id="review-activity-empty-heading"
+                    as="h3"
+                    class="text-base"
+                >
                     Your review activity will appear here
                 </CardTitle>
             </CardHeader>

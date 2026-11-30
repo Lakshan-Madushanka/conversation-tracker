@@ -100,9 +100,11 @@ const emptyMessage = computed(() => {
 </script>
 
 <template>
-    <Card>
+    <Card role="region" aria-labelledby="mistakes-heading">
         <CardHeader>
-            <CardTitle>Mistakes over time</CardTitle>
+            <CardTitle id="mistakes-heading" as="h3">
+                Mistakes over time
+            </CardTitle>
             <CardDescription>
                 Your most common session mistakes in recent weeks. Each mistake
                 counts once per question, the same way Collections counts it.

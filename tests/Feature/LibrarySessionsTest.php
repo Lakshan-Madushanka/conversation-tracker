@@ -88,7 +88,7 @@ it('shows the topic, session date, edit date, status and counts on a card', func
             ->count('sessions', 1)
             ->where('sessions.0.id', $session->id)
             ->where('sessions.0.topic', 'Ordering at a restaurant')
-            ->where('sessions.0.session_date', $session->created_at?->toIso8601String())
+            ->where('sessions.0.session_date', $session->sessionDate()->toIso8601String())
             ->where('sessions.0.last_edited_at', $session->last_changed_at?->toIso8601String())
             ->where('sessions.0.status', PracticeSession::STATUS_FINISHED)
             ->where('sessions.0.counts', [
@@ -110,7 +110,7 @@ it('uses the day the session was created as its session date', function (): void
 
     $this->getJson(route('sessions.index'))
         ->assertOk()
-        ->assertJsonPath('sessions.0.session_date', $session->created_at?->toIso8601String());
+        ->assertJsonPath('sessions.0.session_date', $session->sessionDate()->toIso8601String());
 });
 
 it('shows zero counts and an unfinished status for an empty session', function (): void {

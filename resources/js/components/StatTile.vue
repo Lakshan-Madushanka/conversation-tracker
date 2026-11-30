@@ -10,9 +10,11 @@ defineProps<{
 </script>
 
 <template>
-    <div class="rounded-xl border bg-card p-4">
+    <div class="min-w-0 rounded-xl border bg-card p-4">
         <div class="flex items-center justify-between gap-2">
-            <p class="text-sm text-muted-foreground">{{ label }}</p>
+            <p class="min-w-0 text-sm break-words text-muted-foreground">
+                {{ label }}
+            </p>
             <component
                 :is="icon"
                 v-if="icon"
@@ -21,7 +23,9 @@ defineProps<{
             />
         </div>
 
-        <p class="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+        <p
+            class="mt-2 text-2xl font-semibold tracking-tight break-words tabular-nums"
+        >
             {{ value }}
         </p>
         <p v-if="hint" class="mt-1 text-xs text-muted-foreground">

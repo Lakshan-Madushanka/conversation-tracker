@@ -23,6 +23,13 @@ class PracticeSessionFactory extends Factory
         ];
     }
 
+    public function configure(): static
+    {
+        return $this->afterMaking(function (PracticeSession $session): void {
+            $session->session_date ??= $session->created_at ?? now();
+        });
+    }
+
     /** A session the learner has finished. */
     public function finished(): static
     {

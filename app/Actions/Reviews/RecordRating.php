@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The key is derived from the review, the item's kind and its identity, so a
  * double tap, a retried request or the same request from two tabs finds the
- * same row. The first rating wins; a repeat changes nothing and never counts
- * twice.
+ * same row. A later rating in that sitting replaces the stored value, while
+ * the row's first moment stays put, so a repeat never counts twice and its
+ * review day remains the day the item was first rated.
  *
  * The item's schedule is rebuilt from the full rating history in the same
  * transaction, so the stored schedule always matches the history, whichever
@@ -43,16 +44,15 @@ final readonly class RecordRating
             'unique_key' => $key,
         ];
 
-        return DB::transaction(function () use ($kind, $itemIdentity, $key, $attributes): Rating {
+        $save = static fn (): Rating => Rating::query()->updateOrCreate(['unique_key' => $key], $attributes);
+
+        return DB::transaction(function () use ($kind, $itemIdentity, $save): Rating {
             try {
-                /** @var Rating $saved */
-                $saved = Rating::query()->firstOrCreate(['unique_key' => $key], $attributes);
+                $saved = $save();
             } catch (UniqueConstraintViolationException) {
-                // The same rating arrived at the same moment. The row that won is
-                // the one rating that counts.
-                /** @var Rating $existing */
-                $existing = Rating::query()->where('unique_key', $key)->firstOrFail();
-                $saved = $existing;
+                // Two tabs wrote the same key at once. Retrying finds the row
+                // that won and puts this rating on it instead of adding a row.
+                $saved = $save();
             }
 
             $this->schedule->handle($kind, $itemIdentity);

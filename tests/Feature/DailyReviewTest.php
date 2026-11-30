@@ -859,6 +859,7 @@ function bulkDailyPool(int $words): void
         $sessionIds[] = (int) DB::table('practice_sessions')->insertGetId([
             'topic_id' => $topic->id,
             'status' => 'finished',
+            'session_date' => $now->toDateTimeString(),
             'created_at' => $now->toDateTimeString(),
             'updated_at' => $now->toDateTimeString(),
             'finished_at' => $now->toDateTimeString(),

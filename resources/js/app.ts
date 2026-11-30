@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { browserTimezone } from '@/lib/library-filters';
+import { registerPageErrorHandling } from '@/lib/page-errors';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -8,6 +9,8 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const timezone = browserTimezone();
 
 document.cookie = `app_timezone=${encodeURIComponent(timezone)}; path=/; max-age=31536000; samesite=lax`;
+
+registerPageErrorHandling();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

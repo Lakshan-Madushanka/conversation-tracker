@@ -2,16 +2,20 @@
 import type { HTMLAttributes } from 'vue'
 import { cn } from 'cn'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   class?: HTMLAttributes['class']
-}>()
+  as?: 'div' | 'h1' | 'h2' | 'h3' | 'h4'
+}>(), {
+  as: 'div',
+})
 </script>
 
 <template>
-  <div
+  <component
+    :is="as"
     data-slot="card-title"
     :class="cn('text-base leading-snug font-medium group-data-[size=sm]/card:text-sm cn-font-heading', props.class)"
   >
     <slot />
-  </div>
+  </component>
 </template>

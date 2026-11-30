@@ -293,7 +293,7 @@ final readonly class CustomReviewContents
                         'q.id as question_id',
                         'q.position as question_position',
                         's.id as session_id',
-                        's.created_at as session_date',
+                        's.session_date as session_date',
                         't.name as topic',
                     ])
                     ->selectRaw($this->entryPositionExpression()),
@@ -471,7 +471,7 @@ final readonly class CustomReviewContents
                         'q.id as question_id',
                         'q.position as question_position',
                         's.id as session_id',
-                        's.created_at as session_date',
+                        's.session_date as session_date',
                         't.name as topic',
                     ])
                     ->selectRaw($this->entryPositionExpression()),
@@ -532,10 +532,11 @@ final readonly class CustomReviewContents
                 'q.id as question_id',
                 'q.position as question_position',
                 's.id as session_id',
-                's.created_at as session_date',
+                's.session_date as session_date',
                 't.name as topic',
             ])
             ->selectRaw($this->entryPositionExpression())
+            ->orderByDesc('s.session_date')
             ->orderByDesc('s.created_at')
             ->orderByDesc('e.created_at')
             ->orderByDesc('e.id')
@@ -618,7 +619,7 @@ final readonly class CustomReviewContents
                 'q.question_html',
                 'q.question_text',
                 's.id as session_id',
-                's.created_at as session_date',
+                's.session_date as session_date',
                 't.name as topic',
             ])
             ->selectSub(

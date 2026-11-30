@@ -80,8 +80,8 @@ const highlightText = computed(() => {
     }
 
     switch (highlight.kind) {
-        case 'mistake_easing':
-            // These are the week's totals across all mistakes, not one mistake.
+        case 'weekly_mistakes_down':
+            // The week's total across every mistake, not one recurring mistake.
             return `Mistakes appeared ${plural(highlight.current, 'time', 'times')} ${period.value}, down from ${plural(highlight.previous, 'time', 'times')} the week before.`;
         case 'longest_streak':
             return `Your longest streak so far is ${plural(highlight.days, 'day', 'days')}.`;
@@ -92,10 +92,12 @@ const highlightText = computed(() => {
 </script>
 
 <template>
-    <Card>
+    <Card role="region" aria-labelledby="weekly-summary-heading">
         <CardHeader>
             <CardDescription>{{ kicker }}</CardDescription>
-            <CardTitle>{{ weekLabel }}</CardTitle>
+            <CardTitle id="weekly-summary-heading" as="h3">
+                {{ weekLabel }}
+            </CardTitle>
         </CardHeader>
 
         <CardContent class="grid gap-4">
@@ -109,13 +111,15 @@ const highlightText = computed(() => {
                         {{ stat.label }}
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-semibold tracking-tight tabular-nums"
+                        class="mt-1 text-xl font-semibold tracking-tight break-words tabular-nums"
                     >
-                        {{ stat.value }}
+                        <span class="block">{{ stat.value }}</span>
+                        <span
+                            class="mt-0.5 block text-[11px] font-normal text-muted-foreground"
+                        >
+                            {{ stat.hint }}
+                        </span>
                     </dd>
-                    <p class="mt-0.5 text-[11px] text-muted-foreground">
-                        {{ stat.hint }}
-                    </p>
                 </div>
             </dl>
 

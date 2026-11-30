@@ -26,7 +26,7 @@ final class SessionDeletionPreviewResource extends JsonResource
      *     session: array{
      *         id: int,
      *         topic: string,
-     *         session_date: string|null,
+     *         session_date: string,
      *         finished: bool,
      *         archived: bool
      *     },
@@ -48,7 +48,7 @@ final class SessionDeletionPreviewResource extends JsonResource
             'session' => [
                 'id' => $session->id,
                 'topic' => $session->topic->name,
-                'session_date' => $session->created_at?->toIso8601String(),
+                'session_date' => $session->sessionDate()->toIso8601String(),
                 'finished' => $session->isFinished(),
                 'archived' => $session->isArchived(),
             ],

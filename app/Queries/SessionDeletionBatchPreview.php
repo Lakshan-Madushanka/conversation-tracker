@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\PracticeSession;
-use App\Support\ProgressCalculator;
-use App\Support\ProgressEntry;
 use App\Support\SessionDeletionBatchEffect;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,10 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final readonly class SessionDeletionBatchPreview
 {
-    public function __construct(
-        private ProgressSessions $progressSessions,
-        private ProgressCalculator $calculator,
-    ) {}
+    public function __construct(private ProgressAggregate $aggregate) {}
 
     /**
      * @param  list<int>  $sessionIds
@@ -67,22 +62,12 @@ final readonly class SessionDeletionBatchPreview
             $removedIds[] = (int) $session->getKey();
         }
 
-        $entries = $this->progressSessions->entries();
-
-        // Flipped once so a large selection is not scanned for every entry.
-        $removed = array_flip($removedIds);
-
-        $after = array_values(array_filter(
-            $entries,
-            fn (ProgressEntry $entry): bool => ! isset($removed[$entry->sessionId]),
-        ));
-
         return new SessionDeletionBatchEffect(
             requestedIds: $requestedIds,
             sessions: $sessions,
             counts: $counts,
-            before: $this->calculator->calculate($entries, $timezone, $now),
-            after: $this->calculator->calculate($after, $timezone, $now),
+            before: $this->aggregate->numbers($timezone, $now),
+            after: $this->aggregate->numbers($timezone, $now, $removedIds),
             timezone: $timezone,
         );
     }

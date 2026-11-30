@@ -42,7 +42,7 @@ final readonly class SessionDeletionEffect
             'session' => [
                 'id' => $this->session->id,
                 'topic' => $this->session->topic->name,
-                'session_date' => $this->session->created_at?->toIso8601String(),
+                'session_date' => $this->session->sessionDate()->toIso8601String(),
                 'status' => $this->session->status,
                 'version' => $this->session->version,
                 'finished_at' => $this->session->finished_at?->toIso8601String(),

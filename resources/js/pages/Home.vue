@@ -93,24 +93,27 @@ withDefaults(
         <ReviewSuggestionCard :suggestion="todayReview" />
 
         <!-- Streak + practice days -->
-        <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-            <StatTile
-                label="Current streak"
-                :value="`${progress.current_streak} ${progress.current_streak === 1 ? 'day' : 'days'}`"
-                :icon="FlameIcon"
-                :hint="
-                    progress.current_streak === 0
-                        ? 'Complete a conversation to begin'
-                        : 'Keep it going!'
-                "
-            />
-            <StatTile
-                label="Total practice days"
-                :value="progress.practice_days"
-                :icon="TrophyIcon"
-                hint="Days with a complete conversation"
-            />
-        </div>
+        <section class="mt-6" aria-labelledby="home-practice-heading">
+            <h2 id="home-practice-heading" class="sr-only">Practice summary</h2>
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <StatTile
+                    label="Current streak"
+                    :value="`${progress.current_streak} ${progress.current_streak === 1 ? 'day' : 'days'}`"
+                    :icon="FlameIcon"
+                    :hint="
+                        progress.current_streak === 0
+                            ? 'Complete a conversation to begin'
+                            : 'Keep it going!'
+                    "
+                />
+                <StatTile
+                    label="Total practice days"
+                    :value="progress.practice_days"
+                    :icon="TrophyIcon"
+                    hint="Days with a complete conversation"
+                />
+            </div>
+        </section>
 
         <DailyActivityCard
             v-if="dailyActivity"

@@ -226,7 +226,7 @@ describe('recent results on Review Home', function (): void {
 
         test()->get(route('review.index'))->assertInertia(fn (Assert $page): Assert => $page
             ->where('recentReviews.0.rated', 1)
-            ->where('recentReviews.0.counts', ['hard' => 0, 'okay' => 0, 'easy' => 1]));
+            ->where('recentReviews.0.counts', ['hard' => 1, 'okay' => 0, 'easy' => 0]));
     });
 
     it('drops a rating the learner took back', function (): void {

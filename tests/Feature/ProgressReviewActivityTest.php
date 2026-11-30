@@ -14,6 +14,7 @@ use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Review;
+use App\Models\ReviewSchedule;
 use App\Models\Topic;
 use App\Support\NotebookIdentity;
 use App\Support\SearchText;
@@ -192,6 +193,33 @@ it('counts an item once per sitting and again in another sitting', function (): 
             ->where('review_activity.items_practised', 2)
             ->where('review_activity.review_days', 1)
             ->where('review_activity.reviews_finished', 0));
+});
+
+it('keeps the latest rating and the first day when an item is rated again in one sitting', function (): void {
+    Carbon::setTestNow('2026-11-24 09:00:00');
+
+    $review = new Review;
+    $review->save();
+
+    $recordRating = app(RecordRating::class);
+    $recordRating->handle($review, FeedbackType::Vocabulary, 'bank', ReviewRating::Easy);
+
+    Carbon::setTestNow('2026-11-25 10:00:00');
+    $recordRating->handle($review, FeedbackType::Vocabulary, 'bank', ReviewRating::Hard);
+
+    $rating = Rating::query()->sole();
+    $schedule = ReviewSchedule::query()->sole();
+
+    expect($rating->rating)->toBe(ReviewRating::Hard)
+        ->and($rating->created_at?->toDateString())->toBe('2026-11-24')
+        ->and($schedule->last_rating)->toBe(ReviewRating::Hard)
+        ->and($schedule->rated_count)->toBe(1)
+        ->and($schedule->due_on->toDateString())->toBe('2026-11-25');
+
+    $this->get(route('progress.index'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('review_activity.items_practised', 1)
+            ->where('review_activity.review_days', 1));
 });
 
 it('removes an undone rating and stops counting the sitting once its ratings are gone', function (): void {

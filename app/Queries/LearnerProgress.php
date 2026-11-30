@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 
 /**
  * The learner's current progress, worked out from the finished sessions that
- * still exist. Home and Progress both read it here, so they cannot disagree.
+ * still exist. Home reads these numbers here; Progress reaches the same shared
+ * calculator through `ProgressOverview`, so the two cannot disagree.
  */
 final readonly class LearnerProgress
 {

@@ -16,7 +16,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F2  | Library of saved sessions                | 🟢                | ✅     |
 | F3  | Collections                              | 🟢                | ✅     |
 | F4  | Review and re-practice                   | 🟢                | ✅     |
-| F5  | Progress and motivation                  | 🟢                | ⌛     |
+| F5  | Progress and motivation                  | 🟢                | ✅     |
 | F6  | Import from spreadsheets                 | 🟢                | 🔜     |
 | F7  | Export and backup                        | 🟢                | 🔜     |
 | F8  | Voice and pronunciation                  | ⚪                | 🔜     |

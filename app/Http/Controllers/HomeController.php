@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\HomeDailyActivityResource;
 use App\Http\Resources\ProgressNumbersResource;
 use App\Http\Resources\SessionCardResource;
 use App\Http\Resources\SessionContinueCardResource;
 use App\Models\PracticeSession;
+use App\Queries\HomeDailyActivity;
 use App\Queries\HomeSessions;
 use App\Queries\LearnerProgress;
 use App\Queries\TodaysReview;
@@ -22,11 +24,13 @@ class HomeController extends Controller
         HomeSessions $sessions,
         TodaysReview $todaysReview,
         LearnerProgress $progress,
+        HomeDailyActivity $dailyActivity,
     ): Response {
         $continue = $sessions->continueCard();
 
         return Inertia::render('Home', [
             'progress' => ProgressNumbersResource::make($progress->numbers($request))->resolve(),
+            'dailyActivity' => HomeDailyActivityResource::make($dailyActivity->for($request))->resolve(),
             'unfinishedSession' => $continue instanceof PracticeSession
                 ? SessionContinueCardResource::make($continue)->resolve()
                 : null,

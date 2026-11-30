@@ -673,6 +673,7 @@ function deletePreview(archived = false): SessionDeletionPreview {
                 grammar_notes: 0,
                 practice_days: 1,
                 current_streak: 1,
+                longest_streak: 1,
                 sessions: 1,
             },
             after: {
@@ -682,6 +683,7 @@ function deletePreview(archived = false): SessionDeletionPreview {
                 grammar_notes: 0,
                 practice_days: 0,
                 current_streak: 0,
+                longest_streak: 0,
                 sessions: 0,
             },
         },

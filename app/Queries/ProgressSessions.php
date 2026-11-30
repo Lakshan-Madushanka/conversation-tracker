@@ -34,7 +34,7 @@ final readonly class ProgressSessions
         /** @var Collection<int, PracticeSession> $sessions */
         $sessions = PracticeSession::query()
             ->countable()
-            ->select(['id'])
+            ->select(['id', 'created_at'])
             ->with([
                 'questions:id,practice_session_id,question_text,answer_text,feedback_text',
                 'questions.feedbackEntries:'.self::ENTRY_COLUMNS,
@@ -62,6 +62,7 @@ final readonly class ProgressSessions
                 mistakes: $counts['mistakes'],
                 grammarNotes: $counts['grammar_notes'],
                 practiceMoments: $momentsBySession[$session->id] ?? [],
+                sessionDate: $session->sessionDate(),
             );
         }
 

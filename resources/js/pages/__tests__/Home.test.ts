@@ -63,6 +63,7 @@ describe('the Home page', () => {
                     grammar_notes: 3,
                     practice_days: 9,
                     current_streak: 2,
+                    longest_streak: 4,
                     sessions: 6,
                 },
             },

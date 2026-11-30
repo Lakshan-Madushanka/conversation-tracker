@@ -63,8 +63,37 @@ final readonly class ProgressCalculator
             grammarNotes: $grammarNotes,
             practiceDays: count($practiceDays),
             currentStreak: $this->currentStreak($practiceDays, $now, $timezone),
+            longestStreak: $this->longestStreak($practiceDays),
             sessions: $sessions,
         );
+    }
+
+    /**
+     * The longest run of consecutive practice days anywhere in the history,
+     * so the page can celebrate a past streak even after it has ended.
+     *
+     * @param  array<string, true>  $practiceDays
+     */
+    private function longestStreak(array $practiceDays): int
+    {
+        if ($practiceDays === []) {
+            return 0;
+        }
+
+        $days = array_keys($practiceDays);
+        sort($days);
+
+        $longest = 1;
+        $run = 1;
+        $previous = $days[0];
+
+        foreach (array_slice($days, 1) as $day) {
+            $run = $this->previousDay($day) === $previous ? $run + 1 : 1;
+            $longest = max($longest, $run);
+            $previous = $day;
+        }
+
+        return $longest;
     }
 
     /**

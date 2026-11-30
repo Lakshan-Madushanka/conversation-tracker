@@ -74,6 +74,7 @@ function preview(): SessionDeletionPreview {
                 grammar_notes: 0,
                 practice_days: 0,
                 current_streak: 0,
+                longest_streak: 0,
                 sessions: 0,
             },
             after: {
@@ -83,6 +84,7 @@ function preview(): SessionDeletionPreview {
                 grammar_notes: 0,
                 practice_days: 0,
                 current_streak: 0,
+                longest_streak: 0,
                 sessions: 0,
             },
         },

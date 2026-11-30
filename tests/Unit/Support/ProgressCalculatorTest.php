@@ -20,6 +20,7 @@ function progressEntry(
     int $phrases = 0,
     int $mistakes = 0,
     int $grammarNotes = 0,
+    ?string $sessionDate = null,
 ): ProgressEntry {
     return new ProgressEntry(
         sessionId: $sessionId,
@@ -32,6 +33,9 @@ function progressEntry(
             fn (string $moment): CarbonImmutable => CarbonImmutable::parse($moment),
             $practiceMoments,
         ),
+        sessionDate: $sessionDate === null
+            ? null
+            : CarbonImmutable::parse($sessionDate),
     );
 }
 
@@ -57,6 +61,7 @@ it('adds up what every finished session holds', function (): void {
         'grammar_notes' => 6,
         'practice_days' => 1,
         'current_streak' => 1,
+        'longest_streak' => 1,
         'sessions' => 2,
     ]);
 });
@@ -175,6 +180,44 @@ it('keeps a streak across the autumn daylight-saving change', function (): void 
         ->and($progress->currentStreak)->toBe(3);
 });
 
+it('reports the longest run even after the current streak has ended', function (): void {
+    $progress = calculateProgress([
+        progressEntry(1, practiceMoments: ['2026-10-20 09:00:00']),
+        progressEntry(2, practiceMoments: ['2026-10-21 09:00:00']),
+        progressEntry(3, practiceMoments: ['2026-10-22 09:00:00']),
+        progressEntry(4, practiceMoments: ['2026-10-25 09:00:00']),
+        progressEntry(5, practiceMoments: ['2026-10-26 09:00:00']),
+    ]);
+
+    expect($progress->currentStreak)->toBe(2)
+        ->and($progress->longestStreak)->toBe(3);
+});
+
+it('reports the longest run across a gap', function (): void {
+    $progress = calculateProgress([
+        progressEntry(1, practiceMoments: ['2026-10-22 09:00:00']),
+        progressEntry(2, practiceMoments: ['2026-10-24 09:00:00']),
+        progressEntry(3, practiceMoments: ['2026-10-25 09:00:00']),
+        progressEntry(4, practiceMoments: ['2026-10-26 09:00:00']),
+    ]);
+
+    expect($progress->longestStreak)->toBe(3);
+});
+
+it('keeps the longest run across the daylight-saving change', function (): void {
+    $progress = calculateProgress(
+        [
+            progressEntry(1, practiceMoments: ['2026-03-07 12:00:00']),
+            progressEntry(2, practiceMoments: ['2026-03-08 12:00:00']),
+            progressEntry(3, practiceMoments: ['2026-03-09 12:00:00']),
+        ],
+        'America/New_York',
+        '2026-03-10 12:00:00',
+    );
+
+    expect($progress->longestStreak)->toBe(3);
+});
+
 it('counts practice days from an unfinished session without counting the session', function (): void {
     $progress = calculateProgress([
         progressEntry(1, finished: false, practiceMoments: ['2026-10-26 09:00:00'], words: 5),
@@ -205,6 +248,7 @@ it('reports zero when there are no sessions', function (): void {
         'grammar_notes' => 0,
         'practice_days' => 0,
         'current_streak' => 0,
+        'longest_streak' => 0,
         'sessions' => 0,
     ]);
 });

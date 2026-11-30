@@ -10,6 +10,7 @@ import {
     TypeIcon,
 } from '@lucide/vue';
 import MistakesChart from '@/components/progress/MistakesChart.vue';
+import ReviewActivity from '@/components/progress/ReviewActivity.vue';
 import WeeklySummaryCard from '@/components/progress/WeeklySummaryCard.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatTile from '@/components/StatTile.vue';
@@ -27,6 +28,7 @@ import type {
     ProgressHighlight,
     ProgressMistakes,
     ProgressNumbers,
+    ProgressReviewActivity,
     ProgressWeeklySummary,
 } from '@/types';
 
@@ -37,6 +39,7 @@ const props = defineProps<{
     mistakes: ProgressMistakes;
     weekly_summary: ProgressWeeklySummary | null;
     highlight: ProgressHighlight | null;
+    review_activity: ProgressReviewActivity;
 }>();
 
 function dayCount(value: number): string {
@@ -133,5 +136,16 @@ const hasProgress = computed(
                 />
             </div>
         </template>
+
+        <section class="mt-6" aria-labelledby="review-activity-heading">
+            <h2 id="review-activity-heading" class="mb-1 text-sm font-semibold">
+                Review practice
+            </h2>
+            <p class="mb-3 text-xs text-muted-foreground">
+                Daily, Review a bit more and Quick reviews, all time. These are
+                review sittings, separate from session totals and your streak.
+            </p>
+            <ReviewActivity :activity="review_activity" />
+        </section>
     </div>
 </template>

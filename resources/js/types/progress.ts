@@ -56,6 +56,19 @@ export interface ProgressWeeklySummary {
     previous_mistake_appearances: number | null;
 }
 
+/**
+ * All-time daily, Review a bit more and Quick review activity, kept separate
+ * from session-derived numbers and the streak.
+ */
+export interface ProgressReviewActivity {
+    /** One for every rating the review history holds. */
+    items_practised: number;
+    /** Learner-local days on which at least one rating was first given. */
+    review_days: number;
+    /** Sittings that ended with every item rated or finished early. */
+    reviews_finished: number;
+}
+
 /** One honest win, chosen from the learner's real data. */
 export type ProgressHighlight =
     | { kind: 'mistake_easing'; previous: number; current: number }

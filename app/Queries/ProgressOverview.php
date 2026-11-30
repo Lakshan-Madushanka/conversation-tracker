@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
 
 /**
  * Everything the Progress page reads in one pass: the session-derived numbers,
- * the recent mistake chart, the weekly summary and one honest highlight.
+ * the recent mistake chart, the weekly summary, one honest highlight and the
+ * separate review-activity totals.
  *
  * The numbers and the weekly content totals come from the same list of
  * sessions, so the page cannot show two different versions of the same week.
@@ -38,6 +39,7 @@ final readonly class ProgressOverview
         private ProgressSessions $sessions,
         private ProgressCalculator $calculator,
         private ProgressMistakes $mistakes,
+        private ProgressReviewActivity $reviewActivity,
         private LearnerDay $day,
     ) {}
 
@@ -68,7 +70,12 @@ final readonly class ProgressOverview
      *         days?: int,
      *         sessions?: int,
      *         week?: array{key: string, label: string}
-     *     }|null
+     *     }|null,
+     *     review_activity: array{
+     *         items_practised: int,
+     *         review_days: int,
+     *         reviews_finished: int
+     *     }
      * }
      */
     public function for(?Request $request = null): array
@@ -116,6 +123,7 @@ final readonly class ProgressOverview
             'mistakes' => $mistakes,
             'weekly_summary' => $weeklySummary,
             'highlight' => $this->highlight($numbers, $weeklySummary, $content),
+            'review_activity' => $this->reviewActivity->read($timezone),
         ];
     }
 

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vite-plus/test';
 import MistakesChart from '@/components/progress/MistakesChart.vue';
+import ReviewActivity from '@/components/progress/ReviewActivity.vue';
 import StatTile from '@/components/StatTile.vue';
 import WeeklySummaryCard from '@/components/progress/WeeklySummaryCard.vue';
 import Index from '@/pages/progress/Index.vue';
@@ -9,6 +10,7 @@ import type {
     ProgressHighlight,
     ProgressMistakes,
     ProgressNumbers,
+    ProgressReviewActivity,
     ProgressWeeklySummary,
 } from '@/types';
 
@@ -98,6 +100,17 @@ function summary(
 
 const highlight: ProgressHighlight = { kind: 'longest_streak', days: 4 };
 
+function reviewActivity(
+    overrides: Partial<ProgressReviewActivity> = {},
+): ProgressReviewActivity {
+    return {
+        items_practised: 12,
+        review_days: 5,
+        reviews_finished: 4,
+        ...overrides,
+    };
+}
+
 /** Mount the page with a complete, typical set of props. */
 function page(
     overrides: {
@@ -105,6 +118,7 @@ function page(
         mistakes?: ProgressMistakes;
         weekly_summary?: ProgressWeeklySummary | null;
         highlight?: ProgressHighlight | null;
+        review_activity?: ProgressReviewActivity;
     } = {},
 ) {
     return mount(Index, {
@@ -113,6 +127,7 @@ function page(
             mistakes: mistakes(),
             weekly_summary: summary(),
             highlight,
+            review_activity: reviewActivity(),
             ...overrides,
         },
     });
@@ -394,5 +409,71 @@ describe('the Progress page', () => {
 
         expect(wrapper.findComponent(WeeklySummaryCard).exists()).toBe(false);
         expect(wrapper.findComponent(MistakesChart).exists()).toBe(true);
+    });
+
+    it('shows items practised, review days and reviews finished', () => {
+        const activity = page().findComponent(ReviewActivity);
+        const tiles = activity.findAllComponents(StatTile);
+
+        expect(activity.text()).toContain('Every rating you gave');
+        expect(
+            tiles
+                .find((tile) => tile.props('label') === 'Items practised')
+                ?.props('value'),
+        ).toBe(12);
+        expect(
+            tiles
+                .find((tile) => tile.props('label') === 'Review days')
+                ?.props('value'),
+        ).toBe(5);
+        expect(
+            tiles
+                .find((tile) => tile.props('label') === 'Reviews finished')
+                ?.props('value'),
+        ).toBe(4);
+    });
+
+    it('says plainly when there is no review activity yet', () => {
+        const activity = page({
+            review_activity: reviewActivity({
+                items_practised: 0,
+                review_days: 0,
+                reviews_finished: 0,
+            }),
+        }).findComponent(ReviewActivity);
+
+        expect(activity.text()).toContain(
+            'Your review activity will appear here',
+        );
+        expect(activity.findAllComponents(StatTile)).toHaveLength(0);
+    });
+
+    it('keeps review practice visible for a notebook-only learner', () => {
+        const wrapper = page({
+            progress: numbers({
+                words: 0,
+                phrases: 0,
+                mistakes: 0,
+                grammar_notes: 0,
+                practice_days: 0,
+                current_streak: 0,
+                longest_streak: 0,
+                sessions: 0,
+            }),
+            mistakes: emptyMistakes(),
+            weekly_summary: null,
+            highlight: null,
+        });
+
+        expect(wrapper.text()).toContain('Review practice');
+        expect(wrapper.findComponent(ReviewActivity).exists()).toBe(true);
+    });
+
+    it('describes review practice as practice, never as learned', () => {
+        const text = page().text().toLowerCase();
+
+        expect(text).toContain('separate from session totals and your streak');
+        expect(text).not.toContain('learned');
+        expect(text).not.toContain('mastered');
     });
 });

@@ -312,6 +312,22 @@ describe('the Progress page', () => {
         expect(card.text()).toContain('Collected');
     });
 
+    it('keeps the weekly summary as valid term and description pairs', () => {
+        const list = page().findComponent(WeeklySummaryCard).find('dl');
+
+        expect(list.exists()).toBe(true);
+        expect(list.element.children).toHaveLength(4);
+        expect(
+            Array.from(list.element.children).every((group) =>
+                Array.from(group.children).every(
+                    (node, index) =>
+                        (index === 0 && node.tagName === 'DT') ||
+                        (index === 1 && node.tagName === 'DD'),
+                ),
+            ),
+        ).toBe(true);
+    });
+
     it('labels a returned learner’s summary as the most recent week', () => {
         const card = page({
             weekly_summary: summary({
@@ -367,9 +383,13 @@ describe('the Progress page', () => {
         expect(card.text()).toContain('Your longest streak so far is 4 days.');
     });
 
-    it('shows a mistake-easing highlight instead of a streak', () => {
+    it('shows a weekly mistake-total highlight instead of a streak', () => {
         const card = page({
-            highlight: { kind: 'mistake_easing', previous: 4, current: 2 },
+            highlight: {
+                kind: 'weekly_mistakes_down',
+                previous: 4,
+                current: 2,
+            },
         }).findComponent(WeeklySummaryCard);
 
         expect(card.text()).toContain(

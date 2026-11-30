@@ -64,7 +64,7 @@ final readonly class ProgressOverview
      *         previous_mistake_appearances: int|null
      *     }|null,
      *     highlight: array{
-     *         kind: 'mistake_easing'|'longest_streak'|'busiest_week',
+     *         kind: 'weekly_mistakes_down'|'longest_streak'|'busiest_week',
      *         previous?: int,
      *         current?: int,
      *         days?: int,
@@ -232,9 +232,10 @@ final readonly class ProgressOverview
     }
 
     /**
-     * One genuine win, chosen in a fixed order: a mistake easing, then the
-     * longest streak so far, then the busiest week. When none is supported,
-     * the page shows the activity without inventing one.
+     * One genuine win, chosen in a fixed order: fewer mistake appearances
+     * across the whole summary week than the week before (not one named
+     * mistake), then the longest streak so far, then the busiest week. When
+     * none is supported, the page shows the activity without inventing one.
      *
      * @param  array<string, WeeklyContent>  $content
      * @param  array{
@@ -247,7 +248,7 @@ final readonly class ProgressOverview
      *     previous_mistake_appearances: int|null
      * }|null  $summary
      * @return array{
-     *     kind: 'mistake_easing'|'longest_streak'|'busiest_week',
+     *     kind: 'weekly_mistakes_down'|'longest_streak'|'busiest_week',
      *     previous?: int,
      *     current?: int,
      *     days?: int,
@@ -266,7 +267,7 @@ final readonly class ProgressOverview
 
             if ($previous !== null && $previous >= 2 && $current < $previous) {
                 return [
-                    'kind' => 'mistake_easing',
+                    'kind' => 'weekly_mistakes_down',
                     'previous' => $previous,
                     'current' => $current,
                 ];

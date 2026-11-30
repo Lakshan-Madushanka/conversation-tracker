@@ -71,7 +71,7 @@ export interface ProgressReviewActivity {
 
 /** One honest win, chosen from the learner's real data. */
 export type ProgressHighlight =
-    | { kind: 'mistake_easing'; previous: number; current: number }
+    | { kind: 'weekly_mistakes_down'; previous: number; current: number }
     | { kind: 'longest_streak'; days: number }
     | {
           kind: 'busiest_week';

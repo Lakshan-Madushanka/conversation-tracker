@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vite-plus/test';
+import DailyActivityCard from '@/components/home/DailyActivityCard.vue';
 import Home from '@/pages/Home.vue';
 import { index as sessionsIndex } from '@/routes/sessions';
-import type { SessionCardData } from '@/types';
+import type { DailyActivity, SessionCardData } from '@/types';
 
 function session(id: number): SessionCardData {
     return {
@@ -19,6 +20,33 @@ function session(id: number): SessionCardData {
             mistakes: 1,
             grammar_notes: 1,
         },
+    };
+}
+
+function dailyActivity(): DailyActivity {
+    return {
+        month: {
+            key: '2026-11',
+            label: 'November 2026',
+            year: 2026,
+            month: 11,
+            is_current: true,
+        },
+        current_month: '2026-11',
+        previous_month: '2026-10',
+        next_month: null,
+        days: [
+            {
+                key: '2026-11-01',
+                day: 1,
+                weekday: 'Sun',
+                label: 'Sun 1 Nov',
+                conversations_completed: 1,
+                reviews_finished: 0,
+            },
+        ],
+        totals: { conversations_completed: 1, reviews_finished: 0 },
+        has_activity: true,
     };
 }
 
@@ -78,5 +106,19 @@ describe('the Home page', () => {
 
         expect(wrapper.text()).toContain('0 days');
         expect(wrapper.text()).toContain('Complete a conversation to begin');
+    });
+
+    it('shows one month of daily activity when the server provides it', () => {
+        const wrapper = mount(Home, {
+            props: {
+                recentSessions: [],
+                dailyActivity: dailyActivity(),
+            },
+        });
+
+        expect(wrapper.findComponent(DailyActivityCard).exists()).toBe(true);
+        expect(wrapper.text()).toContain('Daily activity');
+        expect(wrapper.text()).toContain('Conversations completed');
+        expect(wrapper.text()).toContain('Reviews finished');
     });
 });

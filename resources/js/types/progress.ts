@@ -78,3 +78,48 @@ export type ProgressHighlight =
           sessions: number;
           week: { key: string; label: string };
       };
+
+/** The month Home's Daily activity card is showing. */
+export interface DailyActivityMonth {
+    /** The local month as `Y-m`. */
+    key: string;
+    /** A readable label such as “November 2026”. */
+    label: string;
+    year: number;
+    /** The local month number, 1 to 12. */
+    month: number;
+    /** Whether this is the learner's current local month. */
+    is_current: boolean;
+}
+
+/** One local day of Home's Daily activity card. */
+export interface DailyActivityDay {
+    /** The local day as `Y-m-d`. */
+    key: string;
+    day: number;
+    /** A short weekday name such as “Sun”. */
+    weekday: string;
+    /** A readable label such as “Sun 1 Nov”. */
+    label: string;
+    conversations_completed: number;
+    reviews_finished: number;
+}
+
+/**
+ * One month of Home's Daily activity. The two series answer different
+ * questions and are never added together.
+ */
+export interface DailyActivity {
+    month: DailyActivityMonth;
+    /** The learner's current local month, which the month picker cannot pass. */
+    current_month: string;
+    previous_month: string;
+    /** The next month to offer, or null when the current month is shown. */
+    next_month: string | null;
+    days: DailyActivityDay[];
+    totals: {
+        conversations_completed: number;
+        reviews_finished: number;
+    };
+    has_activity: boolean;
+}

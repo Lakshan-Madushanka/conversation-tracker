@@ -38,7 +38,7 @@ Practice is only useful if it can be found again. The Library turns a growing pi
 - **Collections and Review:** must exclude archived and deleted session appearances under existing session grouping rules, without hiding or changing independent notebook items. Session-source availability and custom-review references must never fall back to same-spelling notebook items.
 - **Progress and motivation:** content totals and the finished-session count come from the finished sessions that exist, including archived ones. Practice days and the streak come from the moment each conversation was completed, in any session. Archiving changes none of these measures. Deleting a session removes the practice days of its conversations when nothing else covers those days and, for a finished session, lowers totals, so Progress must preview this exact effect for the delete warning. Notebook daily/Quick review-activity reporting is separate and uses the [measures settled in F5](feature-F5-Progress and motivation.md).
 - **Import from spreadsheets:** imported sessions must appear in the Library exactly like any other session.
-- **Export and backup:** includes archived sessions and keeps their archived status in the exported data.
+- **[Export and backup (F7)](../feature-F7-Export%20and%20backup.md):** includes archived sessions and keeps their archived status in the exported data.
 
 ### Related notes
 

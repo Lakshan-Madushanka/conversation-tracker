@@ -39,7 +39,7 @@ Every day the Home screen suggests a **short review of about five minutes** with
 - **Base app layout:** the main navigation (with a Review link), the **focus layout** used by exercises, the page header, and the empty-state pieces.
 - **Home screen:** shows today's review suggestion and starts it.
 - **Progress and motivation (F5):** daily/Quick review-activity integration for notebook and session sources is in scope, using the measures settled there: items practised, review days, and reviews finished. A review left part-way counts its items and day, and deleting a source never lowers them. Session-derived totals, streaks, and practice days stay unchanged, and saved custom attempts are excluded.
-- **Export and backup (F7):** review history and schedules should be included in the data the learner can download, once that feature exists.
+- **[Export and backup (F7)](../feature-F7-Export%20and%20backup.md):** review history and schedules should be included in the data the learner can download, once that feature exists.
 - **Voice and pronunciation (F8):** future. Say-it-again must leave room for recording and playing back the learner's voice.
 
 ### Related notes

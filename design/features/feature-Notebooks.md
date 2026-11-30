@@ -30,7 +30,7 @@ This document specifies the new feature; it is not a claim that the feature has 
 - [Review and re-practice](feature-F4-Review and re-practice.md): exercise eligibility, daily and Quick review selection, ratings, schedules, source navigation, and exercise screens.
 - [Custom reviews](feature-Custom reviews.md): saved review membership, allowed kinds, the recommended 20 items and maximum 50, attempt snapshots, and attempt history.
 - [Library](feature-F2 Library of saved sessions.md): session-only inclusion rules and the safe preview-and-confirm deletion pattern. The Library remains a list of sessions, not notebooks.
-- [Feature list](../features.md): Progress and motivation (F5), Export and backup (F7), and the feature summary.
+- [Feature list](../features.md): Progress and motivation (F5), Export and backup (F7), and the feature summary. The dedicated [Export and backup specification](../feature-F7-Export%20and%20backup.md) owns the all-data backup contract.
 - [Product specification](../spec.md): the application layout, mobile-first experience, accessibility, dark mode, and no-AI boundary.
 
 ## Goals
@@ -335,22 +335,23 @@ These are proposed reviewable stages, not permission to ship a partially integra
 - Custom-review membership is **fixed unless explicitly edited**; source content remains live for future attempts, while started attempts keep snapshots.
 - Notebook items participate in daily Review and Progress integration, without inventing completed conversation sessions. Their practice counts under the agreed review-activity measures: items practised, review days, and reviews finished.
 - Full notebook descriptions are rich text; list previews are plain text. Search includes entries, not only metadata.
-- Notebooks are **exportable**: the all-data backup carries their metadata, entries, scoped identities, marks, review schedules and suggestion declines, and a session-only export must say what it includes.
+- Notebooks are **exportable**: the all-data backup carries their metadata, entries, scoped identities, marks, review schedules and suggestion declines, and a session-only export must say what it includes, as specified in [Export and backup (F7)](../feature-F7-Export%20and%20backup.md).
 - Review candidates are **grouped and paged in the database**, so selection stays responsive as a notebook grows rather than reading the whole notebook into the application.
 
 ## Related document updates
 
 These documents share the Notebook integration requirements. Keep their descriptions aligned with this specification while preserving the distinction between planned behaviour and verified implementation.
 
-| Document                                                                               | Required coordination                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [features.md](../features.md)                                                             | Add Notebooks to the feature summary and its own section; update Collections, Review, Progress, Custom reviews, and clarify the all-data backup promise.                                          |
-| [spec.md](../spec.md)                                                                     | Broaden the session-only intake story, add notebook screens and a reading-to-practice journey, and keep streak wording consistent with the agreed Progress boundary.                              |
-| [Collections](feature-F3-Personal collections.md)                                    | Replace session-only source assumptions with scoped source rules; update filters, panels, marks, search, counts, sorting, empty states, and edit/delete effects. The feature name is Collections. |
-| [Custom reviews](feature-Custom reviews.md)                                          | Add notebook sources and the explicit create-and-practise path; preserve limits, allowed kinds, membership, snapshots, deletion, and custom-attempt isolation.                                    |
-| [Review and re-practice](feature-F4-Review and re-practice.md)                     | Extend source-aware candidates, content, topics, schedules, navigation, empty states, and the agreed Progress reporting boundary.                                                                 |
+| Document                                                                 | Required coordination                                                                                                                                                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [features.md](../features.md)                                            | Add Notebooks to the feature summary and its own section; update Collections, Review, Progress, Custom reviews, and clarify the all-data backup promise.                                          |
+| [Export and backup (F7)](../feature-F7-Export%20and%20backup.md)         | Include notebook metadata, shared topics, rich descriptions, entries, scoped identities, marks, review schedules and suggestion declines in the all-data backup; keep partial exports honest.     |
+| [spec.md](../spec.md)                                                    | Broaden the session-only intake story, add notebook screens and a reading-to-practice journey, and keep streak wording consistent with the agreed Progress boundary.                              |
+| [Collections](feature-F3-Personal collections.md)                        | Replace session-only source assumptions with scoped source rules; update filters, panels, marks, search, counts, sorting, empty states, and edit/delete effects. The feature name is Collections. |
+| [Custom reviews](feature-Custom reviews.md)                              | Add notebook sources and the explicit create-and-practise path; preserve limits, allowed kinds, membership, snapshots, deletion, and custom-attempt isolation.                                    |
+| [Review and re-practice](feature-F4-Review and re-practice.md)           | Extend source-aware candidates, content, topics, schedules, navigation, empty states, and the agreed Progress reporting boundary.                                                                 |
 | [Practice sessions](feature-Practice sessions (copy and paste entry).md) | Clarify that topics are shared with notebooks and that entry-component reuse does not give notebooks a session lifecycle.                                                                         |
-| [Library](feature-F2 Library of saved sessions.md)                             | Keep session-only listing/filter rules while clarifying shared topic deletion and source-isolated content deletion.                                                                               |
+| [Library](feature-F2 Library of saved sessions.md)                       | Keep session-only listing/filter rules while clarifying shared topic deletion and source-isolated content deletion.                                                                               |
 
 Existing quality reports remain historical evidence. Do not rewrite their test results to imply that Notebook behaviour has been verified; add new evidence after implementation.
 

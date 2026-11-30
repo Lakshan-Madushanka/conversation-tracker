@@ -38,7 +38,7 @@ This is different from the **Quick review** described in the Review feature. Qui
 - **Collections:** scoped item identity, the "Needs attention" rule, the learner's scoped stars and statuses (shown, never changed, by custom reviews), and the bulk-selection pattern from Library Step 6, reused by Add to review for either source.
 - [Review and re-practice](feature-F4-Review and re-practice.md): exercise eligibility, sections and stepper, exercise shell (ratings, undo, early finish, saving), and the separate Quick review chooser. Daily/Quick reviews resolve live source changes during practice; custom attempts keep their started snapshots.
 - **Base app layout:** navigation (a link from the Review page), the page header, and the focus layout used for attempts.
-- **Export and backup (F7):** custom reviews, their statuses, and their attempts should be included.
+- **[Export and backup (F7)](../feature-F7-Export%20and%20backup.md):** custom reviews, their statuses, and their attempts should be included.
 
 ### Related notes
 

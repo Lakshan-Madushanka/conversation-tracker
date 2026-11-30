@@ -359,40 +359,9 @@ _Screen: Import (inside Settings)_
 
 ## F7. Export and Backup 🟢
 
-Lets the learner download their data as a personal backup. **An export described as “all data” must include notebooks** (confirmed 18 November 2026): their shared-topic references, rich descriptions, entries, scoped identities, marks, review schedules and suggestion declines, as well as session data, review state, and custom-review attempt snapshots within the existing backup scope. Same-spelling session and notebook items stay separate in the file.
+Lets the learner download their data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes.
 
-A session-only export must say what it includes rather than silently omit notebooks. This is a coverage requirement, not a claim that the current exporter already supports notebook parents; spreadsheet-to-notebook import is not introduced here.
-
-**What the learner can do**
-
-- Download all their data at any time in a common format that opens in a spreadsheet.
-- Use the download as a personal backup.
-
-**User flow**
-
-1. The learner goes to **"Settings"** and taps **"Export."**
-2. They choose what to export: everything, or only certain collections.
-3. They tap **"Download."**
-4. The file saves to their device, and a message confirms it is ready to open in a spreadsheet.
-
-**UI overview**
-
-_Screen: Export (inside Settings)_
-
-- **Simple panel** with a short explanation: "Your data is yours. Download it any time."
-- **Choices:** name exactly which sources and data are included, including notebooks. Filtering vocabulary or phrases must retain their source scopes rather than merging same-spelling items across sources. Notebook inclusion is agreed; the exact file layout is settled when F7 is built.
-- **Action:** one large **Download** button.
-- **After download:** a small confirmation message with the file name and the date of the last backup, shown for reassurance.
-
-```
-┌─────────────────────────────────────┐
-│ Export your data                    │
-│ ☑ Sessions  ☑ Vocabulary  ☑ Phrases │
-│ ☑ Grammar   ☑ Mistakes              │
-│            [ Download ]             │
-│ Last backup: 12 Oct                 │
-└─────────────────────────────────────┘
-```
+**Full specification:** [Export and backup](feature-F7-Export%20and%20backup.md).
 
 ---
 
@@ -513,7 +482,7 @@ Notebooks are named containers for language found outside conversations. They re
 - **Source context:** Collections and practice show the notebook name and Open notebook at the entry, not invented session dates or questions.
 - **Accessibility:** mobile-first layout, dark mode, visible keyboard focus, accessible editors, and clear save, selection, and deletion announcements.
 
-**Export and candidates:** notebooks are part of F7's all-data backup, and review candidates are grouped and paged in the database 50 at a time so a large notebook stays responsive; the page size never limits selection and is independent of the review rules. These decisions are recorded in [Notebook Open Questions](features/feature-Notebooks.md#open-questions). Neither the 20-item recommendation nor the 50-item review maximum limits notebook storage.
+**Export and candidates:** notebooks are part of [F7's all-data backup](feature-F7-Export%20and%20backup.md), and review candidates are grouped and paged in the database 50 at a time so a large notebook stays responsive; the page size never limits selection and is independent of the review rules. These decisions are recorded in [Notebook Open Questions](features/feature-Notebooks.md#open-questions). Neither the 20-item recommendation nor the 50-item review maximum limits notebook storage.
 
 ---
 

@@ -359,7 +359,7 @@ _Screen: Import (inside Settings)_
 
 ## F7. Export and Backup 🟢
 
-Lets the learner download their data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes.
+Lets the learner download their data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. The learner can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One shared last-backup date covers both paths. Restoring from a backup is not part of this feature.
 
 **Full specification:** [Export and backup](feature-F7-Export%20and%20backup.md).
 

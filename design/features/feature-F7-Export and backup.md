@@ -23,7 +23,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - Scheduled copies stay **on the app's own storage**. Nothing is pushed to a third-party service, and no copy leaves the server unless the learner downloads it.
 - Only the **database** is stored. Uploaded or generated files on storage are not promised by this version, because the app does not store learner files today.
 - The app shows **one shared last-backup date** for both paths. Any successful backup — a spreadsheet export or a database copy, manual or scheduled — updates that single date, which is the learner's reassurance that _something_ was saved recently.
-- The dump is produced with a maintained Laravel database-backup package that supports the current driver, rather than a hand-written shell command. **Proposed:** `spatie/laravel-backup`, which covers dumping, the stored copy, retention, and the schedule. Adding the dependency still needs approval.
+- The dump is produced with a maintained Laravel database-backup package that supports the current driver, rather than a hand-written shell command. **Confirmed:** `spatie/laravel-backup` is installed, which covers dumping, the stored copy, retention, and the schedule. The package calls the driver's own dump tool, so the environment needs `sqlite3`, `mysqldump` or `pg_dump` reachable on `PATH`, or the folder holding it named in `DB_SQLITE_DUMP_BINARY_PATH`. A run whose dump tool is missing stores nothing.
 - **Restore is not part of F7.** The learner gets real backup files and a stored history; rebuilding the app from them is a separate decision with its own risks.
 - Offline use remains an open question in the product spec. This feature does not promise offline backup creation.
 

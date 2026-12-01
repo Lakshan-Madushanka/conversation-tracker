@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\Exports\BuildSessionExportFile;
+use App\Actions\Exports\BuildExportFile;
 use App\Actions\Settings\RecordBackupSuccess;
+use App\Enums\ExportScope;
+use App\Http\Requests\ExportDownloadRequest;
 use App\Queries\LastBackupAt;
-use App\Support\SessionExport;
+use App\Support\ExportWorkbook;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
@@ -20,6 +22,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Downloading hands over a finished workbook and nothing else: the shared
  * last-backup date moves only once the file is ready, and a run that cannot
  * produce one leaves the learner waiting honestly rather than pretending.
+ *
+ * The learner chooses how much of their saving a file covers, so the request
+ * that names no scope never reaches the writer.
  */
 class ExportController extends Controller
 {
@@ -34,6 +39,12 @@ class ExportController extends Controller
     {
         return Inertia::render('settings/Export', [
             'last_backup_at' => $lastBackupAt->current()?->toIso8601String(),
+            // The screen offers exactly the choices the download accepts, so a
+            // scope can never be asked for that the file cannot honour.
+            'scopes' => array_map(fn (ExportScope $scope): array => [
+                'value' => $scope->value,
+                'label' => $scope->label(),
+            ], ExportScope::cases()),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
             'csrf_token' => $request->session()->token(),
@@ -41,15 +52,16 @@ class ExportController extends Controller
     }
 
     public function download(
-        BuildSessionExportFile $build,
+        ExportDownloadRequest $request,
+        BuildExportFile $build,
         RecordBackupSuccess $record,
     ): BinaryFileResponse {
-        $file = $build->handle();
+        $file = $build->handle($request->scope());
 
         $record->handle();
 
         $response = response()
-            ->download($file['path'], $file['name'], ['Content-Type' => SessionExport::MEDIA_TYPE])
+            ->download($file['path'], $file['name'], ['Content-Type' => ExportWorkbook::MEDIA_TYPE])
             ->deleteFileAfterSend();
 
         // Readable by the screen on purpose: it is the signal that the browser

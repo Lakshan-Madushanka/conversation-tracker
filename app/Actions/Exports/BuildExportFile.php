@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Actions\Exports;
 
+use App\Enums\ExportScope;
+use App\Queries\NotebookExportRows;
 use App\Queries\SessionExportRows;
+use App\Support\ExportWorkbook;
 use App\Support\LearnerDay;
+use App\Support\NotebookExport;
 use App\Support\SessionExport;
 use Generator;
 use Illuminate\Support\Facades\File;
@@ -15,28 +19,32 @@ use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
 
 /**
- * Writes the learner's sessions into a real workbook and hands back the file.
+ * Writes what one scope covers into a real workbook and hands back the file.
  *
  * The workbook is finished in a private temporary copy before anything is sent,
  * because a half-written spreadsheet would look like a backup the learner
  * cannot open. A run that fails partway deletes its own file, so nothing
  * incomplete is ever offered and nothing is left on the server: unlike a
  * database backup, an export is produced on request and not kept.
+ *
+ * The scope decides which sheets exist and what the Export info sheet promises,
+ * so the file the learner keeps says the same thing the button did.
  */
-final readonly class BuildSessionExportFile
+final readonly class BuildExportFile
 {
     public function __construct(
-        private SessionExportRows $rows,
+        private SessionExportRows $sessions,
+        private NotebookExportRows $notebooks,
         private LearnerDay $day,
     ) {}
 
     /**
      * @return array{path: string, name: string}
      */
-    public function handle(): array
+    public function handle(ExportScope $scope): array
     {
         $today = $this->day->now()->format('Y-m-d');
-        $name = 'spoken-english-sessions-'.$today.'.xlsx';
+        $name = $scope->fileName($today);
         $path = $this->temporaryPath();
         $header = new Style(fontBold: true);
 
@@ -46,9 +54,14 @@ final readonly class BuildSessionExportFile
         try {
             $writer->openToFile($path);
 
-            $this->writeInfoSheet($writer, $header, $name, $today);
-            $this->writeSheet($writer, $header, SessionExport::SESSIONS_SHEET, SessionExport::sessionHeaders(), $this->rows->sessionRows());
-            $this->writeSheet($writer, $header, SessionExport::FEEDBACK_SHEET, SessionExport::feedbackHeaders(), $this->rows->feedbackRows());
+            $this->writeInfoSheet($writer, $header, $scope, $name, $today);
+            $this->writeSheet($writer, $header, ExportWorkbook::SESSIONS_SHEET, SessionExport::sessionHeaders(), $this->sessions->sessionRows(), 0);
+            $this->writeSheet($writer, $header, ExportWorkbook::FEEDBACK_SHEET, SessionExport::feedbackHeaders(), $this->sessions->feedbackRows(), 0);
+
+            if ($scope->includesNotebooks()) {
+                $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOKS_SHEET, NotebookExport::notebookHeaders(), $this->notebooks->notebookRows());
+                $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOK_ENTRIES_SHEET, NotebookExport::entryHeaders(), $this->notebooks->entryRows());
+            }
 
             $writer->close();
             $complete = true;
@@ -61,19 +74,25 @@ final readonly class BuildSessionExportFile
         return ['path' => $path, 'name' => $name];
     }
 
-    private function writeInfoSheet(Writer $writer, Style $header, string $name, string $today): void
+    private function writeInfoSheet(Writer $writer, Style $header, ExportScope $scope, string $name, string $today): void
     {
-        $writer->getCurrentSheet()->setName(SessionExport::INFO_SHEET);
+        $writer->getCurrentSheet()->setName(ExportWorkbook::INFO_SHEET);
         $writer->addRow(Row::fromValuesWithStyle(['Field', 'Value'], $header));
 
-        $rows = SessionExport::infoRows(
-            $name,
-            $today,
-            $this->rows->sessionCount(),
-            $this->rows->questionCount(),
-        );
+        $counts = [
+            'Sessions' => $this->sessions->sessionCount(),
+            'Questions' => $this->sessions->questionCount(),
+        ];
 
-        foreach ($rows as $row) {
+        if ($scope->includesNotebooks()) {
+            $counts = [
+                ...$counts,
+                'Notebooks' => $this->notebooks->notebookCount(),
+                'Notebook entries' => $this->notebooks->entryCount(),
+            ];
+        }
+
+        foreach (ExportWorkbook::infoRows($scope, $name, $today, $counts) as $row) {
             $writer->addRow(Row::fromValues($row));
         }
     }
@@ -84,7 +103,7 @@ final readonly class BuildSessionExportFile
      * @param  list<string>  $headers
      * @param  Generator<int, array<int, mixed>>  $rows
      */
-    private function writeSheet(Writer $writer, Style $header, string $name, array $headers, Generator $rows): void
+    private function writeSheet(Writer $writer, Style $header, string $name, array $headers, Generator $rows, ?int $dateColumn = null): void
     {
         $sheet = $writer->addNewSheetAndMakeItCurrent();
         $sheet->setName($name);
@@ -94,10 +113,12 @@ final readonly class BuildSessionExportFile
 
         // The day the practice happened stays a real date, so the learner can
         // sort and filter the file the way they would any other spreadsheet.
-        $date = new Style(format: 'yyyy-mm-dd');
+        $styles = $dateColumn === null
+            ? []
+            : [$dateColumn => new Style(format: 'yyyy-mm-dd')];
 
         foreach ($rows as $row) {
-            $writer->addRow(Row::fromValuesWithStyles($row, [0 => $date]));
+            $writer->addRow(Row::fromValuesWithStyles($row, $styles));
         }
     }
 

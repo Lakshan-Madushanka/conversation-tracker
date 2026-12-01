@@ -20,14 +20,12 @@ const MARKER = 'session_export_done';
 function mountPanel(
     overrides: Partial<{
         lastBackupAt: string | null;
-        errorMessage: string | null;
         csrfToken: string;
     }> = {},
 ) {
     return mount(SessionExportPanel, {
         props: {
             lastBackupAt: null,
-            errorMessage: null,
             csrfToken: 'test-token',
             ...overrides,
         },
@@ -146,22 +144,12 @@ describe('the download action', () => {
     });
 });
 
-describe('a download the server refused', () => {
-    it('shows the reason and offers a retry without a success note', () => {
-        const wrapper = mountPanel({
-            errorMessage:
-                'Your Answer is 40000 characters, which is too long for one spreadsheet cell.',
-        });
+describe('the copy about long text', () => {
+    it('promises long text continues instead of asking the learner to trim it', () => {
+        const text = mountPanel().text();
 
-        expect(wrapper.get('[role="alert"]').text()).toContain(
-            'The file was not created',
-        );
-        expect(wrapper.get('[role="alert"]').text()).toContain(
-            'too long for one spreadsheet cell',
-        );
-        expect(downloadButton(wrapper).text()).toContain(
-            'Try the download again',
-        );
-        expect(wrapper.text()).not.toContain('is in your downloads');
+        expect(text).toContain('continues on the rows below');
+        expect(text).not.toContain('too long');
+        expect(text).not.toContain('Shorten');
     });
 });

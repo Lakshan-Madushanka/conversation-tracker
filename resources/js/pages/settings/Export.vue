@@ -9,8 +9,6 @@ defineOptions({ layout: [AppLayout, SettingsLayout] });
 defineProps<{
     /** When the last backup really succeeded, or null before the first one. */
     last_backup_at: string | null;
-    /** Why the previous download failed, or null when it did not. */
-    error: string | null;
     /** The session token the posted download form carries. */
     csrf_token: string;
 }>();
@@ -22,7 +20,6 @@ defineProps<{
 
         <SessionExportPanel
             :last-backup-at="last_backup_at"
-            :error-message="error"
             :csrf-token="csrf_token"
         />
     </div>

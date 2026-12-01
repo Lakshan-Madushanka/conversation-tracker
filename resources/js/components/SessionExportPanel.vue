@@ -26,8 +26,6 @@ import { download } from '@/routes/settings/export';
 const props = defineProps<{
     /** The last backup that really succeeded, or null before the first one. */
     lastBackupAt: string | null;
-    /** Why the previous download failed, or null when it did not. */
-    errorMessage: string | null;
     /** The session token the posted form carries. */
     csrfToken: string;
 }>();
@@ -123,12 +121,7 @@ onBeforeUnmount(stopWatching);
         </CardHeader>
 
         <CardContent class="space-y-5">
-            <Alert v-if="errorMessage" variant="destructive">
-                <AlertTitle>The file was not created</AlertTitle>
-                <AlertDescription>{{ errorMessage }}</AlertDescription>
-            </Alert>
-
-            <Alert v-else-if="unconfirmed" variant="destructive">
+            <Alert v-if="unconfirmed" variant="destructive">
                 <AlertTitle>We could not confirm the download</AlertTitle>
                 <AlertDescription>
                     The file may still be on its way. Try downloading again, and
@@ -147,6 +140,10 @@ onBeforeUnmount(stopWatching);
                         overall feedback, plus every mistake, word, phrase,
                         grammar note and natural version you saved as its own
                         row. Archived sessions are included and marked.
+                    </li>
+                    <li>
+                        A cell longer than a spreadsheet can hold continues on
+                        the rows below it, so nothing you saved is cut short.
                     </li>
                     <li>Notebooks are not included.</li>
                     <li>Review history and custom reviews are not included.</li>
@@ -184,13 +181,7 @@ onBeforeUnmount(stopWatching);
                     >
                         <Spinner v-if="preparing" aria-hidden="true" />
                         <DownloadIcon v-else aria-hidden="true" />
-                        {{
-                            preparing
-                                ? 'Preparing your file…'
-                                : errorMessage
-                                  ? 'Try the download again'
-                                  : 'Download'
-                        }}
+                        {{ preparing ? 'Preparing your file…' : 'Download' }}
                     </Button>
                 </form>
             </div>

@@ -7,6 +7,7 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Support\ExportWorkbook;
 use App\Support\SessionExport;
 use Illuminate\Database\Eloquent\Collection;
 use Tests\TestCase;
@@ -84,12 +85,12 @@ describe('a cell longer than a spreadsheet can hold', function (): void {
 
     it('keeps text that fills one cell exactly on a single row', function (): void {
         $question = exportQuestionWith([]);
-        $question->answer_text = str_repeat('a', SessionExport::MAX_CELL_CHARS);
+        $question->answer_text = str_repeat('a', ExportWorkbook::MAX_CELL_CHARS);
 
         $rows = SessionExport::sessionRowsFor(exportSession(), $question);
 
         expect($rows)->toHaveCount(1)
-            ->and($rows[0][6])->toBe(str_repeat('a', SessionExport::MAX_CELL_CHARS))
+            ->and($rows[0][6])->toBe(str_repeat('a', ExportWorkbook::MAX_CELL_CHARS))
             ->and($rows[0][8])->toBe('');
     });
 
@@ -105,7 +106,7 @@ describe('a cell longer than a spreadsheet can hold', function (): void {
             ->and(implode('', array_column($rows, 6)))->toBe($answer);
 
         foreach ($rows as $row) {
-            expect(mb_strlen((string) $row[6]))->toBeLessThanOrEqual(SessionExport::MAX_CELL_CHARS);
+            expect(mb_strlen((string) $row[6]))->toBeLessThanOrEqual(ExportWorkbook::MAX_CELL_CHARS);
         }
     });
 
@@ -136,9 +137,9 @@ describe('a cell longer than a spreadsheet can hold', function (): void {
 
         expect($rows)->toHaveCount(2)
             ->and($rows[0][4])->toBe(str_repeat('n', 32_767))
-            ->and($rows[0][8])->toBe('')
+            ->and($rows[0][16])->toBe('')
             ->and($rows[1][4])->toBe(str_repeat('n', 7_233))
-            ->and($rows[1][8])->toBe('2 of 2')
+            ->and($rows[1][16])->toBe('2 of 2')
             ->and(array_slice($rows[1], 1, 3))->toBe(['Travel', 3, 'Grammar note']);
     });
 });
@@ -149,7 +150,9 @@ describe('feedback rows', function (): void {
             entry(FeedbackType::Vocabulary, ['content_text' => 'bank']),
         ]);
 
-        expect(array_slice(SessionExport::feedbackRowsFor(exportSession(), $question)[0], 3))
+        // The columns the learner filled in. What follows them names the study
+        // item and its marks, which an unsaved row has no identity to carry.
+        expect(array_slice(SessionExport::feedbackRowsFor(exportSession(), $question)[0], 3, 6))
             ->toBe(['Vocabulary', 'bank', '', '', '', '']);
     });
 
@@ -161,7 +164,7 @@ describe('feedback rows', function (): void {
         ]);
 
         $rows = array_map(
-            fn (array $row): array => array_slice($row, 3),
+            fn (array $row): array => array_slice($row, 3, 6),
             SessionExport::feedbackRowsFor(exportSession(), $question),
         );
 

@@ -12,94 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
-use OpenSpout\Reader\XLSX\Reader;
+use Tests\Support\ExportFileReader;
 
+/**
+ * The sessions-only export: what Step 1 promised and a wider file must keep.
+ */
 afterEach(function (): void {
     CarbonImmutable::setTestNow();
-    clearExportTempFiles();
+    ExportFileReader::clearTempFiles();
 });
-
-/**
- * The workbook bytes a download handed over. A file response carries no body,
- * so the copy on disk is read instead.
- */
-function exportedBytes(TestResponse $response): string
-{
-    return (string) file_get_contents($response->getFile()->getPathname());
-}
-
-/**
- * Every saved row of every sheet of the workbook a download returned, so a
- * test reads what the learner would see when they open the file.
- *
- * @return array<string, list<array<int, mixed>>>
- */
-function exportedSheets(TestResponse $response): array
-{
-    $path = tempnam(sys_get_temp_dir(), 'export-').'.xlsx';
-    file_put_contents($path, exportedBytes($response));
-
-    $reader = new Reader;
-    $reader->open($path);
-
-    $sheets = [];
-
-    foreach ($reader->getSheetIterator() as $sheet) {
-        $rows = [];
-
-        foreach ($sheet->getRowIterator() as $row) {
-            $rows[] = $row->toArray();
-        }
-
-        $sheets[$sheet->getName()] = $rows;
-    }
-
-    $reader->close();
-    unlink($path);
-
-    return $sheets;
-}
-
-/**
- * The Feedback sheet with its header row removed: one row per saved entry.
- *
- * @return list<array<int, mixed>>
- */
-function exportedFeedbackRows(TestResponse $response): array
-{
-    return array_slice(exportedSheets($response)['Feedback'], 1);
-}
-
-/**
- * The Sessions sheet with its header row removed.
- *
- * @return list<array<int, mixed>>
- */
-function exportedSessionRows(TestResponse $response): array
-{
-    return array_slice(exportedSheets($response)['Sessions'], 1);
-}
-
-/**
- * @return array<string, string>
- */
-function exportedInfoValues(TestResponse $response): array
-{
-    $info = [];
-
-    foreach (array_slice(exportedSheets($response)['Export info'], 1) as $row) {
-        $info[(string) $row[0]] = (string) $row[1];
-    }
-
-    return $info;
-}
-
-function clearExportTempFiles(): void
-{
-    foreach (glob(storage_path('framework/tmp/exports/*.xlsx')) ?: [] as $file) {
-        unlink($file);
-    }
-}
 
 /**
  * One question of a session, holding the boxes the learner filled in.
@@ -127,6 +48,12 @@ function exportEntry(PracticeQuestion $question, FeedbackType $type, array $attr
     ]);
 }
 
+/** The sessions-only download, posted the way the panel posts it. */
+function downloadSessions(): TestResponse
+{
+    return test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+}
+
 it('opens the export panel without an invented backup date', function (): void {
     $this->get(route('settings.export'))
         ->assertOk()
@@ -144,13 +71,13 @@ it('downloads a real spreadsheet file named for the day it was made', function (
     $session = PracticeSession::factory()->finished()->create(['session_date' => '2026-11-20 10:00:00']);
     exportQuestion($session, 1);
 
-    $response = $this->post(route('settings.export.download'))->assertOk();
+    $response = $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
     expect($response->headers->get('Content-Type'))
         ->toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         ->and($response->headers->get('Content-Disposition'))
         ->toContain('spoken-english-sessions-2026-12-01.xlsx')
-        ->and(str_starts_with(exportedBytes($response), 'PK'.chr(3).chr(4)))
+        ->and(str_starts_with((string) file_get_contents($response->getFile()->getPathname()), 'PK'.chr(3).chr(4)))
         ->toBeTrue();
 });
 
@@ -159,15 +86,15 @@ it('writes an export info sheet that names what the file covers', function (): v
     exportQuestion($session, 1);
     exportQuestion($session, 2);
 
-    $response = $this->post(route('settings.export.download'));
+    $response = downloadSessions();
 
-    expect(array_keys(exportedSheets($response)))->toBe(['Export info', 'Sessions', 'Feedback'])
-        ->and(exportedInfoValues($response)['Includes'])
+    expect(ExportFileReader::sheetNames($response))->toBe(['Export info', 'Sessions', 'Feedback'])
+        ->and(ExportFileReader::info($response)['Includes'])
         ->toBe('Sessions: topics, dates, statuses, questions, answers and overall feedback. Feedback: every saved mistake, word, phrase, grammar note and natural version, one per row.')
-        ->and(exportedInfoValues($response)['Not included'])
+        ->and(ExportFileReader::info($response)['Not included'])
         ->toBe('Notebooks and their study state, review history and custom reviews.')
-        ->and(exportedInfoValues($response)['Sessions'])->toBe('1')
-        ->and(exportedInfoValues($response)['Questions'])->toBe('2');
+        ->and(ExportFileReader::info($response)['Sessions'])->toBe('1')
+        ->and(ExportFileReader::info($response)['Questions'])->toBe('2');
 });
 
 it('exports finished, unfinished and archived sessions with their topic, date and status', function (): void {
@@ -191,7 +118,7 @@ it('exports finished, unfinished and archived sessions with their topic, date an
     ]);
     exportQuestion($archived, 1);
 
-    $rows = exportedSessionRows($this->post(route('settings.export.download')));
+    $rows = ExportFileReader::rows(downloadSessions(), 'Sessions');
 
     expect($rows)->toHaveCount(3)
         ->and($rows[0][1])->toBe('Job interview')
@@ -253,9 +180,10 @@ it('exports every box of a question without markup and without blank rows', func
         'correction_text' => '',
     ]);
 
-    $sheets = exportedSheets($this->post(route('settings.export.download')));
+    $response = downloadSessions();
+    $sheets = ExportFileReader::sheets($response);
     $row = $sheets['Sessions'][1];
-    $entries = array_slice($sheets['Feedback'], 1);
+    $entries = ExportFileReader::rows($response, 'Feedback');
 
     expect($sheets['Sessions'][0])->toBe([
         'Session date', 'Topic', 'Session status', 'Archived',
@@ -267,21 +195,28 @@ it('exports every box of a question without markup and without blank rows', func
         ->and($row[7])->toBe('Good detail, mind the past tense.')
         ->and($row[8])->toBe('');
 
-    expect($sheets['Feedback'][0])->toBe([
+    expect(ExportFileReader::header($response, 'Feedback'))->toBe([
         'Session date', 'Topic', 'Question number', 'Kind',
-        'Entry', 'Meaning or correction', 'Why', 'Example', 'Part',
+        'Entry', 'Meaning or correction', 'Why', 'Example',
+        'Study item id', 'Starred', 'Status', 'Personal note',
+        'Due on', 'Last rating', 'Times rated', 'Declined suggestion', 'Part',
     ])
         ->and($entries[0][1])->toBe($row[1])
         ->and($entries[0][2])->toBe(1)
-        ->and(array_map(fn (array $entry): array => array_slice($entry, 3), $entries))->toBe([
-            ['Grammar note', 'Use the past tense here.', '', '', '', ''],
-            ['Mistake', 'I goed', 'I went', 'irregular verb', '', ''],
-            ['Mistake', 'goed to', 'went to', '', '', ''],
-            ['Natural version', 'I went to the park.', '', '', '', ''],
-            ['Phrase', 'catch up', 'talk after a long time', '', '', ''],
-            ['Vocabulary', 'bank', 'river edge, raised ground beside water', '', 'We sat by the bank.', ''],
-            ['Vocabulary', 'bank', 'river edge', '', '', ''],
-        ]);
+        ->and(array_map(fn (array $entry): array => array_slice($entry, 3, 5), $entries))->toBe([
+            ['Grammar note', 'Use the past tense here.', '', '', ''],
+            ['Mistake', 'I goed', 'I went', 'irregular verb', ''],
+            ['Mistake', 'goed to', 'went to', '', ''],
+            ['Natural version', 'I went to the park.', '', '', ''],
+            ['Phrase', 'catch up', 'talk after a long time', '', ''],
+            ['Vocabulary', 'bank', 'river edge, raised ground beside water', '', 'We sat by the bank.'],
+            ['Vocabulary', 'bank', 'river edge', '', ''],
+        ])
+        // Nothing was starred, labelled or reviewed here, so the study columns
+        // stay empty instead of inventing a mark the learner never gave. The
+        // item's own identity is still named, because it always has one.
+        ->and(array_map(fn (array $entry): array => array_slice($entry, 9, 7), $entries))
+        ->toBe(array_fill(0, 7, array_fill(0, 7, '')));
 
     $text = json_encode([$row, $entries], JSON_THROW_ON_ERROR);
 
@@ -301,8 +236,7 @@ it('gives every saved entry its own row so a crowded box still arrives', functio
         ]);
     }
 
-    $response = $this->post(route('settings.export.download'))->assertOk();
-    $rows = exportedFeedbackRows($response);
+    $rows = ExportFileReader::rows(downloadSessions(), 'Feedback');
 
     expect($rows)->toHaveCount(700)
         ->and($rows[0][3])->toBe('Vocabulary')
@@ -320,7 +254,7 @@ it('keeps a long saved answer intact', function (): void {
         'answer_html' => '<p>'.$answer.'</p>',
     ]);
 
-    $rows = exportedSessionRows($this->post(route('settings.export.download')));
+    $rows = ExportFileReader::rows(downloadSessions(), 'Sessions');
 
     expect($rows)->toHaveCount(1)
         ->and($rows[0][6])->toBe($answer)
@@ -336,8 +270,8 @@ it('continues a cell a spreadsheet cannot hold instead of refusing the file', fu
         'answer_html' => '<p>'.$answer.'</p>',
     ]);
 
-    $response = $this->post(route('settings.export.download'))->assertOk();
-    $rows = exportedSessionRows($response);
+    $response = downloadSessions();
+    $rows = ExportFileReader::rows($response, 'Sessions');
 
     // The learner gets the whole answer back as continuing rows instead of a
     // refusal they could only fix by editing what they saved.
@@ -351,7 +285,7 @@ it('continues a cell a spreadsheet cannot hold instead of refusing the file', fu
         ->and($rows[1][7])->toBe('')
         ->and($rows[1][0]->format('Y-m-d'))->toBe($rows[0][0]->format('Y-m-d'))
         ->and($rows[1][1])->toBe($rows[0][1])
-        ->and(exportedInfoValues($response)['Long text'])
+        ->and(ExportFileReader::info($response)['Long text'])
         ->toBe('A cell longer than a spreadsheet can hold continues on the rows below it, marked in the Part column. Nothing is cut short.');
 });
 
@@ -363,7 +297,7 @@ it('records the shared backup date only once the file is ready', function (): vo
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
 
-    $response = $this->post(route('settings.export.download'))->assertOk();
+    $response = $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
     expect($response->headers->get('Set-Cookie'))
         ->toContain('session_export_done')
@@ -389,12 +323,12 @@ it('leaves no workbook behind and moves no date when the export fails partway', 
     Event::listen($listener, fn (): bool => throw new RuntimeException('the read stopped'));
 
     try {
-        $this->post(route('settings.export.download'))->assertStatus(500);
+        $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertStatus(500);
     } finally {
         Event::forget($listener);
     }
 
-    expect(glob(storage_path('framework/tmp/exports/*.xlsx')) ?: [])->toBe([])
+    expect(ExportFileReader::tempFiles())->toBe([])
         ->and(DB::table('settings')->count())->toBe(0);
 });
 it('performs no writes to learning data while exporting', function (): void {
@@ -415,7 +349,7 @@ it('performs no writes to learning data while exporting', function (): void {
         $before[$table] = DB::table($table)->get()->map(fn (object $row): string => (string) json_encode($row))->all();
     }
 
-    $this->post(route('settings.export.download'))->assertOk();
+    $this->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
 
     foreach ($tables as $table) {
         expect($before[$table])->toBe(
@@ -425,14 +359,34 @@ it('performs no writes to learning data while exporting', function (): void {
 });
 
 it('hands over an honest workbook when nothing is saved yet', function (): void {
-    $response = $this->post(route('settings.export.download'))->assertOk();
+    $response = downloadSessions();
 
-    expect(exportedSessionRows($response))->toBe([])
-        ->and(exportedFeedbackRows($response))->toBe([])
-        ->and(exportedInfoValues($response)['Sessions'])->toBe('0')
-        ->and(exportedInfoValues($response)['Questions'])->toBe('0');
+    expect(ExportFileReader::rows($response, 'Sessions'))->toBe([])
+        ->and(ExportFileReader::rows($response, 'Feedback'))->toBe([])
+        ->and(ExportFileReader::info($response)['Sessions'])->toBe('0')
+        ->and(ExportFileReader::info($response)['Questions'])->toBe('0');
 });
 
 it('only hands the file over through a posted request', function (): void {
     $this->get(route('settings.export.download'))->assertMethodNotAllowed();
+});
+
+it('offers the learner a choice of how much one file covers', function (): void {
+    $this->get(route('settings.export'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            // The screen can only offer what the download honours, so the
+            // choices come from the same list the request validates against.
+            ->has('scopes', 2)
+            ->where('scopes.0.value', 'all_data')
+            ->where('scopes.1.value', 'sessions_only')
+            ->where('scopes.0.label', 'All my data')
+            ->where('scopes.1.label', 'Sessions only'));
+});
+
+it('refuses a download that does not name a scope the app understands', function (): void {
+    $this->post(route('settings.export.download'))->assertSessionHasErrors('scope');
+    $this->post(route('settings.export.download'), ['scope' => 'everything'])->assertSessionHasErrors('scope');
+
+    expect(ExportFileReader::tempFiles())->toBe([])
+        ->and(DB::table('settings')->count())->toBe(0);
 });

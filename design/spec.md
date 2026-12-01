@@ -8,7 +8,7 @@ The learner practices by chatting with an AI tutor and copies the results into t
 
 **Decision for this version:** the app contains **no AI**. Tutor conversations happen elsewhere; the learner copies and pastes their questions, answers, and feedback. Notebook entries are written or pasted by the learner. The app stores, organizes, and helps review that content; it does not generate meanings or grade answers.
 
-This is a product specification, including the planned [Notebook extension](feature-Notebooks.md), not an implementation or test report.
+This is a product specification, including the planned [Notebook extension](features/feature-Notebooks.md), not an implementation or test report.
 
 ## 2. The Problem
 
@@ -126,7 +126,7 @@ The app is successful if the learner:
 - Daily/Quick notebook practice counts in the separate review-activity area under the agreed measures. Merely collecting entries does not prove learning or create finished sessions. Session-derived totals, practice days, and streaks keep their existing definitions, and deleting a source never lowers review activity.
 - Home shows a **current-month daily activity chart**: conversations completed and reviews finished per local day, with previous/next month and a month picker. It reads the same completion moment and finished-sitting rule as Progress, never counts saved custom attempts, offers no future months or date range, and changes no Progress number.
 - Saved custom-review activity does not change marks, daily schedules, daily/Quick result totals, streaks, or Progress. Its finished attempts appear in recent results only as read-only history, alongside daily and Quick sittings.
-- Notebooks are included in **F7's all-data export/backup**, carrying their metadata, shared-topic references, entries, scoped identities, marks, review schedules and suggestion declines; a session-only export must say what it includes.
+- Notebooks are included in [F7's all-data export/backup](feature-F7-Export%20and%20backup.md), carrying their metadata, shared-topic references, entries, scoped identities, marks, review schedules and suggestion declines; a session-only export must say what it includes.
 - Notebook **review candidates are grouped and paged in the database**, 50 per page, so the selection screen stays responsive as a notebook grows; the page size never limits selection and is independent of the 20/50 review rules.
 
 ## 11. Open Questions

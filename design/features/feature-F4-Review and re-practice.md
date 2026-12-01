@@ -4,7 +4,7 @@
 
 Review and re-practice turns vocabulary, phrases, and grammar saved in **sessions or notebooks**, plus session-only mistakes and past conversations, into **short, active exercises**. The learner flips **flashcards**, **fixes sentences** that contain a mistake, **answers an old question out loud** and compares it with the more natural version, and **fills in the blank** in saved phrases, corrections, and grammar notes. After each item the learner rates how it went (**Hard, Okay, or Easy**), and the app uses those ratings to bring hard items back sooner and easy items back later — separately for each scoped item.
 
-Notebook integration is a **planned requirement**, aligned with [Notebooks](feature-Notebooks.md), not a claim of implemented or tested behaviour. The one-off chooser in this feature is **Quick review** (previously called "Custom review" here), not [saved Custom reviews (F13)](feature-Custom%20reviews.md). Daily/Quick reviews affect scoped ratings/schedules and review-activity reporting; saved custom attempts are isolated and retain snapshots.
+Notebook integration is a **planned requirement**, aligned with [Notebooks](feature-Notebooks.md), not a claim of implemented or tested behaviour. The one-off chooser in this feature is **Quick review** (previously called "Custom review" here), not [saved Custom reviews (F13)](feature-Custom reviews.md). Daily/Quick reviews affect scoped ratings/schedules and review-activity reporting; saved custom attempts are isolated and retain snapshots.
 
 Every day the Home screen suggests a **short review of about five minutes** with the items most worth revisiting. The learner can also choose their own review by topic, by collection, or from starred items only. Reviews are calm and pressure-free: no timers, no scores, and no judgment, just a steady way to make new words and corrected mistakes stick.
 
@@ -35,11 +35,11 @@ Every day the Home screen suggests a **short review of about five minutes** with
 - **Library:** the study sessions rule, shared text normalisation, and session archive/restore/delete behaviour, unchanged by notebooks.
 - [Notebooks](feature-Notebooks.md): saved vocabulary, phrases, and individual grammar notes; shared topics; source-scoped content/identity, edit/deletion rules, and Open notebook navigation. Duplicate-row representative selection is resolved there.
 - **Collections:** scoped identity, the shared "Needs attention" rule, and scoped stars/statuses used for suggestions. Review may suggest a status change; only learner confirmation changes that scoped mark.
-- [Custom reviews](feature-Custom%20reviews.md): separate saved named sets (F13), not this feature's Quick chooser. Their fixed membership and started snapshots do not adopt daily/Quick live-source handling, and their finished activity appears in recent results only as read-only history; it never feeds daily ratings/schedules, marks, streaks, or Progress.
+- [Custom reviews](feature-Custom reviews.md): separate saved named sets (F13), not this feature's Quick chooser. Their fixed membership and started snapshots do not adopt daily/Quick live-source handling, and their finished activity appears in recent results only as read-only history; it never feeds daily ratings/schedules, marks, streaks, or Progress.
 - **Base app layout:** the main navigation (with a Review link), the **focus layout** used by exercises, the page header, and the empty-state pieces.
 - **Home screen:** shows today's review suggestion and starts it.
 - **Progress and motivation (F5):** daily/Quick review-activity integration for notebook and session sources is in scope, using the measures settled there: items practised, review days, and reviews finished. A review left part-way counts its items and day, and deleting a source never lowers them. Session-derived totals, streaks, and practice days stay unchanged, and saved custom attempts are excluded.
-- **Export and backup (F7):** review history and schedules should be included in the data the learner can download, once that feature exists.
+- **[Export and backup (F7)](../feature-F7-Export%20and%20backup.md):** review history and schedules should be included in the data the learner can download, once that feature exists.
 - **Voice and pronunciation (F8):** future. Say-it-again must leave room for recording and playing back the learner's voice.
 
 ### Related notes
@@ -230,7 +230,7 @@ This describes the intended approach at a high level, using the agreed stack (La
 9. **Create the finish screen and suggestions.** A summary of the review, gentle suggestions to mark items as Learned or Still difficult that the learner confirms, and links back to Collections.
 10. **Add Quick review.** The choices for topics, collections, starred only, number of items, and learned items, with a live count of matching items, using the same selection piece.
 11. **Keep Review in step.** Make sure finishing, editing, archiving, restoring, and deleting sessions, saving and hard-deleting notebook entries/notebooks, and changing stars and statuses, update what Review suggests straight away, without keeping copies that can go out of date. Scope every content/eligibility read to the item's source.
-12. **Connect to other features.** Expose review history in a stable form for Progress and Export later, keep session-based streaks separate, and leave room for voice recording in say-it-again. Daily/Quick review-activity reporting for notebook and session sources follows the [measures agreed in F5](feature-F5-Progress%20and%20motivation.md); saved custom activity appears only as recent-results history and stays out of those measures.
+12. **Connect to other features.** Expose review history in a stable form for Progress and Export later, keep session-based streaks separate, and leave room for voice recording in say-it-again. Daily/Quick review-activity reporting for notebook and session sources follows the [measures agreed in F5](feature-F5-Progress and motivation.md); saved custom activity appears only as recent-results history and stays out of those measures.
 13. **Make it work everywhere.** Test on phone, tablet, and computer, in light and dark mode, with the keyboard and a screen reader, and with large numbers of items.
 
 ### UI components: use shadcn-vue wherever possible

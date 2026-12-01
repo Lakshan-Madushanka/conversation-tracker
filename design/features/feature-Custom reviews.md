@@ -36,9 +36,9 @@ This is different from the **Quick review** described in the Review feature. Qui
 - **Library:** the study sessions rule, archiving, restoring, and deleting for session sources only.
 - [Notebooks](feature-Notebooks.md): saved vocabulary, phrases, and grammar notes; notebook-scoped identities, autosave before practice, scoped edit/deletion rules, and Open notebook navigation. Its duplicate-row representative rule is resolved there.
 - **Collections:** scoped item identity, the "Needs attention" rule, the learner's scoped stars and statuses (shown, never changed, by custom reviews), and the bulk-selection pattern from Library Step 6, reused by Add to review for either source.
-- [Review and re-practice](feature-F4-Review%20and%20re-practice.md): exercise eligibility, sections and stepper, exercise shell (ratings, undo, early finish, saving), and the separate Quick review chooser. Daily/Quick reviews resolve live source changes during practice; custom attempts keep their started snapshots.
+- [Review and re-practice](feature-F4-Review and re-practice.md): exercise eligibility, sections and stepper, exercise shell (ratings, undo, early finish, saving), and the separate Quick review chooser. Daily/Quick reviews resolve live source changes during practice; custom attempts keep their started snapshots.
 - **Base app layout:** navigation (a link from the Review page), the page header, and the focus layout used for attempts.
-- **Export and backup (F7):** custom reviews, their statuses, and their attempts should be included.
+- **[Export and backup (F7)](../feature-F7-Export%20and%20backup.md):** custom reviews, their statuses, and their attempts should be included.
 
 ### Related notes
 
@@ -184,7 +184,7 @@ This is different from the **Quick review** described in the Review feature. Qui
 ### Staying in step
 
 71. Reviews' current membership, counts, Empty status, and availability reflect source changes on the next load through existing refresh conventions. Session finish/edit/archive/restore/delete behaviour remains; notebook saves and scoped hard deletion also apply. New notebook rows do not autojoin, and started snapshots are not refreshed from the source. Renaming a notebook or changing its topic/description does not reset references.
-72. Eligibility uses [Review's](feature-F4-Review%20and%20re-practice.md) unchanged per-kind rules for meanings, usable examples, corrections, natural versions, and rich grammar notes. Sessions must be finished and not archived; saved notebook vocabulary/phrases/grammar need no finish step. A phrase without a meaning need not be an attention error but cannot supply a meaning flashcard. No source may borrow required content from another scope.
+72. Eligibility uses [Review's](feature-F4-Review and re-practice.md) unchanged per-kind rules for meanings, usable examples, corrections, natural versions, and rich grammar notes. Sessions must be finished and not archived; saved notebook vocabulary/phrases/grammar need no finish step. A phrase without a meaning need not be an attention error but cannot supply a meaning flashcard. No source may borrow required content from another scope.
 73. Only the latest request updates the screen; do not promise unsupported cross-device live updates. Server-side revalidation protects starts and notebook shortcut submissions against stale saved content, changed membership, and deleted sources.
 
 ### Experience

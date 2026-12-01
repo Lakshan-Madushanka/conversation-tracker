@@ -5,6 +5,7 @@ use App\Http\Controllers\CollectionMarkController;
 use App\Http\Controllers\CustomReviewAttemptController;
 use App\Http\Controllers\CustomReviewController;
 use App\Http\Controllers\CustomReviewsController;
+use App\Http\Controllers\DatabaseBackupController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryBulkController;
@@ -201,3 +202,7 @@ Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 // link-clicked, because a successful one is remembered as the last backup.
 Route::get('/settings/export', ExportController::class)->name('settings.export');
 Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');
+
+// A database backup is its own action, not a scope of the export: it dumps the
+// whole database, stores the copy privately, and downloads that same file.
+Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');

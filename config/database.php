@@ -44,6 +44,11 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            'dump' => [
+                // Directory holding the sqlite3 binary when it is not on PATH.
+                // Other drivers find their own dump tools on PATH.
+                'dump_binary_path' => env('DB_SQLITE_DUMP_BINARY_PATH', ''),
+            ],
         ],
 
         'mysql' => [

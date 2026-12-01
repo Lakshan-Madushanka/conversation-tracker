@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DatabaseBackupController;
 use App\Http\Controllers\ExportController;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -22,10 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // The export screen reads this marker itself to learn that a file
-        // really arrived, so it must reach the browser unencrypted.
+        // The export screen reads these markers itself to learn that a file
+        // really arrived, so they must reach the browser unencrypted.
         $middleware->encryptCookies(except: [
             ExportController::DONE_COOKIE,
+            DatabaseBackupController::DONE_COOKIE,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

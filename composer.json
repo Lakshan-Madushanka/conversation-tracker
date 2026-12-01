@@ -14,7 +14,8 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "openspout/openspout": "^5.15"
+        "openspout/openspout": "^5.15",
+        "spatie/laravel-backup": "^10.5"
     },
     "require-dev": {
         "driftingly/rector-laravel": "^2.6",

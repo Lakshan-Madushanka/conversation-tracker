@@ -125,6 +125,29 @@ it('seeds the same spelling kept in three places and marked in only one', functi
         ->and($rivers[1][1])->toBe($rivers[0][1]);
 });
 
+it('seeds the practice history the review sheets are built from', function (): void {
+    app()['env'] = 'local';
+    $this->seed(ExportShowcaseSeeder::class);
+
+    $sheets = readSeededWorkbook(ExportScope::AllData);
+    $sittings = array_map(fn (array $row): string => (string) $row[1], $sheets['Review history']);
+    $attempts = array_map(
+        fn (array $row): array => [(string) $row[6], (string) $row[9], (string) $row[10], (string) $row[13]],
+        $sheets['Custom attempts'],
+    );
+
+    expect($sittings)->toContain('Daily review')
+        ->and($sittings)->toContain('Quick review')
+        ->and($sheets['Custom reviews'])->toHaveCount(4)
+        ->and(array_map(fn (array $row): string => (string) $row[2], array_slice($sheets['Custom reviews'], 1)))
+        ->toBe(['Empty', 'Draft', 'Finished'])
+        // The mistake snapshot carries the correction the attempt showed it,
+        // read out of the card rather than from the row that still exists.
+        ->and($attempts)->toContain(['Mistake', 'We did walked the harbour road.', 'We walked the harbour road.', ''])
+        // The word whose board was deleted keeps its own snapshot and its marker.
+        ->and($attempts)->toContain(['Vocabulary', 'towpath', 'the path beside a canal', 'Deleted']);
+});
+
 it('seeds the showcase rows only once', function (): void {
     app()['env'] = 'local';
     $this->seed(ExportShowcaseSeeder::class);

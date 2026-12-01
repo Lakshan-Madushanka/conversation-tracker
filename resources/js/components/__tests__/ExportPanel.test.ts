@@ -108,14 +108,16 @@ describe('what the panel promises', () => {
         );
     });
 
-    it('says an all-data file carries the notebooks and their study state', async () => {
+    it('says an all-data file carries the notebooks, their study state and the practice history', async () => {
         const wrapper = mountPanel();
 
         await chooseScope(wrapper, 'all_data');
 
         expect(wrapper.text()).toContain('Every notebook, with its topic');
+        expect(wrapper.text()).toContain('Every sitting you rated');
+        expect(wrapper.text()).toContain('Every custom review you saved');
         expect(wrapper.text()).not.toContain('Notebooks are not included');
-        expect(wrapper.text()).toContain(
+        expect(wrapper.text()).not.toContain(
             'Review history and custom reviews are not included',
         );
     });

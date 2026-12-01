@@ -61,7 +61,7 @@ enum ExportScope: string
     {
         return match ($this) {
             self::SessionsOnly => 'Sessions: topics, dates, statuses, questions, answers and overall feedback. Feedback: every saved mistake, word, phrase, grammar note and natural version, one per row.',
-            self::AllData => 'All data: sessions with their topics, dates, statuses, questions, answers and saved feedback, and notebooks with their topics, descriptions and saved words, phrases and grammar notes. Each study item also carries your star, status and personal note, its review schedule, and any suggestion you declined.',
+            self::AllData => 'All data: sessions with their topics, dates, statuses, questions, answers and saved feedback, and notebooks with their topics, descriptions and saved words, phrases and grammar notes. Each study item also carries your star, status and personal note, its review schedule, and any suggestion you declined. Review history adds every sitting you rated, your saved custom reviews and their members, and each attempt with the snapshot it started from.',
         };
     }
 
@@ -70,7 +70,7 @@ enum ExportScope: string
     {
         return match ($this) {
             self::SessionsOnly => 'Notebooks and their study state, review history and custom reviews.',
-            self::AllData => 'Review history and custom reviews.',
+            self::AllData => 'Your app settings, which are not part of your saved learning data.',
         };
     }
 

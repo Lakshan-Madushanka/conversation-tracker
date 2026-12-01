@@ -9,7 +9,7 @@ import {
 } from 'vite-plus/test';
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import SessionExportPanel from '@/components/SessionExportPanel.vue';
+import ExportPanel from '@/components/ExportPanel.vue';
 
 vi.mock('vue-sonner', () => ({
     toast: { success: vi.fn(), error: vi.fn() },
@@ -17,15 +17,23 @@ vi.mock('vue-sonner', () => ({
 
 const MARKER = 'session_export_done';
 
+/** The scopes the server offers, in the order the screen shows them. */
+const SCOPES = [
+    { value: 'all_data', label: 'All my data' },
+    { value: 'sessions_only', label: 'Sessions only' },
+];
+
 function mountPanel(
     overrides: Partial<{
         lastBackupAt: string | null;
+        scopes: typeof SCOPES;
         csrfToken: string;
     }> = {},
 ) {
-    return mount(SessionExportPanel, {
+    return mount(ExportPanel, {
         props: {
             lastBackupAt: null,
+            scopes: SCOPES,
             csrfToken: 'test-token',
             ...overrides,
         },
@@ -34,6 +42,11 @@ function mountPanel(
 
 function downloadButton(wrapper: ReturnType<typeof mountPanel>) {
     return wrapper.get('button[type="submit"]');
+}
+
+/** The learner's choice of how much one file covers. */
+function chooseScope(wrapper: ReturnType<typeof mountPanel>, value: string) {
+    return wrapper.get(`input[type="radio"][value="${value}"]`).setValue(true);
 }
 
 beforeEach(() => {
@@ -57,14 +70,64 @@ function clearMarkerCookie(): void {
 }
 
 describe('what the panel promises', () => {
-    it('says the export is sessions only and names what is left out', () => {
-        const text = mountPanel().text();
+    it('offers exactly the scopes the download accepts, with the first chosen', () => {
+        const wrapper = mountPanel();
+        const radios = wrapper.findAll('input[type="radio"]');
 
-        expect(text).toContain('Sessions only');
-        expect(text).toContain('Notebooks are not included');
-        expect(text).toContain(
+        expect(radios).toHaveLength(2);
+        expect(radios.map((radio) => radio.attributes('value'))).toEqual([
+            'all_data',
+            'sessions_only',
+        ]);
+        expect((radios[0].element as HTMLInputElement).checked).toBe(true);
+        expect(wrapper.text()).toContain('All my data');
+        expect(wrapper.text()).toContain('Sessions only');
+    });
+
+    it('names one item as one choice so a learner cannot skip the question', () => {
+        const wrapper = mountPanel();
+
+        expect(wrapper.get('fieldset legend').text()).toBe('What to export');
+        expect(
+            wrapper
+                .findAll('input[type="radio"]')
+                .every((radio) => radio.attributes('name') === 'scope'),
+        ).toBe(true);
+    });
+
+    it('says a sessions-only file leaves the notebooks out', async () => {
+        const wrapper = mountPanel();
+
+        await chooseScope(wrapper, 'sessions_only');
+
+        expect(wrapper.text()).toContain(
+            'Notebooks and the study state saved on them are not included.',
+        );
+        expect(wrapper.text()).toContain(
             'Review history and custom reviews are not included',
         );
+    });
+
+    it('says an all-data file carries the notebooks and their study state', async () => {
+        const wrapper = mountPanel();
+
+        await chooseScope(wrapper, 'all_data');
+
+        expect(wrapper.text()).toContain('Every notebook, with its topic');
+        expect(wrapper.text()).not.toContain('Notebooks are not included');
+        expect(wrapper.text()).toContain(
+            'Review history and custom reviews are not included',
+        );
+    });
+
+    it('changes what it promises as the learner changes the choice', async () => {
+        const wrapper = mountPanel();
+
+        expect(wrapper.text()).toContain('Every notebook, with its topic');
+
+        await chooseScope(wrapper, 'sessions_only');
+
+        expect(wrapper.text()).not.toContain('Every notebook, with its topic');
     });
 
     it('refuses to show a backup date before the first real backup', () => {
@@ -97,6 +160,18 @@ describe('the download action', () => {
         expect(downloadButton(wrapper).text()).toContain('Download');
     });
 
+    it('carries the chosen scope with the download', async () => {
+        const wrapper = mountPanel();
+
+        await chooseScope(wrapper, 'sessions_only');
+
+        const chosen = wrapper
+            .findAll('input[type="radio"]')
+            .find((radio) => (radio.element as HTMLInputElement).checked);
+
+        expect(chosen?.attributes('value')).toBe('sessions_only');
+    });
+
     it('says it is working instead of claiming the file is ready', async () => {
         const wrapper = mountPanel();
 
@@ -114,7 +189,7 @@ describe('the download action', () => {
         const wrapper = mountPanel();
 
         await wrapper.get('form').trigger('submit');
-        document.cookie = `${MARKER}=spoken-english-sessions-2026-12-01.xlsx`;
+        document.cookie = `${MARKER}=spoken-english-all-data-2026-12-01.xlsx`;
         vi.advanceTimersByTime(400);
         await flushPromises();
 
@@ -122,7 +197,7 @@ describe('the download action', () => {
             'Your export is ready',
             expect.objectContaining({
                 description:
-                    'spoken-english-sessions-2026-12-01.xlsx is in your downloads.',
+                    'spoken-english-all-data-2026-12-01.xlsx is in your downloads.',
             }),
         );
         expect(reload).toHaveBeenCalledWith({ only: ['last_backup_at'] });

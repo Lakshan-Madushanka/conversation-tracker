@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import SessionExportPanel from '@/components/SessionExportPanel.vue';
+import ExportPanel from '@/components/ExportPanel.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
 
+/** One scope the download accepts, as the server describes it. */
+type Scope = {
+    value: string;
+    label: string;
+};
+
 defineProps<{
     /** When the last backup really succeeded, or null before the first one. */
     last_backup_at: string | null;
+    /** How much of their saving the learner can choose to hand over. */
+    scopes: Scope[];
     /** The session token the posted download form carries. */
     csrf_token: string;
 }>();
@@ -18,8 +26,9 @@ defineProps<{
     <div>
         <Head title="Export" />
 
-        <SessionExportPanel
+        <ExportPanel
             :last-backup-at="last_backup_at"
+            :scopes="scopes"
             :csrf-token="csrf_token"
         />
     </div>

@@ -265,8 +265,8 @@ describe('the all-data workbook', function (): void {
         expect($info['Not included'])
             ->toBe('Your app settings, which are not part of your saved learning data.')
             ->and($info['Includes'])
-            ->toContain('sessions')
-            ->toContain('notebooks')
+            ->toContain('practice session')
+            ->toContain('notebook')
             // Steps 1 and 2 promised sessions and notebooks; Step 3 kept the
             // file's word about history too, so it cannot still say it is missing.
             ->toContain('Review history');
@@ -579,7 +579,7 @@ describe('a wider export changes nothing the learner did', function (): void {
 
         expect(ExportFileReader::sheetNames($response))->toBe(['Export info', 'Sessions', 'Feedback'])
             ->and(ExportFileReader::info($response)['Not included'])
-            ->toBe('Notebooks and their study state, review history and custom reviews.')
+            ->toBe('Notebooks and the study state saved on them. Review history and custom reviews.')
             ->and(ExportFileReader::text($response))->not->toContain('Nature reading')
             ->and(ExportFileReader::text($response))->not->toContain('Notebook entries');
     });

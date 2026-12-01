@@ -40,10 +40,15 @@ class ExportController extends Controller
         return Inertia::render('settings/Export', [
             'last_backup_at' => $lastBackupAt->current()?->toIso8601String(),
             // The screen offers exactly the choices the download accepts, so a
-            // scope can never be asked for that the file cannot honour.
+            // scope can never be asked for that the file cannot honour. Every
+            // scope carries the copy its file will state, so the panel and the
+            // workbook cannot promise different things.
             'scopes' => array_map(fn (ExportScope $scope): array => [
                 'value' => $scope->value,
                 'label' => $scope->label(),
+                'group' => $scope->group(),
+                'supports_session_state_options' => $scope->supportsSessionStateOptions(),
+                'coverage' => $scope->coverageByState(),
             ], ExportScope::cases()),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
@@ -56,7 +61,11 @@ class ExportController extends Controller
         BuildExportFile $build,
         RecordBackupSuccess $record,
     ): BinaryFileResponse {
-        $file = $build->handle($request->scope());
+        $file = $build->handle(
+            $request->scope(),
+            includeUnfinished: $request->includeUnfinished(),
+            includeArchived: $request->includeArchived(),
+        );
 
         $record->handle();
 

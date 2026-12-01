@@ -12,6 +12,10 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\ReviewSchedule;
 use App\Models\ReviewSuggestionDecline;
 use Illuminate\Support\Collection;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
 
 /**
  * The parts of a workbook that are not one sheet's business: what the file is
@@ -43,6 +47,9 @@ final class ExportWorkbook
     /** The sheet holding one row per entry a notebook's board saved. */
     public const string NOTEBOOK_ENTRIES_SHEET = 'Notebook entries';
 
+    /** The sheet holding one row per saved item of one collection. */
+    public const string COLLECTION_SHEET = 'Collection items';
+
     /** The sheet holding one row per rating the learner gave in a sitting. */
     public const string REVIEW_HISTORY_SHEET = 'Review history';
 
@@ -71,13 +78,20 @@ final class ExportWorkbook
      * @param  array<string, int|string>  $counts  what the file carried, labelled
      * @return list<array{0: string, 1: string}>
      */
-    public static function infoRows(ExportScope $scope, string $fileName, string $exportedOn, array $counts): array
-    {
+    public static function infoRows(
+        ExportScope $scope,
+        string $fileName,
+        string $exportedOn,
+        array $counts,
+        bool $includeUnfinished = false,
+        bool $includeArchived = false,
+    ): array {
         $rows = [
             ['Exported on', $exportedOn],
             ['File', $fileName],
-            ['Includes', $scope->includes()],
-            ['Not included', $scope->notIncluded()],
+            ['Sessions included', $scope->sessionCoverageLabel($includeUnfinished, $includeArchived)],
+            ['Includes', $scope->includes($includeUnfinished, $includeArchived)],
+            ['Not included', $scope->notIncluded($includeUnfinished, $includeArchived)],
             ['Long text', 'A cell longer than a spreadsheet can hold continues on the rows below it, marked in the Part column. Nothing is cut short.'],
         ];
 
@@ -86,6 +100,33 @@ final class ExportWorkbook
         }
 
         return $rows;
+    }
+
+    /**
+     * One spreadsheet row built cell by cell.
+     *
+     * A learner's text is always written as literal text. OpenSpout turns any
+     * string starting with "=" into a live formula when it is handed a value,
+     * which would make a saved word like "=HYPERLINK(...)" run when the file is
+     * opened. Building the string cells explicitly keeps every saved word inert
+     * while dates, numbers and empty cells keep their own types.
+     *
+     * @param  array<int, mixed>  $values
+     * @param  array<int, Style>  $styles
+     */
+    public static function row(array $values, array $styles = []): Row
+    {
+        $cells = [];
+
+        foreach ($values as $index => $value) {
+            $style = $styles[$index] ?? null;
+
+            $cells[] = is_string($value) && $value !== ''
+                ? new StringCell($value, $style)
+                : Cell::fromValue($value, $style);
+        }
+
+        return new Row($cells);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\XLSX\Reader;
+use ZipArchive;
 
 /**
  * Reads back the workbook a download handed over.
@@ -89,6 +90,39 @@ final class ExportFileReader
         }
 
         return $info;
+    }
+
+    /**
+     * How many live formula cells the workbook contains.
+     *
+     * A saved word that happens to start with "=" must stay literal text, so a
+     * formula-safe export writes it as a string cell and leaves the sheet XML
+     * without a single <f> element. Reading the archive directly is the only way
+     * to tell a literal "=" from a formula the reader would otherwise evaluate.
+     */
+    public static function formulaCount(TestResponse $response): int
+    {
+        $archive = new ZipArchive;
+
+        if ($archive->open($response->getFile()->getPathname()) !== true) {
+            return 0;
+        }
+
+        $count = 0;
+
+        for ($index = 0; $index < $archive->numFiles; $index++) {
+            $name = $archive->getNameIndex($index);
+
+            if ($name === false || preg_match('#^xl/worksheets/sheet\d+\.xml$#', $name) !== 1) {
+                continue;
+            }
+
+            $count += (int) preg_match_all('#<f(?:\s[^>]*)?>#', (string) $archive->getFromIndex($index));
+        }
+
+        $archive->close();
+
+        return $count;
     }
 
     /**

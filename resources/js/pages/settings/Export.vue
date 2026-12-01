@@ -6,10 +6,19 @@ import SettingsLayout from '@/layouts/SettingsLayout.vue';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
 
+/** One coverage variant, keyed by the session states the learner chose. */
+type Coverage = {
+    included: string[];
+    omitted: string[];
+};
+
 /** One scope the download accepts, as the server describes it. */
 type Scope = {
     value: string;
     label: string;
+    group: string;
+    supports_session_state_options: boolean;
+    coverage: Record<string, Coverage>;
 };
 
 defineProps<{

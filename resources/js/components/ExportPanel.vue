@@ -22,17 +22,27 @@ import { download } from '@/routes/settings/export';
  * The learner chooses how much of their saving one file covers, and the copy
  * about what arrives changes with that choice. A file is a promise the learner
  * keeps, so a narrower scope has to be visible before the button is pressed and
- * written inside the workbook after it.
+ * written inside the workbook after it. The copy comes from the server, which
+ * also writes the same lines into the file.
  *
  * A file arrives through the browser rather than the app, so a success note
  * waits for the marker the download response leaves behind. Until that marker
  * shows up the screen says it is working, and never that it finished.
  */
 
+/** The lines one choice promises and leaves out. */
+type Coverage = {
+    included: string[];
+    omitted: string[];
+};
+
 /** One scope the download accepts, as the server describes it. */
 type Scope = {
     value: string;
     label: string;
+    group: string;
+    supports_session_state_options: boolean;
+    coverage: Record<string, Coverage>;
 };
 
 /** How often the finished download is looked for. */
@@ -47,37 +57,6 @@ const MARKER = 'session_export_done';
 /** The path the marker is scoped to, needed to clear it again. */
 const MARKER_PATH = '/settings/export';
 
-/**
- * What each choice hands over, and what it leaves out. Written beside the
- * choice itself so the learner reads the same words the file will say.
- */
-const COVERAGE: Record<string, { included: string[]; omitted: string[] }> = {
-    all_data: {
-        included: [
-            'Every practice session, with its topic, date, finished or unfinished status, questions, answers and overall feedback.',
-            'Every notebook, with its topic, description, and the words, phrases and grammar notes you saved on it.',
-            'For each saved item: the star, status and personal note you gave it, its next due day, its rating history summary, and any suggestion you declined.',
-            'Every sitting you rated, with the item, the rating, and the day you gave it.',
-            'Every custom review you saved, with its status and members, and each attempt with the snapshot it started from — including items you have since deleted.',
-            'A word you saved in a session and the same spelling in a notebook stay separate items, each with its own marks.',
-        ],
-        omitted: [
-            'Your app settings, which are not part of your saved learning data.',
-        ],
-    },
-    sessions_only: {
-        included: [
-            'Every practice session, with its topic, date, finished or unfinished status, questions, answers and overall feedback.',
-            'Every mistake, word, phrase, grammar note and natural version you saved in a session, as its own row.',
-            'Archived sessions are included and marked.',
-        ],
-        omitted: [
-            'Notebooks and the study state saved on them are not included.',
-            'Review history and custom reviews are not included.',
-        ],
-    },
-};
-
 const props = defineProps<{
     /** The last backup that really succeeded, or null before the first one. */
     lastBackupAt: string | null;
@@ -88,12 +67,64 @@ const props = defineProps<{
 }>();
 
 const scope = ref(props.scopes[0]?.value ?? 'sessions_only');
+const includeUnfinished = ref(false);
+const includeArchived = ref(false);
 const preparing = ref(false);
 const unconfirmed = ref(false);
+const statusMessage = ref('');
 
-const coverage = computed(
-    () => COVERAGE[scope.value] ?? COVERAGE.sessions_only,
+const selected = computed(
+    () =>
+        props.scopes.find((choice) => choice.value === scope.value) ??
+        props.scopes[0],
 );
+
+/** The scopes as the panel groups them, so full backups read apart from collections. */
+const groups = computed(() => {
+    const grouped: { name: string; choices: Scope[] }[] = [];
+
+    for (const choice of props.scopes) {
+        const group = grouped.find((entry) => entry.name === choice.group);
+
+        if (group) {
+            group.choices.push(choice);
+        } else {
+            grouped.push({ name: choice.group, choices: [choice] });
+        }
+    }
+
+    return grouped;
+});
+
+/** Which of the four session-state copies the two checkboxes ask for. */
+const stateKey = computed(() => {
+    if (includeUnfinished.value && includeArchived.value) {
+        return 'both';
+    }
+
+    if (includeUnfinished.value) {
+        return 'unfinished';
+    }
+
+    if (includeArchived.value) {
+        return 'archived';
+    }
+
+    return 'none';
+});
+
+/** Whether the chosen scope lets the learner reach past the Collections view. */
+const sessionOptions = computed(
+    () => selected.value?.supports_session_state_options ?? false,
+);
+
+const coverage = computed<Coverage>(() => {
+    const byState = selected.value?.coverage ?? {};
+
+    return (
+        byState[stateKey.value] ?? byState.none ?? { included: [], omitted: [] }
+    );
+});
 
 let watch: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
@@ -121,6 +152,8 @@ function confirmFileArrived(fileName: string): void {
     stopWatching();
     clearMarker();
     preparing.value = false;
+    unconfirmed.value = false;
+    statusMessage.value = `Your export is ready. ${fileName} is in your downloads.`;
 
     toast.success('Your export is ready', {
         description: `${fileName} is in your downloads.`,
@@ -134,6 +167,8 @@ function giveUpWaiting(): void {
     stopWatching();
     preparing.value = false;
     unconfirmed.value = true;
+    statusMessage.value =
+        'We could not confirm the download. Try downloading again, and check your downloads if nothing appears.';
 }
 
 function checkForFile(): void {
@@ -153,6 +188,7 @@ function checkForFile(): void {
 function watchForFile(): void {
     unconfirmed.value = false;
     preparing.value = true;
+    statusMessage.value = 'Preparing your file…';
     deadline = Date.now() + CONFIRM_TIMEOUT_MS;
     watch = setInterval(checkForFile, WATCH_INTERVAL_MS);
 }
@@ -170,34 +206,107 @@ onBeforeUnmount(stopWatching);
             </CardDescription>
         </CardHeader>
 
-        <CardContent class="space-y-5">
-            <Alert v-if="unconfirmed" variant="destructive">
-                <AlertTitle>We could not confirm the download</AlertTitle>
-                <AlertDescription>
-                    The file may still be on its way. Try downloading again, and
-                    check your downloads if nothing appears.
-                </AlertDescription>
-            </Alert>
-
+        <CardContent>
             <form method="post" :action="download.url()" @submit="watchForFile">
                 <input type="hidden" name="_token" :value="csrfToken" />
 
-                <fieldset class="space-y-2" :disabled="preparing">
+                <Alert v-if="unconfirmed" variant="destructive" class="mb-5">
+                    <AlertTitle>We could not confirm the download</AlertTitle>
+                    <AlertDescription>
+                        <p>
+                            The file may still be on its way. Try downloading
+                            again, and check your downloads if nothing appears.
+                        </p>
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            size="sm"
+                            class="mt-3"
+                        >
+                            Try again
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+
+                <fieldset class="space-y-4" :disabled="preparing">
                     <legend class="text-sm font-medium">What to export</legend>
 
+                    <fieldset
+                        v-for="group in groups"
+                        :key="group.name"
+                        class="space-y-2"
+                    >
+                        <legend
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            {{ group.name }}
+                        </legend>
+
+                        <label
+                            v-for="choice in group.choices"
+                            :key="choice.value"
+                            class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                        >
+                            <input
+                                v-model="scope"
+                                type="radio"
+                                name="scope"
+                                :value="choice.value"
+                                class="mt-0.5 size-4 accent-primary"
+                            />
+                            <span class="font-medium">{{ choice.label }}</span>
+                        </label>
+                    </fieldset>
+                </fieldset>
+
+                <fieldset
+                    v-if="sessionOptions"
+                    class="mt-4 space-y-2 rounded-lg border p-3"
+                    :disabled="preparing"
+                >
+                    <legend class="px-1 text-sm font-medium">
+                        Which sessions to include
+                    </legend>
+
                     <label
-                        v-for="choice in scopes"
-                        :key="choice.value"
-                        class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                        class="flex cursor-pointer items-start gap-2.5 text-sm"
                     >
                         <input
-                            v-model="scope"
-                            type="radio"
-                            name="scope"
-                            :value="choice.value"
-                            class="mt-0.5 size-4 accent-primary"
+                            v-model="includeUnfinished"
+                            type="checkbox"
+                            name="include_unfinished"
+                            value="1"
+                            class="mt-0.5 size-4 rounded accent-primary"
                         />
-                        <span class="font-medium">{{ choice.label }}</span>
+                        <span>
+                            <span class="font-medium"
+                                >Include unfinished sessions</span
+                            >
+                            <span class="block text-xs text-muted-foreground"
+                                >Items from sessions you have not finished
+                                yet.</span
+                            >
+                        </span>
+                    </label>
+
+                    <label
+                        class="flex cursor-pointer items-start gap-2.5 text-sm"
+                    >
+                        <input
+                            v-model="includeArchived"
+                            type="checkbox"
+                            name="include_archived"
+                            value="1"
+                            class="mt-0.5 size-4 rounded accent-primary"
+                        />
+                        <span>
+                            <span class="font-medium"
+                                >Include archived sessions</span
+                            >
+                            <span class="block text-xs text-muted-foreground"
+                                >Items from sessions you have put away.</span
+                            >
+                        </span>
                     </label>
                 </fieldset>
 
@@ -231,12 +340,11 @@ onBeforeUnmount(stopWatching);
                             <template v-else>No backup yet.</template>
                         </p>
                         <p
+                            role="status"
                             aria-live="polite"
                             class="text-xs text-muted-foreground"
                         >
-                            <template v-if="preparing">
-                                Preparing your file…
-                            </template>
+                            {{ statusMessage }}
                         </p>
                     </div>
 

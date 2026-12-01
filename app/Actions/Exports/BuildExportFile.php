@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Actions\Exports;
 
 use App\Enums\ExportScope;
+use App\Queries\CollectionExportRows;
 use App\Queries\NotebookExportRows;
 use App\Queries\ReviewExportRows;
 use App\Queries\SessionExportRows;
+use App\Support\CollectionExport;
 use App\Support\ExportWorkbook;
 use App\Support\LearnerDay;
 use App\Support\NotebookExport;
@@ -15,7 +17,7 @@ use App\Support\ReviewExport;
 use App\Support\SessionExport;
 use Generator;
 use Illuminate\Support\Facades\File;
-use OpenSpout\Common\Entity\Row;
+use LogicException;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
@@ -29,8 +31,9 @@ use OpenSpout\Writer\XLSX\Writer;
  * incomplete is ever offered and nothing is left on the server: unlike a
  * database backup, an export is produced on request and not kept.
  *
- * The scope decides which sheets exist and what the Export info sheet promises,
- * so the file the learner keeps says the same thing the button did.
+ * The scope and the session states decide which sheets exist and what the
+ * Export info sheet promises, so the file the learner keeps says the same thing
+ * the button did.
  */
 final readonly class BuildExportFile
 {
@@ -38,16 +41,24 @@ final readonly class BuildExportFile
         private SessionExportRows $sessions,
         private NotebookExportRows $notebooks,
         private ReviewExportRows $reviews,
+        private CollectionExportRows $collection,
         private LearnerDay $day,
     ) {}
 
     /**
      * @return array{path: string, name: string}
      */
-    public function handle(ExportScope $scope): array
-    {
+    public function handle(
+        ExportScope $scope,
+        bool $includeUnfinished = false,
+        bool $includeArchived = false,
+    ): array {
         $today = $this->day->now()->format('Y-m-d');
-        $name = $scope->fileName($today);
+        $name = $scope->fileName(
+            $today,
+            includeUnfinished: $includeUnfinished,
+            includeArchived: $includeArchived,
+        );
         $path = $this->temporaryPath();
         $header = new Style(fontBold: true);
 
@@ -57,14 +68,41 @@ final readonly class BuildExportFile
         try {
             $writer->openToFile($path);
 
-            $this->writeInfoSheet($writer, $header, $scope, $name, $today);
-            $this->writeSheet($writer, $header, ExportWorkbook::SESSIONS_SHEET, SessionExport::sessionHeaders(), $this->sessions->sessionRows(), 0);
-            $this->writeSheet($writer, $header, ExportWorkbook::FEEDBACK_SHEET, SessionExport::feedbackHeaders(), $this->sessions->feedbackRows(), 0);
+            $this->writeInfoSheet(
+                $writer,
+                $header,
+                $scope,
+                $name,
+                $today,
+                $includeUnfinished,
+                $includeArchived,
+            );
 
-            if ($scope->includesNotebooks()) {
-                $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOKS_SHEET, NotebookExport::notebookHeaders(), $this->notebooks->notebookRows());
-                $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOK_ENTRIES_SHEET, NotebookExport::entryHeaders(), $this->notebooks->entryRows());
-                $this->writeHistorySheets($writer, $header);
+            if ($scope->isCollection()) {
+                $tab = $scope->collectionTab()
+                    ?? throw new LogicException('A collection export must name its collection.');
+
+                $this->writeSheet(
+                    $writer,
+                    $header,
+                    ExportWorkbook::COLLECTION_SHEET,
+                    CollectionExport::headers(),
+                    $this->collection->items(
+                        $tab->feedbackType(),
+                        includeUnfinished: $includeUnfinished,
+                        includeArchived: $includeArchived,
+                    ),
+                    2,
+                );
+            } else {
+                $this->writeSheet($writer, $header, ExportWorkbook::SESSIONS_SHEET, SessionExport::sessionHeaders(), $this->sessions->sessionRows(), 0);
+                $this->writeSheet($writer, $header, ExportWorkbook::FEEDBACK_SHEET, SessionExport::feedbackHeaders(), $this->sessions->feedbackRows(), 0);
+
+                if ($scope->includesNotebookSheets()) {
+                    $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOKS_SHEET, NotebookExport::notebookHeaders(), $this->notebooks->notebookRows());
+                    $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOK_ENTRIES_SHEET, NotebookExport::entryHeaders(), $this->notebooks->entryRows());
+                    $this->writeHistorySheets($writer, $header);
+                }
             }
 
             $writer->close();
@@ -78,17 +116,33 @@ final readonly class BuildExportFile
         return ['path' => $path, 'name' => $name];
     }
 
-    private function writeInfoSheet(Writer $writer, Style $header, ExportScope $scope, string $name, string $today): void
-    {
+    private function writeInfoSheet(
+        Writer $writer,
+        Style $header,
+        ExportScope $scope,
+        string $name,
+        string $today,
+        bool $includeUnfinished,
+        bool $includeArchived,
+    ): void {
         $writer->getCurrentSheet()->setName(ExportWorkbook::INFO_SHEET);
-        $writer->addRow(Row::fromValuesWithStyle(['Field', 'Value'], $header));
+        $writer->addRow(ExportWorkbook::row(['Field', 'Value'], [0 => $header, 1 => $header]));
 
-        $counts = [
-            'Sessions' => $this->sessions->sessionCount(),
-            'Questions' => $this->sessions->questionCount(),
-        ];
+        $counts = $scope->isCollection()
+            ? [
+                'Items' => $this->collection->itemCount(
+                    $scope->collectionTab()?->feedbackType()
+                        ?? throw new LogicException('A collection export must name its collection.'),
+                    includeUnfinished: $includeUnfinished,
+                    includeArchived: $includeArchived,
+                ),
+            ]
+            : [
+                'Sessions' => $this->sessions->sessionCount(),
+                'Questions' => $this->sessions->questionCount(),
+            ];
 
-        if ($scope->includesNotebooks()) {
+        if ($scope->includesNotebookSheets()) {
             $counts = [
                 ...$counts,
                 'Notebooks' => $this->notebooks->notebookCount(),
@@ -102,8 +156,15 @@ final readonly class BuildExportFile
             ];
         }
 
-        foreach (ExportWorkbook::infoRows($scope, $name, $today, $counts) as $row) {
-            $writer->addRow(Row::fromValues($row));
+        foreach (ExportWorkbook::infoRows(
+            $scope,
+            $name,
+            $today,
+            $counts,
+            includeUnfinished: $includeUnfinished,
+            includeArchived: $includeArchived,
+        ) as $row) {
+            $writer->addRow(ExportWorkbook::row($row));
         }
     }
 
@@ -131,7 +192,7 @@ final readonly class BuildExportFile
         $sheet->setName($name);
         $sheet->setSheetView(new SheetView(freezeRow: 2));
 
-        $writer->addRow(Row::fromValuesWithStyle($headers, $header));
+        $writer->addRow(ExportWorkbook::row($headers, array_fill(0, count($headers), $header)));
 
         // The day the practice happened stays a real date, so the learner can
         // sort and filter the file the way they would any other spreadsheet.
@@ -140,7 +201,7 @@ final readonly class BuildExportFile
             : [$dateColumn => new Style(format: 'yyyy-mm-dd')];
 
         foreach ($rows as $row) {
-            $writer->addRow(Row::fromValuesWithStyles($row, $styles));
+            $writer->addRow(ExportWorkbook::row($row, $styles));
         }
     }
 

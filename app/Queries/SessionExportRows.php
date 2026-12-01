@@ -27,14 +27,17 @@ final readonly class SessionExportRows
 
     /**
      * One row per saved question, and one for a session that has none, so
-     * every session the learner recorded appears in the file.
+     * every session the learner recorded appears in the file. A question whose
+     * text is longer than a cell can hold takes the rows below it too.
      *
      * @return Generator<int, array<int, mixed>>
      */
     public function sessionRows(): Generator
     {
         foreach ($this->questions() as [$session, $question]) {
-            yield SessionExport::sessionRowFor($session, $question);
+            foreach (SessionExport::sessionRowsFor($session, $question) as $row) {
+                yield $row;
+            }
         }
     }
 

@@ -6,10 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Exports\BuildSessionExportFile;
 use App\Actions\Settings\RecordBackupSuccess;
-use App\Exceptions\SessionExportCellTooLongException;
 use App\Queries\LastBackupAt;
 use App\Support\SessionExport;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
@@ -21,7 +19,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  *
  * Downloading hands over a finished workbook and nothing else: the shared
  * last-backup date moves only once the file is ready, and a run that cannot
- * produce one says so instead of pretending.
+ * produce one leaves the learner waiting honestly rather than pretending.
  */
 class ExportController extends Controller
 {
@@ -36,7 +34,6 @@ class ExportController extends Controller
     {
         return Inertia::render('settings/Export', [
             'last_backup_at' => $lastBackupAt->current()?->toIso8601String(),
-            'error' => session('export_error'),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
             'csrf_token' => $request->session()->token(),
@@ -46,14 +43,8 @@ class ExportController extends Controller
     public function download(
         BuildSessionExportFile $build,
         RecordBackupSuccess $record,
-    ): BinaryFileResponse|RedirectResponse {
-        try {
-            $file = $build->handle();
-        } catch (SessionExportCellTooLongException $exception) {
-            return redirect()
-                ->route('settings.export')
-                ->with('export_error', $exception->getMessage());
-        }
+    ): BinaryFileResponse {
+        $file = $build->handle();
 
         $record->handle();
 

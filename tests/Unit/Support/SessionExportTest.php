@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\FeedbackType;
-use App\Exceptions\SessionExportCellTooLongException;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
@@ -61,30 +60,86 @@ function entry(FeedbackType $type, array $attributes = []): PracticeFeedbackEntr
     ], $attributes));
 }
 
-describe('a spreadsheet cell ceiling', function (): void {
-    it('refuses saved text longer than one cell can hold', function (): void {
-        $question = exportQuestionWith([]);
-        $question->answer_text = str_repeat('a', SessionExport::MAX_CELL_CHARS + 1);
+describe('a cell longer than a spreadsheet can hold', function (): void {
+    it('continues a saved answer on the rows below instead of losing words', function (): void {
+        // The app accepts an answer of 100,000 characters, which is more than
+        // one cell can hold, so the learner's words have to arrive as rows.
+        $answer = str_repeat('We walked the coast road. ', 4_000);
 
-        expect(fn (): array => SessionExport::sessionRowFor(exportSession(), $question))
-            ->toThrow(SessionExportCellTooLongException::class);
+        $question = exportQuestionWith([]);
+        $question->answer_text = $answer;
+
+        $rows = SessionExport::sessionRowsFor(exportSession(), $question);
+
+        expect($rows)->toHaveCount(4)
+            ->and(implode('', array_column($rows, 6)))->toBe($answer)
+            ->and($rows[0][8])->toBe('')
+            ->and($rows[1][8])->toBe('2 of 4')
+            ->and($rows[3][8])->toBe('4 of 4')
+            ->and(array_slice($rows[3], 1, 4))->toBe(['Travel', 'Unfinished', 'No', 3])
+            // A cell that fits is written once, above the continuation rows.
+            ->and($rows[1][5])->toBe('')
+            ->and($rows[1][7])->toBe('');
     });
 
-    it('keeps saved text that fills a cell exactly', function (): void {
+    it('keeps text that fills one cell exactly on a single row', function (): void {
         $question = exportQuestionWith([]);
         $question->answer_text = str_repeat('a', SessionExport::MAX_CELL_CHARS);
 
-        expect(SessionExport::sessionRowFor(exportSession(), $question)[6])
-            ->toBe(str_repeat('a', SessionExport::MAX_CELL_CHARS));
+        $rows = SessionExport::sessionRowsFor(exportSession(), $question);
+
+        expect($rows)->toHaveCount(1)
+            ->and($rows[0][6])->toBe(str_repeat('a', SessionExport::MAX_CELL_CHARS))
+            ->and($rows[0][8])->toBe('');
     });
 
-    it('refuses an entry longer than one cell can hold', function (): void {
+    it('never cuts a saved character in half', function (): void {
+        $answer = str_repeat('café ☕ ', 20_000);
+
+        $question = exportQuestionWith([]);
+        $question->answer_text = $answer;
+
+        $rows = SessionExport::sessionRowsFor(exportSession(), $question);
+
+        expect($rows)->toHaveCount(5)
+            ->and(implode('', array_column($rows, 6)))->toBe($answer);
+
+        foreach ($rows as $row) {
+            expect(mb_strlen((string) $row[6]))->toBeLessThanOrEqual(SessionExport::MAX_CELL_CHARS);
+        }
+    });
+
+    it('gives one question one block of rows when several cells overflow', function (): void {
+        $question = exportQuestionWith([]);
+        $question->question_text = str_repeat('q', 40_000);
+        $question->answer_text = str_repeat('a', 100_000);
+        $question->feedback_text = str_repeat('f', 5_000);
+
+        $rows = SessionExport::sessionRowsFor(exportSession(), $question);
+
+        expect($rows)->toHaveCount(4)
+            ->and($rows[0][5])->toBe(str_repeat('q', 32_767))
+            ->and($rows[1][5])->toBe(str_repeat('q', 7_233))
+            ->and($rows[2][5])->toBe('')
+            ->and($rows[2][6])->toBe(str_repeat('a', 32_767))
+            ->and($rows[0][7])->toBe(str_repeat('f', 5_000))
+            ->and($rows[1][7])->toBe('')
+            ->and($rows[3][8])->toBe('4 of 4');
+    });
+
+    it('continues an oversized saved entry on the feedback rows', function (): void {
         $question = exportQuestionWith([
-            entry(FeedbackType::GrammarNote, ['content_text' => str_repeat('a', SessionExport::MAX_CELL_CHARS + 1)]),
+            entry(FeedbackType::GrammarNote, ['content_text' => str_repeat('n', 40_000)]),
         ]);
 
-        expect(fn (): array => SessionExport::feedbackRowsFor(exportSession(), $question))
-            ->toThrow(SessionExportCellTooLongException::class);
+        $rows = SessionExport::feedbackRowsFor(exportSession(), $question);
+
+        expect($rows)->toHaveCount(2)
+            ->and($rows[0][4])->toBe(str_repeat('n', 32_767))
+            ->and($rows[0][8])->toBe('')
+            ->and($rows[1][4])->toBe(str_repeat('n', 7_233))
+            ->and($rows[1][8])->toBe('2 of 2')
+            ->and(array_slice($rows[1], 1, 3))->toBe(['Travel', 3, 'Grammar note']);
     });
 });
 
@@ -95,7 +150,7 @@ describe('feedback rows', function (): void {
         ]);
 
         expect(array_slice(SessionExport::feedbackRowsFor(exportSession(), $question)[0], 3))
-            ->toBe(['Vocabulary', 'bank', '', '', '']);
+            ->toBe(['Vocabulary', 'bank', '', '', '', '']);
     });
 
     it('skips an empty row and keeps a repeated one', function (): void {
@@ -112,8 +167,8 @@ describe('feedback rows', function (): void {
 
         expect($rows)->toHaveCount(2)
             ->and($rows)->toBe([
-                ['Mistake', 'I goed', 'I went', '', ''],
-                ['Mistake', 'I goed', 'I went', '', ''],
+                ['Mistake', 'I goed', 'I went', '', '', ''],
+                ['Mistake', 'I goed', 'I went', '', '', ''],
             ]);
     });
 
@@ -137,17 +192,17 @@ describe('feedback rows', function (): void {
 it('labels a session the way the learner reads it', function (): void {
     $session = exportSession();
 
-    $row = SessionExport::sessionRowFor($session, exportQuestionWith([]));
+    $row = SessionExport::sessionRowsFor($session, exportQuestionWith([]))[0];
 
     expect($row[2])->toBe('Unfinished')
         ->and($row[3])->toBe('No')
         ->and($row[4])->toBe(3)
-        ->and($row)->toHaveCount(8);
+        ->and($row)->toHaveCount(9);
 
     $session->archived_at = '2026-11-21 08:00:00';
     $session->status = PracticeSession::STATUS_FINISHED;
 
-    $row = SessionExport::sessionRowFor($session, null);
+    $row = SessionExport::sessionRowsFor($session, null)[0];
 
     expect($row[2])->toBe('Finished')
         ->and($row[3])->toBe('Yes')

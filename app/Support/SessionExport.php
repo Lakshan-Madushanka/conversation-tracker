@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Enums\FeedbackType;
-use App\Exceptions\SessionExportCellTooLongException;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
@@ -18,7 +17,9 @@ use Illuminate\Support\Collection;
  * The conversation and its entries are kept on separate sheets, one row per
  * saved entry. A question with hundreds of words is normal practice, and a
  * spreadsheet cell cannot hold them all, so nothing is ever merged into one
- * cell to make the file tidier.
+ * cell to make the file tidier. Text that one cell cannot hold continues on
+ * the rows below it, because the learner should never have to edit their own
+ * words in order to hand them over.
  *
  * Nothing here touches the database or the file, so the shape of the export is
  * one reviewable thing that the query and the writer both read.
@@ -34,7 +35,10 @@ final class SessionExport
     /** The sheet holding one row per entry the learner saved. */
     public const string FEEDBACK_SHEET = 'Feedback';
 
-    /** The longest text a spreadsheet cell can hold. */
+    /**
+     * The longest text one spreadsheet cell can hold, which is also the size a
+     * continuing cell is cut to.
+     */
     public const int MAX_CELL_CHARS = 32_767;
 
     /** The media type a workbook is handed to the browser as. */
@@ -56,6 +60,7 @@ final class SessionExport
             'Question',
             'Answer',
             'Overall feedback',
+            'Part',
         ];
     }
 
@@ -76,6 +81,7 @@ final class SessionExport
             'Meaning or correction',
             'Why',
             'Example',
+            'Part',
         ];
     }
 
@@ -92,32 +98,34 @@ final class SessionExport
             ['File', $fileName],
             ['Includes', 'Sessions: topics, dates, statuses, questions, answers and overall feedback. Feedback: every saved mistake, word, phrase, grammar note and natural version, one per row.'],
             ['Not included', 'Notebooks and their study state, review history and custom reviews.'],
+            ['Long text', 'A cell longer than a spreadsheet can hold continues on the rows below it, marked in the Part column. Nothing is cut short.'],
             ['Sessions', (string) $sessionCount],
             ['Questions', (string) $questionCount],
         ];
     }
 
     /**
-     * One Sessions row. A session without a question still gets a row, so an
-     * unfinished session never disappears from the learner's copy.
+     * The Sessions rows of one question, more than one only when a cell has to
+     * continue. A session without a question still gets a row, so an unfinished
+     * session never disappears from the learner's copy.
      *
-     * @return array<int, mixed>
+     * @return list<array<int, mixed>>
      */
-    public static function sessionRowFor(PracticeSession $session, ?PracticeQuestion $question): array
+    public static function sessionRowsFor(PracticeSession $session, ?PracticeQuestion $question): array
     {
-        $row = [
+        $start = [
             $session->session_date,
-            self::guard($session->topic->name, 'Topic'),
+            $session->topic->name,
             self::statusLabel($session),
             self::archivedLabel($session),
             $question->position ?? '',
         ];
 
-        foreach (self::questionCells($question) as $index => $value) {
-            $row[] = self::guard($value, self::sessionHeaders()[$index + 5]);
+        if (! $question instanceof PracticeQuestion) {
+            return [$start];
         }
 
-        return $row;
+        return self::continuingRows($start, self::questionCells($question));
     }
 
     /**
@@ -131,7 +139,7 @@ final class SessionExport
     {
         $start = [
             $session->session_date,
-            self::guard($session->topic->name, 'Topic'),
+            $session->topic->name,
             $question->position,
         ];
 
@@ -144,14 +152,17 @@ final class SessionExport
 
             $cells = self::entryCells($entry);
 
-            $rows[] = [
+            foreach (self::continuingRows([
                 ...$start,
                 $entry->type->exportLabel(),
-                self::guard($cells['entry'], 'Entry'),
-                self::guard($cells['correction'], 'Meaning or correction'),
-                self::guard($cells['why'], 'Why'),
-                self::guard($cells['example'], 'Example'),
-            ];
+            ], [
+                $cells['entry'],
+                $cells['correction'],
+                $cells['why'],
+                $cells['example'],
+            ]) as $row) {
+                $rows[] = $row;
+            }
         }
 
         return $rows;
@@ -259,15 +270,54 @@ final class SessionExport
     }
 
     /**
-     * A cell longer than a spreadsheet can hold fails the export instead of
-     * quietly losing the learner's words.
+     * The rows of one question or entry. Every cell keeps its own column, the
+     * columns that name it are written again on each row so a sorted or filtered
+     * sheet still says where the words came from, and a cell too long for one
+     * spreadsheet cell carries its next part on the row below.
+     *
+     * @param  list<mixed>  $start  the columns naming this row's question or entry
+     * @param  list<string>  $cells  the cells written beside them, in column order
+     * @return list<array<int, mixed>>
      */
-    private static function guard(string $value, string $column): string
+    private static function continuingRows(array $start, array $cells): array
     {
-        if (mb_strlen($value) > self::MAX_CELL_CHARS) {
-            throw SessionExportCellTooLongException::forColumn($column, mb_strlen($value));
+        $parts = array_map(self::parts(...), $cells);
+
+        // Every cell has at least one part, so a row always exists.
+        $count = 1;
+
+        foreach ($parts as $column) {
+            $count = max($count, count($column));
         }
 
-        return $value;
+        $rows = [];
+
+        for ($index = 0; $index < $count; $index++) {
+            $row = $start;
+
+            foreach ($parts as $column) {
+                $row[] = $column[$index] ?? '';
+            }
+
+            $row[] = $index === 0 ? '' : ($index + 1).' of '.$count;
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The text of one cell, cut to what a spreadsheet cell holds. Cutting on
+     * characters means a saved word is never split in the middle of a letter.
+     *
+     * @return list<string>
+     */
+    private static function parts(string $value): array
+    {
+        if ($value === '') {
+            return [''];
+        }
+
+        return mb_str_split($value, self::MAX_CELL_CHARS);
     }
 }

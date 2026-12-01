@@ -9,6 +9,7 @@ use App\Models\PracticeSession;
 use App\Models\Topic;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use OpenSpout\Reader\XLSX\Reader;
@@ -132,7 +133,6 @@ it('opens the export panel without an invented backup date', function (): void {
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('settings/Export')
             ->where('last_backup_at', null)
-            ->where('error', null)
             // The download is posted by the browser, so the screen needs the
             // session's own token to send with it.
             ->where('csrf_token', fn (mixed $token): bool => is_string($token) && $token !== ''));
@@ -259,27 +259,28 @@ it('exports every box of a question without markup and without blank rows', func
 
     expect($sheets['Sessions'][0])->toBe([
         'Session date', 'Topic', 'Session status', 'Archived',
-        'Question number', 'Question', 'Answer', 'Overall feedback',
+        'Question number', 'Question', 'Answer', 'Overall feedback', 'Part',
     ])
         ->and($row[4])->toBe(1)
         ->and($row[5])->toBe('What did you do last weekend?')
         ->and($row[6])->toBe('I goed to the park.')
-        ->and($row[7])->toBe('Good detail, mind the past tense.');
+        ->and($row[7])->toBe('Good detail, mind the past tense.')
+        ->and($row[8])->toBe('');
 
     expect($sheets['Feedback'][0])->toBe([
         'Session date', 'Topic', 'Question number', 'Kind',
-        'Entry', 'Meaning or correction', 'Why', 'Example',
+        'Entry', 'Meaning or correction', 'Why', 'Example', 'Part',
     ])
         ->and($entries[0][1])->toBe($row[1])
         ->and($entries[0][2])->toBe(1)
         ->and(array_map(fn (array $entry): array => array_slice($entry, 3), $entries))->toBe([
-            ['Grammar note', 'Use the past tense here.', '', '', ''],
-            ['Mistake', 'I goed', 'I went', 'irregular verb', ''],
-            ['Mistake', 'goed to', 'went to', '', ''],
-            ['Natural version', 'I went to the park.', '', '', ''],
-            ['Phrase', 'catch up', 'talk after a long time', '', ''],
-            ['Vocabulary', 'bank', 'river edge, raised ground beside water', '', 'We sat by the bank.'],
-            ['Vocabulary', 'bank', 'river edge', '', ''],
+            ['Grammar note', 'Use the past tense here.', '', '', '', ''],
+            ['Mistake', 'I goed', 'I went', 'irregular verb', '', ''],
+            ['Mistake', 'goed to', 'went to', '', '', ''],
+            ['Natural version', 'I went to the park.', '', '', '', ''],
+            ['Phrase', 'catch up', 'talk after a long time', '', '', ''],
+            ['Vocabulary', 'bank', 'river edge, raised ground beside water', '', 'We sat by the bank.', ''],
+            ['Vocabulary', 'bank', 'river edge', '', '', ''],
         ]);
 
     $text = json_encode([$row, $entries], JSON_THROW_ON_ERROR);
@@ -321,19 +322,37 @@ it('keeps a long saved answer intact', function (): void {
 
     $rows = exportedSessionRows($this->post(route('settings.export.download')));
 
-    expect($rows[0][6])->toBe($answer);
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0][6])->toBe($answer)
+        ->and($rows[0][8])->toBe('');
 });
 
-it('refuses to clip a cell a spreadsheet cannot hold', function (): void {
+it('continues a cell a spreadsheet cannot hold instead of refusing the file', function (): void {
+    $answer = str_repeat('We practised every day. ', 4_000);
+
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1, [
-        'answer_text' => str_repeat('a', 32_768),
-        'answer_html' => '<p>'.str_repeat('a', 32_768).'</p>',
+        'answer_text' => $answer,
+        'answer_html' => '<p>'.$answer.'</p>',
     ]);
 
-    $this->post(route('settings.export.download'))
-        ->assertRedirect(route('settings.export'))
-        ->assertSessionHas('export_error', fn (string $message): bool => str_contains($message, 'too long'));
+    $response = $this->post(route('settings.export.download'))->assertOk();
+    $rows = exportedSessionRows($response);
+
+    // The learner gets the whole answer back as continuing rows instead of a
+    // refusal they could only fix by editing what they saved.
+    expect($rows)->toHaveCount(3)
+        ->and(implode('', array_map(fn (array $row): string => (string) $row[6], $rows)))->toBe($answer)
+        ->and($rows[0][8])->toBe('')
+        ->and($rows[1][8])->toBe('2 of 3')
+        ->and($rows[2][8])->toBe('3 of 3')
+        ->and($rows[1][4])->toBe($rows[0][4])
+        ->and($rows[1][5])->toBe('')
+        ->and($rows[1][7])->toBe('')
+        ->and($rows[1][0]->format('Y-m-d'))->toBe($rows[0][0]->format('Y-m-d'))
+        ->and($rows[1][1])->toBe($rows[0][1])
+        ->and(exportedInfoValues($response)['Long text'])
+        ->toBe('A cell longer than a spreadsheet can hold continues on the rows below it, marked in the Part column. Nothing is cut short.');
 });
 
 it('records the shared backup date only once the file is ready', function (): void {
@@ -358,18 +377,26 @@ it('records the shared backup date only once the file is ready', function (): vo
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
 });
 
-it('leaves no workbook behind and moves no date when the export fails', function (): void {
+it('leaves no workbook behind and moves no date when the export fails partway', function (): void {
     CarbonImmutable::setTestNow('2026-12-01 09:00:00');
 
     $session = PracticeSession::factory()->finished()->create();
-    exportQuestion($session, 1, ['answer_text' => str_repeat('a', 32_768)]);
+    exportQuestion($session, 1);
 
-    $this->post(route('settings.export.download'));
+    // Stands in for the read giving up halfway through a long history, which is
+    // the moment a half-written file could otherwise be handed over.
+    $listener = 'eloquent.retrieved: '.PracticeSession::class;
+    Event::listen($listener, fn (): bool => throw new RuntimeException('the read stopped'));
+
+    try {
+        $this->post(route('settings.export.download'))->assertStatus(500);
+    } finally {
+        Event::forget($listener);
+    }
 
     expect(glob(storage_path('framework/tmp/exports/*.xlsx')) ?: [])->toBe([])
         ->and(DB::table('settings')->count())->toBe(0);
 });
-
 it('performs no writes to learning data while exporting', function (): void {
     $session = PracticeSession::factory()->finished()->create();
     $question = exportQuestion($session, 1);

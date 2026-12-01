@@ -13,7 +13,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 
 - The app is for **one learner**. Everything in an export or a backup belongs to that learner.
 - Neither path alters learning data. Downloading a backup does not change source content, marks, schedules, review state, or Progress; recording the last successful backup time is export metadata, not a change to learning data.
-- The spreadsheet export file uses a common format that opens in a spreadsheet. The exact file layout is settled when F7 is built.
+- The spreadsheet export file uses a common format that opens in a spreadsheet. Steps 1 and 2 settle the layout: one workbook with an info sheet that names the coverage, a `Sessions` sheet, a `Feedback` sheet, and — in the all-data file only — a `Notebooks` sheet and a `Notebook entries` sheet.
 - **All data** means the existing backup scope: sessions, notebooks, shared topics, scoped study state, review state and history, custom reviews, and custom-review attempt snapshots. It does not promise unrelated application internals.
 - The **database backup has no scope choices**. It is the whole database at the moment it is created, which is why it is offered separately from the selective export.
 - Every **database backup** is **written to the app's own storage first**, then offered as a download. A stored copy stays available afterwards, so the learner can download the same file again on another device.
@@ -73,6 +73,10 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - **The two files answer different questions.** The spreadsheet export is for reading and reusing study data; the database backup is for recovery and holds everything, including state the export filters out. Neither replaces the other, so both are offered.
 - **The database backup is deliberately unfiltered.** Scope choices belong to the export. Offering "part of the database" would quietly produce a backup that cannot restore the app.
 - **A shared date is reassurance, not a record.** It answers "has anything been saved recently?". The stored backup list answers "which copies exist, and when?". Both must stay truthful independently, so a failed run never moves the date.
+- **Confirmed 1 December 2026:** the export offers its coverage as a choice beside one **Download** action — _All my data_ or _Sessions only_ — and the coverage copy changes with the choice. The scope travels with the download, so the file says the same thing the learner read. Narrower collection choices stay with Step 4.
+- **Study state rides on the row it describes.** The all-data file puts the star, status, personal note, next due day, rating summary and declined suggestion on the notebook entry row and on the session feedback row, beside a **Study item id** column naming the saved item. A separate marks sheet would make the learner line up two sheets to read one word.
+- **Same spelling, different kinds stays two rows.** A word and a phrase with identical text in one notebook carry one **Study item id**, because a notebook item's saved identity covers its spellings rather than each kind. The **Kind** column, and the marks read per kind, are what keep the rows apart.
+- **The file name says what it holds:** `spoken-english-sessions-{date}.xlsx` for a session export, `spoken-english-all-data-{date}.xlsx` for the whole thing.
 - **Open questions to settle when F7 is built:** the exact time of day the daily run uses, whether the learner can change the five-copy limit, and whether a restore path becomes its own feature.
 - The product-level decision is recorded in [spec.md](spec.md#10-decisions-made), and the feature-list summary remains in [features.md](features.md#f7-export-and-backup-).
 
@@ -195,6 +199,8 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 - Repeated notebook rows and individual grammar notes remain distinguishable and are not silently collapsed.
 - Stars, statuses, and personal notes belong to the correct scoped item.
 - Review schedules and suggestion declines remain attached to the correct scope.
+- The learner picks _All my data_ or _Sessions only_ beside one Download action, and the coverage copy changes with the choice.
+- Each notebook word carries its own study state on its row, named by a **Study item id** the learner can filter on.
 - Long descriptions, meanings, examples, and grammar notes are not silently truncated.
 - A session-only export continues to state that notebooks and their study state are omitted.
 

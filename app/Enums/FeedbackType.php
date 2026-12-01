@@ -114,6 +114,22 @@ enum FeedbackType: string
     }
 
     /**
+     * The name an exported spreadsheet uses for one saved entry, so a learner
+     * filtering by kind reads the same word they see in the editor.
+     */
+    public function exportLabel(): string
+    {
+        return match ($this) {
+            self::Vocabulary => 'Vocabulary',
+            self::Phrase => 'Phrase',
+            self::GrammarNote => 'Grammar note',
+            self::Mistake => 'Mistake',
+            self::Question => 'Question',
+            self::NaturalVersion => 'Natural version',
+        };
+    }
+
+    /**
      * The kinds whose items carry the learner's own star and status. A past
      * question and a grammar note never do, so nothing can favour them by a
      * star or suggest a status for them.

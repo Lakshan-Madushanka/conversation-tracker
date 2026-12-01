@@ -6,12 +6,17 @@ namespace Database\Seeders;
 
 use App\Actions\Collections\SaveItemMark;
 use App\Actions\Collections\SaveItemNotes;
+use App\Actions\CustomReviews\PruneCustomReviewItems;
 use App\Actions\Reviews\DeclineStatusSuggestion;
 use App\Actions\Reviews\RecordRating;
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
 use App\Enums\ReviewRating;
 use App\Models\CollectionItemMark;
+use App\Models\CustomReview;
+use App\Models\CustomReviewAttempt;
+use App\Models\CustomReviewAttemptItem;
+use App\Models\CustomReviewItem;
 use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
@@ -55,6 +60,16 @@ class ExportShowcaseSeeder extends Seeder
     /** One meaning with every sense the learner kept, which stays one item. */
     private const string BANK_MEANING = 'river edge, raised ground beside water, the bank of a snowdrift';
 
+    /** The board whose word is deleted after an attempt, so history keeps its marker. */
+    private const string GONE = 'Export showcase deleted';
+
+    /** The three saved reviews the Custom reviews sheet is built from. */
+    private const string SET_EMPTY = 'Export showcase empty set';
+
+    private const string SET_BUILDING = 'Export showcase river set';
+
+    private const string SET_ATTEMPT = 'Export showcase practised set';
+
     public function run(): void
     {
         if (! app()->isLocal()) {
@@ -68,11 +83,14 @@ class ExportShowcaseSeeder extends Seeder
 
         $session = $this->seedSession($topic);
         $rivers = $this->seedRivers($topic);
-        $this->seedPaths($topic);
+        $paths = $this->seedPaths($topic);
 
         if ($rivers instanceof Notebook) {
             $this->seedStudyState($rivers);
         }
+
+        $this->seedPracticeHistory($paths);
+        $this->seedCustomReviews($paths);
 
         if (! $session instanceof PracticeSession && ! $rivers instanceof Notebook) {
             $this->command->info('The export showcase is already seeded.');
@@ -202,10 +220,12 @@ class ExportShowcaseSeeder extends Seeder
      * The second board, holding the same spelling with a different meaning, so
      * the file has to keep three items where a careless one would keep one.
      */
-    private function seedPaths(Topic $topic): void
+    private function seedPaths(Topic $topic): Notebook
     {
-        if (Notebook::query()->where('topic_id', $topic->id)->where('name', self::PATHS)->exists()) {
-            return;
+        $existing = Notebook::query()->where('topic_id', $topic->id)->where('name', self::PATHS)->first();
+
+        if ($existing instanceof Notebook) {
+            return $existing;
         }
 
         $paths = Notebook::factory()->for($topic)->create([
@@ -217,6 +237,8 @@ class ExportShowcaseSeeder extends Seeder
             'content_text' => 'bank',
             'correction_text' => 'the raised edge of a path',
         ]);
+
+        return $paths;
     }
 
     /**
@@ -298,11 +320,199 @@ class ExportShowcaseSeeder extends Seeder
     }
 
     /** One rated sitting for the showcase word, and the rating it left behind. */
-    private function rate(string $identity, ReviewRating $rating): Rating
+    private function rate(string $identity, ReviewRating $rating, bool $daily = true): Rating
     {
-        $review = Review::query()->create(['is_daily_review' => true]);
+        $started = now()->subDays(4);
+
+        /** @var Review $review */
+        $review = Review::query()->create([
+            'is_daily_review' => $daily,
+            'is_custom_review' => ! $daily,
+            'completed_on' => $started->toDateString(),
+            'finished_at' => $started,
+        ]);
 
         return app(RecordRating::class)->handle($review, FeedbackType::Vocabulary, $identity, $rating);
+    }
+
+    /**
+     * The sittings the Review history sheet is built from: two ratings of one
+     * word on two days, and the same spelling in another board rated from a
+     * review the learner chose themselves.
+     */
+    private function seedPracticeHistory(Notebook $paths): void
+    {
+        if (Review::query()->where('is_custom_review', true)->exists()) {
+            return;
+        }
+
+        $pathKey = $this->wordKey($paths, 'bank');
+
+        if ($pathKey === null) {
+            return;
+        }
+
+        $this->rate($pathKey, ReviewRating::Hard);
+        $this->rate($pathKey, ReviewRating::Easy, daily: false);
+
+        $this->command->info(
+            'Seeded two rated sittings, one daily and one chosen, which the Review history sheet lists under their own review.',
+        );
+    }
+
+    /**
+     * The saved sets and their attempts: an empty one, one still being built,
+     * and one finished with a completed attempt that rated a word, skipped a
+     * mistake, and kept the snapshot of a third word whose board was then
+     * deleted for good.
+     */
+    private function seedCustomReviews(Notebook $paths): void
+    {
+        if (CustomReview::query()->where('name', self::SET_ATTEMPT)->exists()) {
+            return;
+        }
+
+        CustomReview::factory()->create(['name' => self::SET_EMPTY]);
+        $building = CustomReview::factory()->draft()->create([
+            'name' => self::SET_BUILDING,
+            'description' => 'Words from the walks, kept for the evening review.',
+            'allowed_kinds' => [FeedbackType::Vocabulary->value],
+        ]);
+
+        $pathKey = $this->wordKey($paths, 'bank');
+        $mistake = PracticeFeedbackEntry::query()
+            ->where('type', FeedbackType::Mistake->value)
+            ->first();
+
+        if ($pathKey === null || ! $mistake instanceof PracticeFeedbackEntry) {
+            return;
+        }
+
+        CustomReviewItem::factory()->create([
+            'custom_review_id' => $building->id,
+            'kind' => FeedbackType::Vocabulary,
+            'item_identity' => $pathKey,
+        ]);
+
+        $gone = Notebook::factory()->create([
+            'topic_id' => $paths->topic_id,
+            'name' => self::GONE,
+        ]);
+        $goneRow = $this->row($gone, FeedbackType::Vocabulary, 0, [
+            'content_text' => 'towpath',
+            'correction_text' => 'the path beside a canal',
+        ]);
+
+        $ready = CustomReview::factory()->finished()->create(['name' => self::SET_ATTEMPT]);
+
+        foreach ([$pathKey, $mistake->collection_key, $goneRow->collection_key] as $identity) {
+            CustomReviewItem::factory()->create([
+                'custom_review_id' => $ready->id,
+                'kind' => FeedbackType::Vocabulary,
+                'item_identity' => (string) $identity,
+            ]);
+        }
+
+        $attempt = CustomReviewAttempt::factory()->completed()->create([
+            'custom_review_id' => $ready->id,
+            'number' => 1,
+            'started_at' => now()->subDays(2),
+            'finished_at' => now()->subDays(2)->addMinutes(9),
+        ]);
+
+        $this->snapshot($attempt, 1, $pathKey, [
+            'front' => 'bank',
+            'meaning' => 'the raised edge of a path',
+            'rating' => ReviewRating::Easy,
+        ]);
+        $this->snapshotMistake($attempt, 2, (string) $mistake->collection_key, $mistake);
+        $this->snapshot($attempt, 3, (string) $goneRow->collection_key, [
+            'front' => 'towpath',
+            'meaning' => 'the path beside a canal',
+        ]);
+
+        // The board goes for good, which is the only way an attempt earns its
+        // Deleted marker: the snapshot stays, and nothing replaces its words.
+        $gone->entries()->delete();
+        $gone->delete();
+        app(PruneCustomReviewItems::class)->handle();
+
+        $this->command->info(sprintf(
+            'Seeded three saved reviews and one finished attempt. Open the Custom attempts sheet: "%s" keeps its snapshot and a Deleted marker after its board was deleted.',
+            self::GONE,
+        ));
+    }
+
+    /** The scoped identity of one board's saved word. */
+    private function wordKey(Notebook $notebook, string $word): ?string
+    {
+        return $notebook->entries->first(
+            fn (PracticeFeedbackEntry $entry): bool => $entry->type === FeedbackType::Vocabulary
+                && $entry->content_text === $word,
+        )?->collection_key;
+    }
+
+    /**
+     * One snapshotted flashcard, written the way an attempt writes it: the card
+     * it showed, never re-read afterwards.
+     *
+     * @param  array<string, mixed>  $card
+     */
+    private function snapshot(CustomReviewAttempt $attempt, int $position, string $identity, array $card): void
+    {
+        CustomReviewAttemptItem::factory()->create([
+            'custom_review_attempt_id' => $attempt->id,
+            'position' => $position,
+            'kind' => FeedbackType::Vocabulary,
+            'exercise' => 'flashcard',
+            'item_identity' => $identity,
+            'snapshot_text' => (string) $card['front'],
+            'snapshot' => [
+                'kind' => FeedbackType::Vocabulary->value,
+                'exercise' => 'flashcard',
+                'item_identity' => $identity,
+                'label' => 'Word',
+                'front' => $card['front'],
+                'meaning' => $card['meaning'],
+                'example' => null,
+            ],
+            'topic' => self::PATHS,
+            'rating' => $card['rating'] ?? null,
+            'rated_at' => isset($card['rating']) ? $attempt->started_at : null,
+            'snapshot_taken_at' => $attempt->started_at,
+        ]);
+    }
+
+    /**
+     * The snapshotted mistake in the same attempt, whose answer the attempt
+     * holds as the card rendered it.
+     */
+    private function snapshotMistake(
+        CustomReviewAttempt $attempt,
+        int $position,
+        string $identity,
+        PracticeFeedbackEntry $mistake,
+    ): void {
+        CustomReviewAttemptItem::factory()->create([
+            'custom_review_attempt_id' => $attempt->id,
+            'position' => $position,
+            'kind' => FeedbackType::Mistake,
+            'exercise' => 'mistake',
+            'item_identity' => $identity,
+            'snapshot_text' => (string) $mistake->content_text,
+            'snapshot' => [
+                'kind' => FeedbackType::Mistake->value,
+                'exercise' => 'mistake',
+                'item_identity' => $identity,
+                'label' => 'Fix the mistake',
+                'said' => $mistake->content_text,
+                'correction_html' => '<p>'.e((string) $mistake->correction_text).'</p>',
+                'reason' => (string) $mistake->reason,
+            ],
+            'topic' => self::TOPIC,
+            'skipped_at' => $attempt->started_at,
+            'snapshot_taken_at' => $attempt->started_at,
+        ]);
     }
 
     /** How many spreadsheet rows one saved piece of text arrives as. */

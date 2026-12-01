@@ -6,10 +6,12 @@ namespace App\Actions\Exports;
 
 use App\Enums\ExportScope;
 use App\Queries\NotebookExportRows;
+use App\Queries\ReviewExportRows;
 use App\Queries\SessionExportRows;
 use App\Support\ExportWorkbook;
 use App\Support\LearnerDay;
 use App\Support\NotebookExport;
+use App\Support\ReviewExport;
 use App\Support\SessionExport;
 use Generator;
 use Illuminate\Support\Facades\File;
@@ -35,6 +37,7 @@ final readonly class BuildExportFile
     public function __construct(
         private SessionExportRows $sessions,
         private NotebookExportRows $notebooks,
+        private ReviewExportRows $reviews,
         private LearnerDay $day,
     ) {}
 
@@ -61,6 +64,7 @@ final readonly class BuildExportFile
             if ($scope->includesNotebooks()) {
                 $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOKS_SHEET, NotebookExport::notebookHeaders(), $this->notebooks->notebookRows());
                 $this->writeSheet($writer, $header, ExportWorkbook::NOTEBOOK_ENTRIES_SHEET, NotebookExport::entryHeaders(), $this->notebooks->entryRows());
+                $this->writeHistorySheets($writer, $header);
             }
 
             $writer->close();
@@ -89,12 +93,30 @@ final readonly class BuildExportFile
                 ...$counts,
                 'Notebooks' => $this->notebooks->notebookCount(),
                 'Notebook entries' => $this->notebooks->entryCount(),
+                'Review sittings' => $this->reviews->sittingCount(),
+                'Ratings' => $this->reviews->ratingCount(),
+                'Custom reviews' => $this->reviews->customReviewCount(),
+                'Custom review items' => $this->reviews->customReviewItemCount(),
+                'Custom review attempts' => $this->reviews->attemptCount(),
+                'Attempt snapshots' => $this->reviews->attemptItemCount(),
             ];
         }
 
         foreach (ExportWorkbook::infoRows($scope, $name, $today, $counts) as $row) {
             $writer->addRow(Row::fromValues($row));
         }
+    }
+
+    /**
+     * The practice history, in the three grains the learner lived it: what they
+     * rated, what they saved, and what they actually met in an attempt.
+     */
+    private function writeHistorySheets(Writer $writer, Style $header): void
+    {
+        $this->writeSheet($writer, $header, ExportWorkbook::REVIEW_HISTORY_SHEET, ReviewExport::historyHeaders(), $this->reviews->historyRows());
+        $this->writeSheet($writer, $header, ExportWorkbook::CUSTOM_REVIEWS_SHEET, ReviewExport::customReviewHeaders(), $this->reviews->customReviewRows());
+        $this->writeSheet($writer, $header, ExportWorkbook::CUSTOM_REVIEW_ITEMS_SHEET, ReviewExport::customReviewItemHeaders(), $this->reviews->customReviewItemRows());
+        $this->writeSheet($writer, $header, ExportWorkbook::CUSTOM_ATTEMPTS_SHEET, ReviewExport::attemptHeaders(), $this->reviews->attemptRows());
     }
 
     /**

@@ -206,7 +206,10 @@ describe('the all-data workbook', function (): void {
         expect($response->headers->get('Content-Disposition'))
             ->toContain('spoken-english-all-data-2026-12-01.xlsx')
             ->and(ExportFileReader::sheetNames($response))
-            ->toBe(['Export info', 'Sessions', 'Feedback', 'Notebooks', 'Notebook entries'])
+            ->toBe([
+                'Export info', 'Sessions', 'Feedback', 'Notebooks', 'Notebook entries',
+                'Review history', 'Custom reviews', 'Custom review items', 'Custom attempts',
+            ])
             ->and(ExportFileReader::rows($response, 'Sessions'))->toHaveCount(1)
             ->and(ExportFileReader::rows($response, 'Notebooks'))->toHaveCount(1);
     });
@@ -260,10 +263,13 @@ describe('the all-data workbook', function (): void {
         $info = ExportFileReader::info(allDataDownload());
 
         expect($info['Not included'])
-            ->toBe('Review history and custom reviews.')
+            ->toBe('Your app settings, which are not part of your saved learning data.')
             ->and($info['Includes'])
             ->toContain('sessions')
-            ->toContain('notebooks');
+            ->toContain('notebooks')
+            // Steps 1 and 2 promised sessions and notebooks; Step 3 kept the
+            // file's word about history too, so it cannot still say it is missing.
+            ->toContain('Review history');
     });
 
     it('counts the notebooks and entries the file carried', function (): void {
@@ -555,7 +561,10 @@ describe('a wider export changes nothing the learner did', function (): void {
         $response = allDataDownload();
 
         expect(ExportFileReader::sheetNames($response))
-            ->toBe(['Export info', 'Sessions', 'Feedback', 'Notebooks', 'Notebook entries'])
+            ->toBe([
+                'Export info', 'Sessions', 'Feedback', 'Notebooks', 'Notebook entries',
+                'Review history', 'Custom reviews', 'Custom review items', 'Custom attempts',
+            ])
             ->and(ExportFileReader::rows($response, 'Notebooks'))->toBe([])
             ->and(ExportFileReader::rows($response, 'Notebook entries'))->toBe([])
             ->and(ExportFileReader::info($response)['Notebooks'])->toBe('0')

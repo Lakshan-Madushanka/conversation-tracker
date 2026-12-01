@@ -43,6 +43,18 @@ final class ExportWorkbook
     /** The sheet holding one row per entry a notebook's board saved. */
     public const string NOTEBOOK_ENTRIES_SHEET = 'Notebook entries';
 
+    /** The sheet holding one row per rating the learner gave in a sitting. */
+    public const string REVIEW_HISTORY_SHEET = 'Review history';
+
+    /** The sheet holding one row per saved custom review. */
+    public const string CUSTOM_REVIEWS_SHEET = 'Custom reviews';
+
+    /** The sheet holding one row per member of a saved custom review. */
+    public const string CUSTOM_REVIEW_ITEMS_SHEET = 'Custom review items';
+
+    /** The sheet holding one row per snapshotted item inside an attempt. */
+    public const string CUSTOM_ATTEMPTS_SHEET = 'Custom attempts';
+
     /**
      * The longest text one spreadsheet cell can hold, which is also the size a
      * continuing cell is cut to.

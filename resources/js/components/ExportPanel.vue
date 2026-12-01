@@ -57,9 +57,13 @@ const COVERAGE: Record<string, { included: string[]; omitted: string[] }> = {
             'Every practice session, with its topic, date, finished or unfinished status, questions, answers and overall feedback.',
             'Every notebook, with its topic, description, and the words, phrases and grammar notes you saved on it.',
             'For each saved item: the star, status and personal note you gave it, its next due day, its rating history summary, and any suggestion you declined.',
+            'Every sitting you rated, with the item, the rating, and the day you gave it.',
+            'Every custom review you saved, with its status and members, and each attempt with the snapshot it started from — including items you have since deleted.',
             'A word you saved in a session and the same spelling in a notebook stay separate items, each with its own marks.',
         ],
-        omitted: ['Review history and custom reviews are not included.'],
+        omitted: [
+            'Your app settings, which are not part of your saved learning data.',
+        ],
     },
     sessions_only: {
         included: [

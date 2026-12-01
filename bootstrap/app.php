@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ExportController;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
+        // The export screen reads this marker itself to learn that a file
+        // really arrived, so it must reach the browser unencrypted.
+        $middleware->encryptCookies(except: [
+            ExportController::DONE_COOKIE,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

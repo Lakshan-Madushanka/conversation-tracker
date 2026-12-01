@@ -5,6 +5,7 @@ use App\Http\Controllers\CollectionMarkController;
 use App\Http\Controllers\CustomReviewAttemptController;
 use App\Http\Controllers\CustomReviewController;
 use App\Http\Controllers\CustomReviewsController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryBulkController;
 use App\Http\Controllers\LibraryController;
@@ -195,4 +196,8 @@ Route::get('/progress', ProgressController::class)->name('progress.index');
 
 Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
 Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
-Route::inertia('/settings/export', 'settings/Export')->name('settings.export');
+
+// The export screen and the workbook it hands over. A download is posted, not
+// link-clicked, because a successful one is remembered as the last backup.
+Route::get('/settings/export', ExportController::class)->name('settings.export');
+Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');

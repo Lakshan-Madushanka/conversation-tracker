@@ -45,7 +45,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - **The same spelling in different scopes** remains separate: a session word, a notebook word, and another notebook's word never merge in the file.
 - **Notebook duplicates and meanings** retain their saved identity. Comma-separated meanings are not split into new items, repeated rows are not silently collapsed, and individual grammar notes remain distinct.
 - **Deleted sources** do not erase existing custom-attempt snapshots. Those snapshots keep their Deleted indication and are never relinked to matching text in another source.
-- **Long or formatted content** is not silently truncated merely to fit a spreadsheet cell.
+- **Long or formatted content** is not silently truncated merely to fit a spreadsheet cell. Text longer than one cell can hold continues on the rows below it, marked in a **Part** column, so nobody has to shorten saved words in order to get their file.
 - **A large history** is exported completely rather than producing a partial file that claims to be all data.
 - **An empty account** receives an honest result: either a valid empty export or a clear explanation, never a false backup confirmation.
 - **A failed generation or download** does not show a success message or update the last-backup date. The rule applies to both paths: a failed database backup never reports a successful spreadsheet export, or the other way around.
@@ -176,6 +176,7 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 - The file includes finished, unfinished, and archived sessions with their topics, dates, and statuses.
 - Archived sessions remain included and are identifiable as archived.
 - Questions, answers, mistakes, vocabulary, phrases, grammar notes, and natural versions are present without silent truncation.
+- Saved text longer than one spreadsheet cell can hold arrives as continuing rows in the same sheet instead of a refusal, and the file says so on its info sheet.
 - The panel states that the export contains sessions only and does not include notebooks.
 - A successful download shows the real file name and backup date.
 - A failed generation or download shows an error and no success confirmation.

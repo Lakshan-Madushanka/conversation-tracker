@@ -519,7 +519,7 @@ describe('the wider export still changes nothing', function (): void {
         expect(ExportFileReader::sheetNames($sessionsOnly))
             ->toBe(['Export info', 'Sessions', 'Feedback'])
             ->and(ExportFileReader::info($sessionsOnly)['Not included'])
-            ->toBe('Notebooks and their study state, review history and custom reviews.')
+            ->toBe('Notebooks and the study state saved on them. Review history and custom reviews.')
             ->and(ExportFileReader::text($sessionsOnly))->not->toContain('Morning words');
     });
 });

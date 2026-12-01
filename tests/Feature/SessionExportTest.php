@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\FeedbackType;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
@@ -90,9 +91,11 @@ it('writes an export info sheet that names what the file covers', function (): v
 
     expect(ExportFileReader::sheetNames($response))->toBe(['Export info', 'Sessions', 'Feedback'])
         ->and(ExportFileReader::info($response)['Includes'])
-        ->toBe('Sessions: topics, dates, statuses, questions, answers and overall feedback. Feedback: every saved mistake, word, phrase, grammar note and natural version, one per row.')
+        ->toBe('Every practice session, including unfinished and archived ones, with its topic, date, status, questions, answers and overall feedback. Every mistake, word, phrase, grammar note and natural version saved in a session, one per row, with its study state.')
         ->and(ExportFileReader::info($response)['Not included'])
-        ->toBe('Notebooks and their study state, review history and custom reviews.')
+        ->toBe('Notebooks and the study state saved on them. Review history and custom reviews.')
+        ->and(ExportFileReader::info($response)['Sessions included'])
+        ->toBe('All sessions, including unfinished and archived')
         ->and(ExportFileReader::info($response)['Sessions'])->toBe('1')
         ->and(ExportFileReader::info($response)['Questions'])->toBe('2');
 });
@@ -311,8 +314,12 @@ it('records the shared backup date only once the file is ready', function (): vo
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
 });
 
-it('leaves no workbook behind and moves no date when the export fails partway', function (): void {
+it('leaves no workbook behind and keeps the last backup date when the export fails partway', function (): void {
     CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
+    // A backup that really happened earlier, so the failed run has a real date
+    // it must leave exactly where it was.
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-30 08:00:00'));
 
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
@@ -329,7 +336,9 @@ it('leaves no workbook behind and moves no date when the export fails partway', 
     }
 
     expect(ExportFileReader::tempFiles())->toBe([])
-        ->and(DB::table('settings')->count())->toBe(0);
+        ->and(DB::table('settings')->where('key', 'last_backup_at')->value('value'))
+        ->toBe('2026-11-30 08:00:00')
+        ->and(DB::table('settings')->count())->toBe(1);
 });
 it('performs no writes to learning data while exporting', function (): void {
     $session = PracticeSession::factory()->finished()->create();
@@ -376,11 +385,25 @@ it('offers the learner a choice of how much one file covers', function (): void 
         ->assertInertia(fn (Assert $page): Assert => $page
             // The screen can only offer what the download honours, so the
             // choices come from the same list the request validates against.
-            ->has('scopes', 2)
+            ->has('scopes', 6)
             ->where('scopes.0.value', 'all_data')
             ->where('scopes.1.value', 'sessions_only')
+            ->where('scopes.2.value', 'vocabulary')
+            ->where('scopes.3.value', 'phrases')
+            ->where('scopes.4.value', 'grammar_notes')
+            ->where('scopes.5.value', 'mistakes')
             ->where('scopes.0.label', 'All my data')
-            ->where('scopes.1.label', 'Sessions only'));
+            ->where('scopes.1.label', 'Sessions only')
+            ->where('scopes.2.label', 'Vocabulary')
+            ->where('scopes.3.label', 'Phrases')
+            ->where('scopes.4.label', 'Grammar notes')
+            ->where('scopes.5.label', 'My mistakes')
+            ->where('scopes.0.group', 'Full backup')
+            ->where('scopes.2.group', 'One collection')
+            // Only a collection can reach past the Collections view, so only a
+            // collection shows the session-state options.
+            ->where('scopes.0.supports_session_state_options', false)
+            ->where('scopes.2.supports_session_state_options', true));
 });
 
 it('refuses a download that does not name a scope the app understands', function (): void {

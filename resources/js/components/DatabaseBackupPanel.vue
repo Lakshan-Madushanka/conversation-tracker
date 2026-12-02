@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { DatabaseBackupIcon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
@@ -80,7 +80,19 @@ const statusMessage = ref('');
 const failure = ref<string | null>(props.backupError);
 const deliveredName = ref<string | null>(null);
 
-let watch: ReturnType<typeof setInterval> | undefined;
+watch(
+    () => props.backupError,
+    (backupError) => {
+        failure.value = backupError;
+
+        if (backupError !== null) {
+            statusMessage.value = '';
+            deliveredName.value = null;
+        }
+    },
+);
+
+let timer: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
 
 function marker(): string | null {
@@ -92,9 +104,9 @@ function marker(): string | null {
 }
 
 function stopWatching(): void {
-    if (watch !== undefined) {
-        clearInterval(watch);
-        watch = undefined;
+    if (timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
     }
 }
 
@@ -150,7 +162,7 @@ function startBackup(): void {
     preparing.value = true;
     statusMessage.value = 'Creating your database backup…';
     deadline = Date.now() + CONFIRM_TIMEOUT_MS;
-    watch = setInterval(checkForFile, WATCH_INTERVAL_MS);
+    timer = setInterval(checkForFile, WATCH_INTERVAL_MS);
 }
 
 onBeforeUnmount(stopWatching);

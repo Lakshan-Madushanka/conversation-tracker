@@ -23,6 +23,7 @@ import FillInTheBlankExercise from '@/components/review/FillInTheBlankExercise.v
 import FlashcardExercise from '@/components/review/FlashcardExercise.vue';
 import FixTheMistakeExercise from '@/components/review/FixTheMistakeExercise.vue';
 import SayItAgainExercise from '@/components/review/SayItAgainExercise.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -431,6 +432,8 @@ onBeforeUnmount(() => {
                 <AlertDescription>{{ notice }}</AlertDescription>
             </Alert>
         </div>
+
+        <SpeechHint class="mb-4" />
 
         <template #above>
             <section

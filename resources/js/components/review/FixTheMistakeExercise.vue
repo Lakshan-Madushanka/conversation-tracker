@@ -16,6 +16,7 @@ import {
 } from '@lucide/vue';
 import type { ReviewRating } from '@/components/RatingButtons.vue';
 import RatingButtons from '@/components/RatingButtons.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -68,9 +69,21 @@ const ratingLabels: Record<ReviewRating, string> = {
 
 const textarea = ref<InstanceType<typeof Textarea> | null>(null);
 const resultHeading = ref<HTMLElement | null>(null);
+const saidText = ref<HTMLElement | null>(null);
+const correctionText = ref<HTMLElement | null>(null);
 const shortened = ref(false);
 const announcement = ref('');
 const moreNotesOpen = ref(false);
+
+/** The sentence as the learner said it, spoken before the correction. */
+function saidTarget(): HTMLElement | null {
+    return saidText.value;
+}
+
+/** The correction once the learner has checked. */
+function correctionTarget(): HTMLElement | null {
+    return correctionText.value;
+}
 
 const hasAttempt = computed(() => props.attempt.trim() !== '');
 const canRate = computed(() => props.checked && props.rating === null);
@@ -210,9 +223,19 @@ onBeforeUnmount(() => {
                 </Badge>
             </div>
 
-            <CardTitle class="text-2xl text-balance break-words sm:text-3xl">
-                <h1>{{ props.card.said }}</h1>
-            </CardTitle>
+            <div class="flex items-start justify-between gap-3">
+                <CardTitle
+                    class="text-2xl text-balance break-words sm:text-3xl"
+                >
+                    <h1 ref="saidText">{{ props.card.said }}</h1>
+                </CardTitle>
+
+                <SpeechPlayButton
+                    class="mt-1 shrink-0"
+                    label="Read the sentence aloud"
+                    :target="saidTarget"
+                />
+            </div>
             <CardDescription>
                 Read it as you said it, then try it once more in your own words.
                 This is optional — check whenever you are ready.
@@ -300,15 +323,22 @@ onBeforeUnmount(() => {
                     </section>
 
                     <section class="min-w-0">
-                        <h2
-                            ref="resultHeading"
-                            tabindex="-1"
-                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
-                        >
-                            Correction
-                        </h2>
+                        <div class="flex items-center justify-between gap-2">
+                            <h2
+                                ref="resultHeading"
+                                tabindex="-1"
+                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
+                            >
+                                Correction
+                            </h2>
+                            <SpeechPlayButton
+                                label="Read the correction aloud"
+                                :target="correctionTarget"
+                            />
+                        </div>
                         <!-- The server reduces this to bold and italic only. -->
                         <p
+                            ref="correctionText"
                             class="mt-1 text-lg font-medium break-words"
                             v-html="props.card.correction_html"
                         />

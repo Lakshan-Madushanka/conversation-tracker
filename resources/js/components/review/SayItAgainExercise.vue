@@ -10,6 +10,7 @@ import {
 import { EyeIcon, ExternalLinkIcon, RotateCcwIcon } from '@lucide/vue';
 import type { ReviewRating } from '@/components/RatingButtons.vue';
 import RatingButtons from '@/components/RatingButtons.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,8 +48,20 @@ const ratingLabels: Record<ReviewRating, string> = {
 
 /** The question is the first thing the card reads out. */
 const questionRegion = ref<HTMLElement | null>(null);
+const questionText = ref<HTMLElement | null>(null);
 const naturalHeading = ref<HTMLElement | null>(null);
+const naturalText = ref<HTMLElement | null>(null);
 const announcement = ref('');
+
+/** The saved question, spoken without revealing the natural answer. */
+function questionTarget(): HTMLElement | null {
+    return questionText.value;
+}
+
+/** The natural answer once it has been shown. */
+function naturalTarget(): HTMLElement | null {
+    return naturalText.value;
+}
 
 /** An already-rated card opens with its answer showing. */
 const revealed = ref(props.rating !== null);
@@ -152,15 +165,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                     aria-labelledby="say-it-again-question"
                     class="focus:outline-none"
                 >
-                    <p
-                        id="say-it-again-question"
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                    >
-                        Tutor’s question
-                    </p>
+                    <div class="flex items-center justify-between gap-2">
+                        <p
+                            id="say-it-again-question"
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Tutor’s question
+                        </p>
+                        <SpeechPlayButton
+                            label="Read the tutor’s question aloud"
+                            :target="questionTarget"
+                        />
+                    </div>
                     <!-- The server reduces this to bold, italic, lists and
                         line breaks, so it is safe to show. -->
                     <div
+                        ref="questionText"
                         class="mt-1 leading-relaxed font-medium break-words [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6"
                         v-html="props.card.question_html"
                     />
@@ -188,17 +208,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
             <div v-else class="space-y-4 rounded-lg border bg-muted/40 p-4">
                 <section aria-labelledby="say-it-again-natural">
-                    <h2
-                        id="say-it-again-natural"
-                        ref="naturalHeading"
-                        tabindex="-1"
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
-                    >
-                        Natural answer
-                    </h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <h2
+                            id="say-it-again-natural"
+                            ref="naturalHeading"
+                            tabindex="-1"
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
+                        >
+                            Natural answer
+                        </h2>
+                        <SpeechPlayButton
+                            label="Read the natural answer aloud"
+                            :target="naturalTarget"
+                        />
+                    </div>
                     <!-- The server reduces this to bold, italic, lists and
                         line breaks, so it is safe to show. -->
                     <div
+                        ref="naturalText"
                         class="mt-1 text-lg leading-relaxed break-words [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6"
                         v-html="props.card.natural_html"
                     />

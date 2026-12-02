@@ -10,6 +10,7 @@ import {
 import { CheckIcon, ExternalLinkIcon, RotateCcwIcon } from '@lucide/vue';
 import type { ReviewRating } from '@/components/RatingButtons.vue';
 import RatingButtons from '@/components/RatingButtons.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -54,7 +55,19 @@ const ratingLabels: Record<ReviewRating, string> = {
 
 const field = ref<InstanceType<typeof Input> | null>(null);
 const answerHeading = ref<HTMLElement | null>(null);
+const promptText = ref<HTMLElement | null>(null);
+const answerText = ref<HTMLElement | null>(null);
 const announcement = ref('');
+
+/** The saved prompt, spoken without revealing the missing word. */
+function promptTarget(): HTMLElement | null {
+    return promptText.value;
+}
+
+/** The answer once the learner has checked. */
+function answerTarget(): HTMLElement | null {
+    return answerText.value;
+}
 
 const hasAttempt = computed(() => props.attempt.trim() !== '');
 const isNote = computed(() => props.card.kind === 'grammar_note');
@@ -168,12 +181,20 @@ onBeforeUnmount(() => {
                 </Badge>
             </div>
 
-            <CardTitle
-                class="text-2xl text-balance break-words sm:text-3xl [&_[data-blank]]:font-semibold [&_[data-blank]]:text-primary"
-            >
-                <!-- The server builds the safe prompt; the blank is part of it. -->
-                <h1 v-html="props.card.prompt_html" />
-            </CardTitle>
+            <div class="flex items-start justify-between gap-3">
+                <CardTitle
+                    class="text-2xl text-balance break-words sm:text-3xl [&_[data-blank]]:font-semibold [&_[data-blank]]:text-primary"
+                >
+                    <!-- The server builds the safe prompt; the blank is part of it. -->
+                    <h1 ref="promptText" v-html="props.card.prompt_html" />
+                </CardTitle>
+
+                <SpeechPlayButton
+                    class="mt-1 shrink-0"
+                    label="Read the sentence aloud"
+                    :target="promptTarget"
+                />
+            </div>
             <CardDescription>
                 Type the missing word, then check. This is optional — check
                 whenever you are ready.
@@ -238,15 +259,22 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="min-w-0">
-                    <h2
-                        ref="answerHeading"
-                        tabindex="-1"
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
-                    >
-                        Answer
-                    </h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <h2
+                            ref="answerHeading"
+                            tabindex="-1"
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
+                        >
+                            Answer
+                        </h2>
+                        <SpeechPlayButton
+                            label="Read the answer aloud"
+                            :target="answerTarget"
+                        />
+                    </div>
                     <!-- The server builds this safe answer with <mark>. -->
                     <div
+                        ref="answerText"
                         class="mt-1 text-lg break-words [&_mark]:rounded [&_mark]:bg-primary/15 [&_mark]:px-0.5 [&_mark]:font-semibold [&_mark]:text-foreground [&_mark]:underline [&_mark]:decoration-2 [&_mark]:underline-offset-2"
                         :class="
                             isNote

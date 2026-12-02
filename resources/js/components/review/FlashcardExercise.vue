@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { EyeIcon, ExternalLinkIcon, RotateCcwIcon } from '@lucide/vue';
 import type { ReviewRating } from '@/components/RatingButtons.vue';
 import RatingButtons from '@/components/RatingButtons.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +41,13 @@ const ratingLabels: Record<ReviewRating, string> = {
 
 /** An already-rated card opens with its answer showing. */
 const revealed = ref(props.rating !== null);
+
+/** The shown card face, which is spoken without revealing the answer. */
+const frontText = ref<HTMLElement | null>(null);
+
+function frontTarget(): HTMLElement | null {
+    return frontText.value;
+}
 
 /** A notebook card opens the notebook, not a session that happens to match. */
 const sourceLabel = computed(() =>
@@ -99,9 +107,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                 </Badge>
             </div>
 
-            <CardTitle class="text-2xl text-balance break-words sm:text-3xl">
-                <h1>{{ props.card.front }}</h1>
-            </CardTitle>
+            <div class="flex items-start justify-between gap-3">
+                <CardTitle
+                    class="text-2xl text-balance break-words sm:text-3xl"
+                >
+                    <h1 ref="frontText">{{ props.card.front }}</h1>
+                </CardTitle>
+
+                <SpeechPlayButton
+                    class="mt-1 shrink-0"
+                    label="Read this card aloud"
+                    :target="frontTarget"
+                />
+            </div>
             <CardDescription v-if="!revealed">
                 Try to recall the meaning, then show the answer.
             </CardDescription>

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { CircleHelpIcon, TriangleAlertIcon } from '@lucide/vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useAutoSave } from '@/composables/useAutoSave';
@@ -96,18 +97,35 @@ const noteInvalidMessage = computed(
         saver.errors.value.html ??
         'Your note was not saved. Nothing changed on the server.',
 );
+
+/** A stable id so read-aloud can find the editor's saved text. */
+const editorId = computed(
+    () => `collection-notes-${props.kind}-${props.itemKey}`,
+);
+
+function notesTarget(): HTMLElement | null {
+    return document.getElementById(editorId.value);
+}
 </script>
 
 <template>
-    <div class="mt-6 flex items-baseline justify-between gap-4">
+    <div class="mt-6 flex items-center justify-between gap-4">
         <h3 class="text-sm font-medium">Your notes</h3>
-        <SaveIndicator
-            :status="saver.status.value"
-            :last-saved-at="saver.lastSavedAt.value"
-        />
+        <span class="flex items-center gap-2">
+            <SpeechPlayButton
+                v-if="!isRichTextBlank(notes)"
+                label="Read your notes aloud"
+                :target="notesTarget"
+            />
+            <SaveIndicator
+                :status="saver.status.value"
+                :last-saved-at="saver.lastSavedAt.value"
+            />
+        </span>
     </div>
 
     <RichTextEditor
+        :id="editorId"
         v-model="notes"
         variant="full"
         :label="`Notes about the ${props.unit} ${props.name}`"

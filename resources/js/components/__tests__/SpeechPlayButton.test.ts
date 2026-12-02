@@ -68,15 +68,23 @@ function stubHighlightApi(): void {
 function fakeSpeech(options: { boundaries?: boolean } = {}): SpeechProvider & {
     spoken: SpeechRequest[];
     handlers: SpeechHandlers[];
+    pauses: number;
+    resumes: number;
     stops: number;
 } {
     const spoken: SpeechRequest[] = [];
     const handlers: SpeechHandlers[] = [];
-    const state = { stops: 0 };
+    const state = { pauses: 0, resumes: 0, stops: 0 };
 
     return {
         spoken,
         handlers,
+        get pauses() {
+            return state.pauses;
+        },
+        get resumes() {
+            return state.resumes;
+        },
         get stops() {
             return state.stops;
         },
@@ -86,6 +94,12 @@ function fakeSpeech(options: { boundaries?: boolean } = {}): SpeechProvider & {
         speak(request: SpeechRequest, nextHandlers: SpeechHandlers): void {
             spoken.push(request);
             handlers.push(nextHandlers);
+        },
+        pause(): void {
+            state.pauses += 1;
+        },
+        resume(): void {
+            state.resumes += 1;
         },
         stop(): void {
             state.stops += 1;
@@ -115,6 +129,10 @@ function mountButton(
 
 function button(wrapper: ReturnType<typeof mountButton>) {
     return wrapper.get('button');
+}
+
+function labelled(wrapper: ReturnType<typeof mountButton>, label: string) {
+    return wrapper.get(`button[aria-label="${label}"]`);
 }
 
 let mounted: ReturnType<typeof mountButton>[] = [];
@@ -189,11 +207,9 @@ describe('playing saved text', () => {
         speech.handlers[0]?.onStart?.();
         await wrapper.vm.$nextTick();
 
-        expect(button(wrapper).attributes('aria-label')).toBe(
-            'Stop reading: Read the answer aloud',
+        await labelled(wrapper, 'Stop reading: Read the answer aloud').trigger(
+            'click',
         );
-
-        await button(wrapper).trigger('click');
 
         expect(speech.stops).toBe(1);
         expect(button(wrapper).attributes('aria-label')).toBe(
@@ -212,7 +228,9 @@ describe('playing saved text', () => {
 
         expect(highlights.has('speech-word')).toBe(true);
 
-        await button(wrapper).trigger('click');
+        await labelled(wrapper, 'Stop reading: Read the answer aloud').trigger(
+            'click',
+        );
 
         expect(highlights.has('speech-word')).toBe(false);
     });
@@ -257,6 +275,96 @@ describe('playing saved text', () => {
             'Reading without synchronized word highlighting.',
         );
         expect(highlights.size).toBe(0);
+    });
+
+    it('pauses and resumes the same reading, keeping its highlight', async () => {
+        const speech = fakeSpeech({ boundaries: true });
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there, friend.');
+
+        await button(wrapper).trigger('click');
+        speech.handlers[0]?.onStart?.();
+        speech.handlers[0]?.onBoundary?.({ charIndex: 0, charLength: 5 });
+        await wrapper.vm.$nextTick();
+
+        await labelled(wrapper, 'Pause reading: Read the answer aloud').trigger(
+            'click',
+        );
+
+        expect(speech.pauses).toBe(1);
+        expect(highlights.has('speech-word')).toBe(true);
+        expect(
+            wrapper
+                .find(
+                    'button[aria-label="Resume reading: Read the answer aloud"]',
+                )
+                .exists(),
+        ).toBe(true);
+
+        await labelled(
+            wrapper,
+            'Resume reading: Read the answer aloud',
+        ).trigger('click');
+
+        expect(speech.resumes).toBe(1);
+        expect(speech.stops).toBe(0);
+        expect(
+            wrapper
+                .find(
+                    'button[aria-label="Pause reading: Read the answer aloud"]',
+                )
+                .exists(),
+        ).toBe(true);
+    });
+
+    it('stops a paused reading and clears its highlight', async () => {
+        const speech = fakeSpeech({ boundaries: true });
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there, friend.');
+
+        await button(wrapper).trigger('click');
+        speech.handlers[0]?.onBoundary?.({ charIndex: 0, charLength: 5 });
+        await wrapper.vm.$nextTick();
+
+        await labelled(wrapper, 'Pause reading: Read the answer aloud').trigger(
+            'click',
+        );
+        await labelled(wrapper, 'Stop reading: Read the answer aloud').trigger(
+            'click',
+        );
+
+        expect(speech.stops).toBe(1);
+        expect(highlights.has('speech-word')).toBe(false);
+        expect(wrapper.findAll('button')).toHaveLength(1);
+        expect(button(wrapper).attributes('aria-label')).toBe(
+            'Read the answer aloud',
+        );
+    });
+
+    it('stops a paused reading when another item starts', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        const first = mountTarget('first', 'The first answer.');
+        const second = mountTarget(
+            'second',
+            'The second answer.',
+            'Read again',
+        );
+
+        await button(first).trigger('click');
+        await labelled(first, 'Pause reading: Read the answer aloud').trigger(
+            'click',
+        );
+
+        expect(speech.pauses).toBe(1);
+
+        await button(second).trigger('click');
+
+        expect(speech.stops).toBeGreaterThanOrEqual(1);
+        expect(first.findAll('button')).toHaveLength(1);
+        expect(button(first).attributes('aria-label')).toBe(
+            'Read the answer aloud',
+        );
     });
 
     it('keeps only the newest reading speaking', async () => {

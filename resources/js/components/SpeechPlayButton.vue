@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { SquareIcon, Volume2Icon } from '@lucide/vue';
+import { ref, watch } from 'vue';
+import { PauseIcon, PlayIcon, SquareIcon, Volume2Icon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import { useSpeechPlayback } from '@/composables/useSpeechPlayback';
@@ -41,17 +41,29 @@ const props = withDefaults(
     },
 );
 
-const { play, playing, available, message, highlightUnavailable } =
-    useSpeechPlayback(() => props.target());
+const {
+    play,
+    stop,
+    togglePause,
+    playing,
+    paused,
+    available,
+    message,
+    highlightUnavailable,
+} = useSpeechPlayback(() => props.target());
 
 const announcement = ref('');
 
-const title = computed(() =>
-    playing.value ? `${props.label} — stop` : props.label,
-);
-
 watch(playing, (value) => {
     announcement.value = value ? 'Reading aloud.' : 'Reading stopped.';
+});
+
+watch(paused, (value) => {
+    if (!playing.value) {
+        return;
+    }
+
+    announcement.value = value ? 'Reading paused.' : 'Reading resumed.';
 });
 
 watch(highlightUnavailable, (value) => {
@@ -73,17 +85,45 @@ watch(message, (value) => {
 
 <template>
     <span class="inline-flex flex-wrap items-center gap-2">
+        <template v-if="playing">
+            <Button
+                type="button"
+                :variant="props.variant"
+                :size="props.size"
+                :aria-label="
+                    paused
+                        ? `Resume reading: ${props.label}`
+                        : `Pause reading: ${props.label}`
+                "
+                :title="paused ? 'Resume reading' : 'Pause reading'"
+                @click="togglePause"
+            >
+                <PlayIcon v-if="paused" aria-hidden="true" />
+                <PauseIcon v-else aria-hidden="true" />
+            </Button>
+
+            <Button
+                type="button"
+                :variant="props.variant"
+                :size="props.size"
+                :aria-label="`Stop reading: ${props.label}`"
+                title="Stop reading"
+                @click="stop"
+            >
+                <SquareIcon aria-hidden="true" />
+            </Button>
+        </template>
+
         <Button
-            v-if="available || playing"
+            v-else-if="available"
             type="button"
             :variant="props.variant"
             :size="props.size"
-            :aria-label="playing ? `Stop reading: ${props.label}` : props.label"
-            :title="title"
+            :aria-label="props.label"
+            :title="props.label"
             @click="play"
         >
-            <SquareIcon v-if="playing" aria-hidden="true" />
-            <Volume2Icon v-else aria-hidden="true" />
+            <Volume2Icon aria-hidden="true" />
         </Button>
 
         <span class="sr-only" aria-live="polite">{{ announcement }}</span>

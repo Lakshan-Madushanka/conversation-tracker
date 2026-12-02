@@ -38,6 +38,7 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
     const { available, boundaries, reason, voice } = useSpeechAvailability();
 
     const playing = ref(false);
+    const paused = ref(false);
     const message = ref('');
     const highlightUnavailable = ref(false);
 
@@ -57,6 +58,7 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
         clearBoundaryTimer();
         clearPaintedWord();
         playing.value = false;
+        paused.value = false;
 
         if (activeStop === stop) {
             activeStop = null;
@@ -74,6 +76,40 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
 
         clearPaintedWord();
         playing.value = false;
+        paused.value = false;
+    }
+
+    /**
+     * Hold this reading where it is, with the last spoken word still
+     * highlighted. A paused item keeps its place as the one active reading.
+     */
+    function pause(): void {
+        if (!playing.value || paused.value) {
+            return;
+        }
+
+        speech.pause();
+        paused.value = true;
+    }
+
+    /** Carry on from the paused word. */
+    function resume(): void {
+        if (!playing.value || !paused.value) {
+            return;
+        }
+
+        speech.resume();
+        paused.value = false;
+    }
+
+    function togglePause(): void {
+        if (paused.value) {
+            resume();
+
+            return;
+        }
+
+        pause();
     }
 
     function speakChunk(
@@ -193,6 +229,7 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
         const token = session;
         activeStop = stop;
         playing.value = true;
+        paused.value = false;
 
         painting = boundaries.value && supportsWordHighlight();
         highlightUnavailable.value = !painting;
@@ -217,7 +254,9 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
     return {
         play,
         stop,
+        togglePause,
         playing,
+        paused,
         available,
         reason,
         message,

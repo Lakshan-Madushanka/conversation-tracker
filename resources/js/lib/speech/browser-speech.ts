@@ -179,6 +179,22 @@ export function createBrowserSpeech(): SpeechProvider {
             }, 0);
         },
 
+        pause(): void {
+            const synth = synthesis();
+
+            if (synth !== null && current !== null) {
+                synth.pause();
+            }
+        },
+
+        resume(): void {
+            const synth = synthesis();
+
+            if (synth !== null && current !== null) {
+                synth.resume();
+            }
+        },
+
         stop(): void {
             generation += 1;
 
@@ -186,7 +202,19 @@ export function createBrowserSpeech(): SpeechProvider {
                 current = null;
             }
 
-            synthesis()?.cancel();
+            const synth = synthesis();
+
+            if (synth === null) {
+                return;
+            }
+
+            synth.cancel();
+
+            // Some browsers leave the queue paused after a cancel, which
+            // would silently swallow the next reading.
+            if (synth.paused) {
+                synth.resume();
+            }
         },
 
         subscribe(listener: () => void): () => void {

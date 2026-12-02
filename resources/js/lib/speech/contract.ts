@@ -58,6 +58,10 @@ export interface SpeechProvider {
     voices(): SpeechVoice[];
     /** Speak one part of a text. The part ends through a handler. */
     speak(request: SpeechRequest, handlers: SpeechHandlers): void;
+    /** Pause the part being spoken, keeping its place. Silence is ignored. */
+    pause(): void;
+    /** Carry on from where `pause()` stopped. No pause means nothing happens. */
+    resume(): void;
     /** Stop whatever is speaking. A provider that is not speaking ignores it. */
     stop(): void;
     /** Listen for voices arriving or changing. Returns an unsubscribe function. */

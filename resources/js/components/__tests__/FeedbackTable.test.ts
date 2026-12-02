@@ -29,6 +29,8 @@ function fakeSpeech(): SpeechProvider & { spoken: SpeechRequest[] } {
         speak(request: SpeechRequest): void {
             spoken.push(request);
         },
+        pause: () => {},
+        resume: () => {},
         stop: () => {},
         subscribe: () => () => {},
     };

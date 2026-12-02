@@ -5,7 +5,7 @@
 Voice and pronunciation gives the learner two optional aids while practising spoken English:
 
 1. **Speak and listen back** — record a spoken answer, play it back, and compare it with the natural answer read aloud.
-2. **Hear saved language** — tap a word or a piece of saved text to hear it in a clear, natural-sounding English voice while each word is highlighted in step with the speech, so the learner can follow a reliable pronunciation model.
+2. **Hear saved language** — tap a word or a piece of saved text to hear it in a clear, natural-sounding English voice while each word is highlighted in step with the speech, on every screen that shows saved text: sessions, Collections, notebooks, and review.
 
 The text already saved in sessions, notebooks, and reviews remains the record of practice. Voice adds a listening and speaking aid; it does not replace, edit, or grade that text. The app still contains no AI: playback uses only the browser's built-in speech synthesis, starts only when the learner chooses to play, and never scores pronunciation.
 
@@ -15,6 +15,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 
 - The app is for **one learner** on their own phone, tablet, or computer, using the device's microphone and speakers.
 - Voice is **optional**. Every task stays complete by typing and reading, and no screen becomes voice-only.
+- **Read-aloud is independent of recording.** It needs no microphone, asks for no microphone permission, and stays available when recording is refused or unsupported.
 - **Recordings are captured and played back on the device for the current visit only.** In this version nothing is uploaded, stored, synced, or exported, and leaving the page discards the recording. Keeping recordings across visits would make them learner files and is a separate decision.
 - The **saved text is the source of truth**. Recording an answer, playing a word aloud, or comparing speech never edits saved content or changes what the learner wrote.
 - In this version, the app has **no AI, no recorded audio, and no hosted speech service**. Read-aloud playback uses only the speech synthesis built into the learner's browser and operating system; the app ships no audio files, calls no external speech API, and never grades pronunciation or claims mastery.
@@ -32,7 +33,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 
 - **[Practice sessions](<feature-Practice%20sessions%20(copy%20and%20paste%20entry).md>):** the answer and natural-version boxes, the rich-text editors, the reading page, and the per-question card layout that places a microphone beside each answer.
 - **[Review and re-practice](feature-F4-Review%20and%20re-practice.md):** the say-it-again, flashcard, and other exercises, their reveal steps, manual Easy/Okay/Hard rating, and the daily, Quick, and saved-custom practice flows.
-- **[Collections](feature-F3-Personal%20collections.md) and [Notebooks](feature-Notebooks.md):** saved vocabulary and phrases shown with their source, which are the main material for read-aloud playback.
+- **[Collections](feature-F3-Personal%20collections.md) and [Notebooks](feature-Notebooks.md):** saved vocabulary, phrases, grammar notes, meanings, examples, personal notes, notebook descriptions, and listing previews, shown with their source. These are the main material for read-aloud playback.
 - **The shared plain-text projection** used for search, so formatted content is spoken as readable text without its markup.
 - **Existing interface patterns:** accessible buttons and toggles, visible focus, live announcements, notices, dark mode, and mobile-first layouts.
 - **Browser capabilities:** microphone capture and speech synthesis, including the word-boundary information needed for read-along highlighting, plus the secure-context and permission rules that come with them.
@@ -71,6 +72,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 - Read-aloud relies on the **browser's built-in speech synthesis** in this version. The feature ships no recorded audio and calls no hosted speech service; the voices the browser exposes are the only source.
 - **The playback source is provider-agnostic.** One speech-playback contract (a port) with interchangeable adapters keeps a future recorded or hosted provider out of the screens. The no-autoplay rule, highlighting, stopping, and learner-facing failures belong to the app, not to the provider.
 - Read-along is not pronunciation assessment. The app highlights the words it is speaking and never judges the learner's own pronunciation; the original "correct pronunciation" intent is met by a clear spoken model, not a score.
+- **Confirmed 2 December 2026:** read-aloud is offered wherever saved text is displayed — sessions, Collections, notebooks, and review — and does not depend on the recording feature or microphone permission.
 - Review's say-it-again exercise already asks the learner to answer out loud and then compare with the natural answer; the Review specification explicitly leaves room for voice recording there rather than promising it ([F4](feature-F4-Review%20and%20re-practice.md)).
 - Voice does not change the **Progress rules**: practice days and streaks come from complete conversations, and review activity counts daily/Quick sittings. Recording speech adds no count and finishes nothing ([F5](feature-F5-Progress%20and%20motivation.md)).
 - The **export and backup** specification states the app does not store learner files today. Recordings therefore stay outside all exports, and any future stored audio would need its own data, privacy, and export decisions ([F7](feature-F7-Export%20and%20backup.md)).
@@ -80,7 +82,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 ## Goals
 
 - Let the learner hear their own spoken attempt and compare it with the natural answer without leaving the practice screen.
-- Let the learner hear a saved word, phrase, or sentence in a clear English voice when they choose to play it, using the browser's built-in speech synthesis rather than recorded audio or a hosted service.
+- Let the learner hear a saved word, phrase, or sentence in a clear English voice when they choose to play it, on every screen where it appears, using the browser's built-in speech synthesis rather than recorded audio or a hosted service.
 - Make the spoken text easy to follow by highlighting each word in step with the voice, including when the learner starts from a chosen word.
 - Keep voice fast and optional, so typing and reading are never blocked or slowed by audio controls.
 - Keep recorded speech private: on the device, for the current visit, ungraded, and outside Progress and exports.
@@ -90,8 +92,8 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 
 ### Listening to saved language
 
-1. The learner can hear a saved **word or phrase** read aloud from where it is shown, including session content, Collections, notebook entries, and review exercises.
-2. The learner can hear **longer saved text** read aloud on request, including a natural version, an answer, or a question.
+1. The learner can hear a saved **word or phrase** read aloud from where it is shown, on every surface that displays saved text: session content, Collections items, notebook listings and descriptions, notebook entries, and review exercises. Read-aloud requires no microphone permission and stays available when recording is refused or unsupported.
+2. The learner can hear **longer saved text** read aloud on request wherever it appears, including a question, an answer, a natural version, a notebook description, a meaning, an example, a grammar note, a personal note, or a mistake correction.
 3. The learner starts playback from a control on the word or text, or by activating the word itself.
 4. In longer text, the learner can start from a chosen word and the reading continues from that point. Tapping another word while speaking restarts there.
 5. In this version, playback uses a clear English voice from the browser's built-in speech synthesis, so the learner hears a reliable pronunciation model without recorded audio or a hosted service.
@@ -142,7 +144,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 
 ### Failure, fallback, and availability
 
-38. If microphone permission is refused or revoked, the app explains how to allow it and lets the learner carry on by typing. Nothing else is blocked.
+38. If microphone permission is refused or revoked, the app explains how to allow it and lets the learner carry on by typing. Read-aloud and every other feature still work; nothing else is blocked.
 39. If there is no microphone or no supported capture, the record control is hidden or disabled with a plain explanation, and the text task remains complete.
 40. If there is no installed English voice or no supported playback, the read-aloud control is hidden or disabled with a plain explanation, and the text task remains complete.
 41. A secure-context or unsupported-browser limitation is stated in plain language rather than shown as a control that always fails.
@@ -172,7 +174,7 @@ This is a high-level implementation sequence, not a final component, API, or sch
 
 1. **Settle the boundary first.** Confirm that this version records and plays audio only on the device, stores nothing, grades nothing, and leaves every Progress and export rule unchanged. Read-aloud uses only the browser's built-in speech synthesis: no recorded audio pack and no hosted speech service. Keep the speech source behind one provider-agnostic boundary, chosen in one place, so a later recorded or hosted adapter cannot reach into the screens. Decide which screens offer recording and which offer read-aloud, so the feature does not spread into unrelated surfaces.
 2. **Define one speech-playback contract and implement the browser adapter.** Give the app a single interface (a port) covering availability, the voice list and selection, speaking from a chosen word, stop, word-boundary events, and failure states. Implement it first with the browser's speech synthesis. Detect built-in synthesis, available voices, boundary support, and browser support as capabilities with a text-only fallback; recording capability (microphone, permission, secure context) is detected separately for the record control. Screens, the highlight, the comparison, and Review depend only on this contract; optional capabilities are declared by the adapter rather than assumed. A future recorded or hosted adapter implements the same contract and is selected in the same one place, so no screen changes and the no-autoplay rule stays in the app.
-3. **Build read-aloud on the shared plain-text projection.** Speak only the readable text of saved content, ignore formatting markup, choose the clearest available English voice, and provide start, stop, and replay only on the learner's action. Map the browser's word-boundary information back to the written words so the highlight advances with the voice, allow reading to start from a chosen word, and split long text into natural parts that stop cleanly on navigation. Where boundaries are unavailable, play without a synchronized highlight and say so.
+3. **Build read-aloud on the shared plain-text projection.** Speak only the readable text of saved content, ignore formatting markup, choose the clearest available English voice, and provide start, stop, and replay only on the learner's action. Offer it wherever saved text is displayed — session questions, answers, and natural versions; Collections items with meanings, examples, and notes; notebook listings, descriptions, and entries; and review exercises — rather than on one screen only. Map the browser's word-boundary information back to the written words so the highlight advances with the voice, allow reading to start from a chosen word, and split long text into natural parts that stop cleanly on navigation. Where boundaries are unavailable, play without a synchronized highlight and say so.
 4. **Add per-answer recording.** Put the control beside the answer in the existing question layout. Model the states plainly — idle, requesting permission, recording, recorded, playing — and keep the audio in memory only. Discard it on stop, replace, navigation, tab close, or session finish, and never connect it to autosave or session writes.
 5. **Add the comparison flow.** Place the learner's recording and the spoken natural answer side by side under distinct labels. Allow either side to play first, replay, or stop, with no automatic reveal, advance, or rating.
 6. **Extend voice into Review.** Offer recording and comparison in say-it-again and read-aloud in flashcards and other exercises. Keep the existing manual rating and all review, schedule, streak, Progress, and snapshot behaviour unchanged.
@@ -184,13 +186,16 @@ This is a high-level implementation sequence, not a final component, API, or sch
 
 These are ordered, reviewable stages. Each stage leaves a usable, learner-visible improvement. The tests are acceptance requirements, not evidence that anything is already implemented.
 
-### Step 1: Read saved language aloud with word-by-word highlighting
+### Step 1: Text-to-speech for saved text with word-by-word highlighting
 
-**What it delivers:** The learner can tap a word or a text's play control and hear it through the browser's built-in speech synthesis while the word being spoken is highlighted in step with the audio, with a clear stop action and no change to saved content. The read-aloud runs behind one speech-playback contract whose first adapter is the browser.
+**What it delivers:** The learner can tap a word or a text's play control and hear it through the browser's built-in speech synthesis on any screen that displays saved text, while the word being spoken is highlighted in step with the audio, with a clear stop action and no change to saved content. The read-aloud runs behind one speech-playback contract whose first adapter is the browser.
 
 #### Tests
 
+- The learner can play saved text on every surface that shows it: session questions, answers, and natural versions; Collections items with meanings, examples, and notes; notebook listings, descriptions, and entries; and review exercises.
 - The learner can play a vocabulary word, a phrase, a natural version, and a long answer from their usual screens.
+- Read-aloud works with microphone permission refused or unavailable, and on a device with no microphone; it never asks for microphone permission.
+- A surface with no saved readable text does not show a play control.
 - In longer text, the learner can start from a chosen word and the reading continues from there.
 - The word being pronounced is highlighted as it is spoken, and the highlight advances word by word in step with the voice.
 - Only one word is highlighted at a time, and the highlight clears when playback stops or finishes and restarts correctly on replay.
@@ -293,10 +298,8 @@ These are ordered, reviewable stages. Each stage leaves a usable, learner-visibl
 1. Is recording and replaying the learner's own voice important enough for the first version? This remains the product spec's open question ([spec.md](../spec.md#11-open-questions)).
 2. Should recordings stay ephemeral for the current visit, or be kept across visits and devices? Keeping them makes audio a learner file, which needs storage, deletion, privacy, and export/backup decisions that this version deliberately avoids.
 3. Which English accent or voice is the sensible default, and should the learner also be able to slow playback down?
-4. How far does "hear it read aloud" reach: only vocabulary, phrases, answers, and natural versions, or also questions, grammar notes, and mistake corrections?
-5. Should read-aloud also appear while editing notebook entries, or only where saved content is being read?
-6. Is any offline use expected, given that voice depends on the browser and operating system?
-7. Should the app hint that voice is available, or stay quiet until the learner looks for it?
-8. Should the highlight follow a long passage by scrolling it into view, or is it enough that the learner can scroll themselves?
-9. Should tapping any word to start reading be offered everywhere, or only in longer passages where it is most useful?
-10. If a recorded or hosted speech provider is added later, which provider, and what notice or consent is needed before saved text leaves the device?
+4. Is any offline use expected, given that voice depends on the browser and operating system?
+5. Should the app hint that voice is available, or stay quiet until the learner looks for it?
+6. Should the highlight follow a long passage by scrolling it into view, or is it enough that the learner can scroll themselves?
+7. Should tapping any word to start reading be offered everywhere, or only in longer passages where it is most useful?
+8. If a recorded or hosted speech provider is added later, which provider, and what notice or consent is needed before saved text leaves the device?

@@ -50,13 +50,13 @@ return [
         ],
 
         /*
-         * The stored database backups. It sits outside the public disk on
-         * purpose: a copy is reachable only through the app's own download
-         * route, never by guessing a link.
+         * The stored database backups. It sits outside both the public disk and
+         * the `local` disk's served root on purpose: a copy is reachable only
+         * through the app's own download route, never by guessing a link.
          */
         'backups' => [
             'driver' => 'local',
-            'root' => storage_path('app/private/backups'),
+            'root' => storage_path('app/backups'),
             'throw' => true,
         ],
 

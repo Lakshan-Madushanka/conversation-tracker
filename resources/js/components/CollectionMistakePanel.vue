@@ -252,6 +252,10 @@ function seeOriginal(event: MouseEvent): void {
                                 {{ config.columns[1] }}
                             </p>
                             <SpeechPlayButton
+                                v-if="
+                                    props.item.correction_html ||
+                                    props.item.correction
+                                "
                                 :label="`Read the correction aloud`"
                                 :target="correctionTarget"
                             />

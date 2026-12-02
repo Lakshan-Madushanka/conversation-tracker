@@ -61,10 +61,9 @@ let restoreTo: FeedbackEntry[] | null = null;
 
 const addFieldId = computed(() => props.fieldId);
 
-/** One saved entry's visible row, for read-aloud. */
+/** One saved entry's words, for read-aloud. */
 function entryTarget(id: string): () => HTMLElement | null {
-    return () =>
-        document.querySelector<HTMLElement>(`[data-speech-entry-id="${id}"]`);
+    return () => document.getElementById(`${props.fieldId}-entry-text-${id}`);
 }
 
 /** Entries whose text already appears earlier in the same box. */
@@ -324,7 +323,6 @@ function handleKeyDown(event: KeyboardEvent): void {
             <li
                 v-for="(entry, index) in props.entries"
                 :key="entry.id"
-                :data-speech-entry-id="entry.id"
                 class="flex items-start gap-2 rounded-lg border bg-card px-2.5 py-2"
                 :class="
                     duplicateIds.has(entry.id)
@@ -356,7 +354,10 @@ function handleKeyDown(event: KeyboardEvent): void {
                 </template>
 
                 <template v-else>
-                    <p class="min-w-0 flex-1 py-1.5 text-sm break-words">
+                    <p
+                        :id="`${props.fieldId}-entry-text-${entry.id}`"
+                        class="min-w-0 flex-1 py-1.5 text-sm break-words"
+                    >
                         {{ entry.text }}
                     </p>
 

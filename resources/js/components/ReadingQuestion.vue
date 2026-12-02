@@ -82,6 +82,11 @@ function entryTargetId(
     return key.includes('-plain-') ? undefined : key;
 }
 
+/** Whether an entry leads with any saved words worth reading. */
+function entryHasText(entry: ReadingEntry): boolean {
+    return !isRichTextBlank(entry.text.value);
+}
+
 /** Whether a table cell holds anything at all. */
 function partsHaveContent(entry: ReadingEntry): boolean {
     return entry.details.length > 0;
@@ -100,10 +105,21 @@ function blockTarget(id: string): () => HTMLElement | null {
             ?.querySelector<HTMLElement>('[data-speech-text]') ?? null;
 }
 
-/** The whole card of one saved entry, opened or closed. */
-function entryTarget(key: string): () => HTMLElement | null {
-    return () =>
-        document.querySelector<HTMLElement>(`[data-speech-entry="${key}"]`);
+/** The entry's own words, never its details, labels, or preview. */
+function entryTextTarget(key: string): () => HTMLElement | null {
+    return () => document.getElementById(`${key}-text`);
+}
+
+/** One detail value as it reads, without its hard-coded label. */
+function detailTargetId(key: string, index: number): string {
+    return `${key}-detail-${index}`;
+}
+
+function detailSpeechTarget(
+    key: string,
+    index: number,
+): () => HTMLElement | null {
+    return () => document.getElementById(detailTargetId(key, index));
 }
 </script>
 
@@ -244,6 +260,10 @@ function entryTarget(key: string): () => HTMLElement | null {
 
                                     <span class="min-w-0 flex-1">
                                         <span
+                                            :id="`${entryKey(
+                                                section,
+                                                entryIndex,
+                                            )}-text`"
                                             class="block text-sm font-medium text-foreground"
                                         >
                                             <span
@@ -266,10 +286,11 @@ function entryTarget(key: string): () => HTMLElement | null {
                                 </CollapsibleTrigger>
 
                                 <SpeechPlayButton
+                                    v-if="entryHasText(entry)"
                                     class="my-1 mr-1 shrink-0"
                                     :label="`Read this entry aloud`"
                                     :target="
-                                        entryTarget(
+                                        entryTextTarget(
                                             entryKey(section, entryIndex),
                                         )
                                     "
@@ -281,7 +302,9 @@ function entryTarget(key: string): () => HTMLElement | null {
                                     class="space-y-2.5 border-t bg-muted/20 px-3 py-3"
                                 >
                                     <div
-                                        v-for="detail in entry.details"
+                                        v-for="(
+                                            detail, detailIndex
+                                        ) in entry.details"
                                         :key="detail.label"
                                         class="sm:grid-cols-[8.5rem_minmax(0,1fr) sm:items-baseline] grid gap-x-4 gap-y-0.5"
                                     >
@@ -291,31 +314,66 @@ function entryTarget(key: string): () => HTMLElement | null {
                                             {{ friendlyLabel(detail.label) }}
                                         </dt>
                                         <dd
+                                            :id="
+                                                detailTargetId(
+                                                    entryKey(
+                                                        section,
+                                                        entryIndex,
+                                                    ),
+                                                    detailIndex,
+                                                )
+                                            "
                                             class="space-y-1 text-sm leading-relaxed"
                                         >
-                                            <template
-                                                v-for="(
-                                                    part, partIndex
-                                                ) in detail.parts"
-                                                :key="partIndex"
-                                            >
-                                                <span
-                                                    v-if="
-                                                        part.value.trim() === ''
-                                                    "
-                                                    aria-hidden="true"
-                                                ></span>
-                                                <span
-                                                    v-else-if="part.formatted"
-                                                    class="block break-words"
-                                                    v-html="part.value"
-                                                ></span>
-                                                <span
-                                                    v-else
-                                                    class="block break-words"
-                                                    >{{ part.value }}</span
+                                            <div class="flex items-start gap-1">
+                                                <div
+                                                    class="min-w-0 flex-1 space-y-1"
                                                 >
-                                            </template>
+                                                    <template
+                                                        v-for="(
+                                                            part, partIndex
+                                                        ) in detail.parts"
+                                                        :key="partIndex"
+                                                    >
+                                                        <span
+                                                            v-if="
+                                                                part.value.trim() ===
+                                                                ''
+                                                            "
+                                                            aria-hidden="true"
+                                                        ></span>
+                                                        <span
+                                                            v-else-if="
+                                                                part.formatted
+                                                            "
+                                                            class="block break-words"
+                                                            v-html="part.value"
+                                                        ></span>
+                                                        <span
+                                                            v-else
+                                                            class="block break-words"
+                                                            >{{
+                                                                part.value
+                                                            }}</span
+                                                        >
+                                                    </template>
+                                                </div>
+
+                                                <SpeechPlayButton
+                                                    class="shrink-0"
+                                                    size="icon-xs"
+                                                    :label="`Read ${friendlyLabel(detail.label)} aloud`"
+                                                    :target="
+                                                        detailSpeechTarget(
+                                                            entryKey(
+                                                                section,
+                                                                entryIndex,
+                                                            ),
+                                                            detailIndex,
+                                                        )
+                                                    "
+                                                />
+                                            </div>
                                         </dd>
                                     </div>
                                 </dl>
@@ -328,7 +386,11 @@ function entryTarget(key: string): () => HTMLElement | null {
                             v-else
                             class="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm leading-relaxed"
                         >
-                            <div class="min-w-0 flex-1" data-speech-text>
+                            <div
+                                :id="`${entryKey(section, entryIndex)}-text`"
+                                class="min-w-0 flex-1"
+                                data-speech-text
+                            >
                                 <span
                                     v-if="entry.text.formatted"
                                     v-html="entry.text.value"
@@ -339,10 +401,13 @@ function entryTarget(key: string): () => HTMLElement | null {
                             </div>
 
                             <SpeechPlayButton
+                                v-if="entryHasText(entry)"
                                 class="shrink-0"
                                 :label="`Read this note aloud`"
                                 :target="
-                                    entryTarget(entryKey(section, entryIndex))
+                                    entryTextTarget(
+                                        entryKey(section, entryIndex),
+                                    )
                                 "
                             />
                         </div>

@@ -6,8 +6,6 @@ import CollectionMatchHint from '@/components/CollectionMatchHint.vue';
 import LibrarySearch from '@/components/LibrarySearch.vue';
 import NotebookDeleteDialog from '@/components/NotebookDeleteDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import SpeechHint from '@/components/SpeechHint.vue';
-import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -307,11 +305,6 @@ function cardHref(card: NotebookCardData): string {
 
     return notebooksShow.url(card.id, { query });
 }
-
-/** The whole card, title and description together, for read-aloud. */
-function cardTarget(card: NotebookCardData): () => HTMLElement | null {
-    return () => document.getElementById(`notebook-link-${card.id}`);
-}
 </script>
 
 <template>
@@ -326,8 +319,6 @@ function cardTarget(card: NotebookCardData): () => HTMLElement | null {
                 </Button>
             </template>
         </PageHeader>
-
-        <SpeechHint class="mb-4" />
 
         <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <div class="min-w-0 flex-1">
@@ -453,11 +444,6 @@ function cardTarget(card: NotebookCardData): () => HTMLElement | null {
                 </Link>
 
                 <div class="absolute top-2 right-2 flex items-center gap-1">
-                    <SpeechPlayButton
-                        :label="`Read this notebook card aloud`"
-                        :target="cardTarget(card)"
-                    />
-
                     <Button
                         type="button"
                         variant="ghost"

@@ -5,7 +5,34 @@ import type { FeedbackTableConfig, TableRow } from '@/lib/feedback-table';
 import { MISTAKES_TABLE } from '@/lib/mistakes';
 import { PHRASE_TABLE } from '@/lib/phrases';
 import { VOCABULARY_TABLE } from '@/lib/vocabulary';
+import { setSpeech } from '@/lib/speech';
+import type { SpeechProvider, SpeechRequest, SpeechVoice } from '@/lib/speech';
 import type { MistakeEntry } from '@/types';
+
+const ENGLISH_VOICE: SpeechVoice = {
+    id: 'en-gb-standard',
+    name: 'English (International)',
+    lang: 'en-GB',
+    local: true,
+    default: true,
+};
+
+/** Stands in for the browser adapter and records what it was asked to say. */
+function fakeSpeech(): SpeechProvider & { spoken: SpeechRequest[] } {
+    const spoken: SpeechRequest[] = [];
+
+    return {
+        spoken,
+        isSupported: () => true,
+        supportsWordBoundaries: () => false,
+        voices: () => [ENGLISH_VOICE],
+        speak(request: SpeechRequest): void {
+            spoken.push(request);
+        },
+        stop: () => {},
+        subscribe: () => () => {},
+    };
+}
 
 let wrapper: ReturnType<typeof mountTable> | null = null;
 
@@ -100,6 +127,59 @@ async function pasteInto(
 afterEach(() => {
     wrapper?.unmount();
     wrapper = null;
+    setSpeech(null);
+});
+
+describe('reading saved cells aloud', () => {
+    it('gives each non-empty cell its own control and reads only that cell', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+
+        const component = mountTable([
+            row({
+                text: 'I go',
+                correction_html: '<p>I went</p>',
+                reason: 'Past tense',
+            }),
+        ]);
+        await component.vm.$nextTick();
+
+        const labels = component
+            .findAll('button[aria-label^="Read "]')
+            .map((button) => button.attributes('aria-label'));
+
+        expect(labels).toEqual([
+            'Read What I said for row 1 aloud',
+            'Read Correction for row 1 aloud',
+            'Read Why (optional) for row 1 aloud',
+        ]);
+
+        await component
+            .get('button[aria-label="Read Correction for row 1 aloud"]')
+            .trigger('click');
+
+        expect(speech.spoken[0]?.text).toBe('I went');
+    });
+
+    it('offers no control for a cell that holds nothing', async () => {
+        setSpeech(fakeSpeech());
+
+        const component = mountTable([
+            row({ text: 'I go', correction_html: '', reason: '' }),
+        ]);
+        await component.vm.$nextTick();
+
+        expect(
+            component
+                .find('button[aria-label="Read What I said for row 1 aloud"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            component
+                .find('button[aria-label="Read Correction for row 1 aloud"]')
+                .exists(),
+        ).toBe(false);
+    });
 });
 
 describe('displaying entries', () => {

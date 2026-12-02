@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/vue3';
 import { useMediaQuery } from '@vueuse/core';
 import { ArrowUpRightIcon, TriangleAlertIcon } from '@lucide/vue';
 import AddToReviewButton from '@/components/AddToReviewButton.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -82,6 +83,15 @@ const contentClass = computed(() =>
 const config = computed(() => collectionTabConfig(props.tab));
 
 const heading = ref<HTMLElement | null>(null);
+const correctionText = ref<HTMLElement | null>(null);
+
+function headingTarget(): HTMLElement | null {
+    return heading.value;
+}
+
+function correctionTarget(): HTMLElement | null {
+    return correctionText.value;
+}
 
 /**
  * Move focus to the title itself, so a screen reader hears what was opened.
@@ -206,6 +216,11 @@ function seeOriginal(event: MouseEvent): void {
                     <Badge v-if="props.item.worth_practicing" variant="outline">
                         Worth practicing
                     </Badge>
+
+                    <SpeechPlayButton
+                        label="Read the original sentence aloud"
+                        :target="headingTarget"
+                    />
                 </span>
 
                 <SheetDescription>
@@ -228,25 +243,35 @@ function seeOriginal(event: MouseEvent): void {
                     </div>
 
                     <div>
-                        <p
-                            class="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        <div
+                            class="mb-1 flex items-center justify-between gap-2"
                         >
-                            {{ config.columns[1] }}
-                        </p>
-                        <p
-                            v-if="props.item.correction_html"
-                            class="break-words"
-                            v-html="props.item.correction_html"
-                        ></p>
-                        <p
-                            v-else-if="props.item.correction"
-                            class="break-words"
-                        >
-                            {{ props.item.correction }}
-                        </p>
-                        <p v-else class="text-muted-foreground italic">
-                            {{ config.missingCorrection }}
-                        </p>
+                            <p
+                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                            >
+                                {{ config.columns[1] }}
+                            </p>
+                            <SpeechPlayButton
+                                :label="`Read the correction aloud`"
+                                :target="correctionTarget"
+                            />
+                        </div>
+                        <div ref="correctionText">
+                            <p
+                                v-if="props.item.correction_html"
+                                class="break-words"
+                                v-html="props.item.correction_html"
+                            ></p>
+                            <p
+                                v-else-if="props.item.correction"
+                                class="break-words"
+                            >
+                                {{ props.item.correction }}
+                            </p>
+                            <p v-else class="text-muted-foreground italic">
+                                {{ config.missingCorrection }}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </SheetHeader>

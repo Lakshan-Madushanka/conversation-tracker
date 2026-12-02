@@ -157,8 +157,18 @@ export function createBrowserSpeech(): SpeechProvider {
                 handlers.onError?.(plainError(event.error));
             };
 
+            const wasSpeaking = current !== null;
+
             current = utterance;
             synth.cancel();
+
+            if (!wasSpeaking) {
+                // Nothing was playing, so speak inside the learner's press:
+                // some browsers only allow audio to start from a gesture.
+                synth.speak(utterance);
+
+                return;
+            }
 
             // Some browsers drop a speak() that follows cancel() in the same
             // task, so let the cancel settle first.

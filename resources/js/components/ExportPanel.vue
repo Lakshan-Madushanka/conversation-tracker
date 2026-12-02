@@ -228,7 +228,11 @@ onBeforeUnmount(stopWatching);
                     </AlertDescription>
                 </Alert>
 
-                <fieldset class="space-y-4" :disabled="preparing">
+                <fieldset
+                    class="space-y-4"
+                    :class="{ 'pointer-events-none opacity-60': preparing }"
+                    :aria-busy="preparing"
+                >
                     <legend class="text-sm font-medium">What to export</legend>
 
                     <fieldset
@@ -262,7 +266,8 @@ onBeforeUnmount(stopWatching);
                 <fieldset
                     v-if="sessionOptions"
                     class="mt-4 space-y-2 rounded-lg border p-3"
-                    :disabled="preparing"
+                    :class="{ 'pointer-events-none opacity-60': preparing }"
+                    :aria-busy="preparing"
                 >
                     <legend class="px-1 text-sm font-medium">
                         Which sessions to include

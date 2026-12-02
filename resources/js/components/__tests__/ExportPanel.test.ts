@@ -415,6 +415,25 @@ describe('the download action', () => {
         expect(chosen?.attributes('value')).toBe('mistakes');
     });
 
+    it('keeps the chosen scope in the form once the download starts', async () => {
+        const wrapper = mountPanel();
+
+        await chooseScope(wrapper, 'vocabulary');
+        await toggle(wrapper, 'include_unfinished');
+
+        const form = wrapper.get('form').element as HTMLFormElement;
+
+        // The browser serialises the form while the panel already shows its
+        // working state. Disabling the inputs here would drop every field the
+        // server needs, so the submit must keep the body intact.
+        await wrapper.get('form').trigger('submit');
+
+        const body = new FormData(form);
+
+        expect(body.get('scope')).toBe('vocabulary');
+        expect(body.get('include_unfinished')).toBe('1');
+    });
+
     it('says it is working instead of claiming the file is ready', async () => {
         const wrapper = mountPanel();
 

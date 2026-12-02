@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import BackToLibrary from '@/components/BackToLibrary.vue';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import EmptySessionDialog from '@/components/EmptySessionDialog.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import FinishSessionSummary from '@/components/FinishSessionSummary.vue';
@@ -1200,6 +1201,10 @@ onBeforeUnmount(() => {
                             errorFor(`questions.${guidedQuestion}.answer_html`)
                         }}
                     </p>
+                    <AnswerRecorder
+                        label="Record an answer to this question"
+                        :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
+                    />
                 </template>
 
                 <FeedbackBox

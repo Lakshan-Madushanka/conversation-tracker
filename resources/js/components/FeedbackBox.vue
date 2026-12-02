@@ -6,6 +6,7 @@ import FeedbackTable from '@/components/FeedbackTable.vue';
 import GrammarNotesList from '@/components/GrammarNotesList.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SectionLabel from '@/components/SectionLabel.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Button } from '@/components/ui/button';
 import { attentionNoteId } from '@/lib/attention';
 import { focusElementById } from '@/lib/dom';
@@ -214,6 +215,11 @@ function updateListEntries(entries: FeedbackEntry[]): void {
     emit('update:modelValue', entries as unknown as FeedbackValue);
 }
 
+/** The natural version's editor, whose text is the saved answer. */
+function textTarget(): HTMLElement | null {
+    return document.getElementById(props.fieldId);
+}
+
 function open(): void {
     isOpening = true;
     opened.value = true;
@@ -346,17 +352,24 @@ function handleFocusOut(event: FocusEvent): void {
             >
                 <SectionLabel :tone="box.tone">{{ box.label }}</SectionLabel>
 
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    class="ml-auto"
-                    :aria-label="`Close ${accessibleLabel}`"
-                    :aria-expanded="true"
-                    @click="collapse"
-                >
-                    <ChevronUpIcon aria-hidden="true" />
-                </Button>
+                <span class="ml-auto flex items-center gap-1">
+                    <SpeechPlayButton
+                        v-if="box.kind === 'text' && !isRichTextBlank(html)"
+                        :label="`Read the natural version aloud`"
+                        :target="textTarget"
+                    />
+
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        :aria-label="`Close ${accessibleLabel}`"
+                        :aria-expanded="true"
+                        @click="collapse"
+                    >
+                        <ChevronUpIcon aria-hidden="true" />
+                    </Button>
+                </span>
             </div>
 
             <div :class="props.guided ? 'p-3' : 'p-3 pt-2'">

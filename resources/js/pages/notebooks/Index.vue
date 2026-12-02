@@ -6,6 +6,8 @@ import CollectionMatchHint from '@/components/CollectionMatchHint.vue';
 import LibrarySearch from '@/components/LibrarySearch.vue';
 import NotebookDeleteDialog from '@/components/NotebookDeleteDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -305,6 +307,11 @@ function cardHref(card: NotebookCardData): string {
 
     return notebooksShow.url(card.id, { query });
 }
+
+/** The whole card, title and description together, for read-aloud. */
+function cardTarget(card: NotebookCardData): () => HTMLElement | null {
+    return () => document.getElementById(`notebook-link-${card.id}`);
+}
 </script>
 
 <template>
@@ -319,6 +326,8 @@ function cardHref(card: NotebookCardData): string {
                 </Button>
             </template>
         </PageHeader>
+
+        <SpeechHint class="mb-4" />
 
         <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <div class="min-w-0 flex-1">
@@ -413,7 +422,7 @@ function cardHref(card: NotebookCardData): string {
                 <Link
                     :id="`notebook-link-${card.id}`"
                     :href="cardHref(card)"
-                    class="block rounded-lg border border-border bg-card px-4 py-3 pr-14 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="block rounded-lg border border-border bg-card px-4 py-3 pr-32 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <h2 class="leading-snug font-medium">
@@ -443,17 +452,24 @@ function cardHref(card: NotebookCardData): string {
                     </div>
                 </Link>
 
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="absolute top-2 right-2 min-h-11 text-muted-foreground hover:text-destructive md:min-h-9"
-                    @click="askDelete(card)"
-                >
-                    <Trash2Icon aria-hidden="true" />
-                    Delete
-                    <span class="sr-only"> {{ card.name }}</span>
-                </Button>
+                <div class="absolute top-2 right-2 flex items-center gap-1">
+                    <SpeechPlayButton
+                        :label="`Read this notebook card aloud`"
+                        :target="cardTarget(card)"
+                    />
+
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 text-muted-foreground hover:text-destructive md:min-h-9"
+                        @click="askDelete(card)"
+                    >
+                        <Trash2Icon aria-hidden="true" />
+                        Delete
+                        <span class="sr-only"> {{ card.name }}</span>
+                    </Button>
+                </div>
             </li>
         </ul>
 

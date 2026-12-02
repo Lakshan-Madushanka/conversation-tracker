@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { PlusIcon, Trash2Icon } from '@lucide/vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import UndoNotice from '@/components/UndoNotice.vue';
 import { Button } from '@/components/ui/button';
 import { focusElementById } from '@/lib/dom';
@@ -56,6 +57,11 @@ function say(message: string): void {
 
 function noteFieldId(note: GrammarNote): string {
     return `${props.fieldId}-${note.id}`;
+}
+
+/** One saved note's editor, whose text reads as the note itself. */
+function noteTarget(note: GrammarNote): () => HTMLElement | null {
+    return () => document.getElementById(noteFieldId(note));
 }
 
 /** Add one empty note and put the cursor in it, ready to type or paste. */
@@ -166,16 +172,23 @@ function handleKeyDown(event: KeyboardEvent): void {
                 <span class="text-xs font-medium text-muted-foreground">
                     Note {{ index + 1 }}
                 </span>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    class="min-h-11 min-w-11 text-destructive"
-                    :aria-label="`Remove note ${index + 1} of ${props.label}`"
-                    @click="removeNote(note.id)"
-                >
-                    <Trash2Icon aria-hidden="true" />
-                </Button>
+                <span class="flex items-center gap-1">
+                    <SpeechPlayButton
+                        v-if="!isRichTextBlank(note.html)"
+                        :label="`Read note ${index + 1} aloud`"
+                        :target="noteTarget(note)"
+                    />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="min-h-11 min-w-11 text-destructive"
+                        :aria-label="`Remove note ${index + 1} of ${props.label}`"
+                        @click="removeNote(note.id)"
+                    >
+                        <Trash2Icon aria-hidden="true" />
+                    </Button>
+                </span>
             </div>
 
             <div @focusout="dropEmptyNote(note.id)">

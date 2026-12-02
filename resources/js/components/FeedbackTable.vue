@@ -9,6 +9,7 @@ import {
     TriangleAlertIcon,
 } from '@lucide/vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import UndoNotice from '@/components/UndoNotice.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -137,6 +138,11 @@ function say(message: string): void {
 
 function rowFieldId(id: string, key: string): string {
     return `${props.fieldId}-${key}-${id}`;
+}
+
+/** One saved row as it reads, for read-aloud. */
+function rowTarget(id: string): () => HTMLElement | null {
+    return () => document.getElementById(`${props.fieldId}-row-${id}`);
 }
 
 function updateRow(id: string, patch: TableCells): void {
@@ -535,8 +541,13 @@ function confirmCell(event: KeyboardEvent): void {
                                     >
                                         <CheckIcon aria-hidden="true" />
                                     </Button>
-                                    <Button
+                                    <SpeechPlayButton
                                         v-else
+                                        :label="`Read row ${index + 1} aloud`"
+                                        :target="rowTarget(entry.id)"
+                                    />
+                                    <Button
+                                        v-if="editingId !== entry.id"
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"

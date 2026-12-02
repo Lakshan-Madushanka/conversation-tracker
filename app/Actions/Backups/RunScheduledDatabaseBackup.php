@@ -7,6 +7,7 @@ namespace App\Actions\Backups;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Actions\Settings\RecordScheduledBackupAttempt;
 use App\Enums\BackupSource;
+use App\Exceptions\DatabaseBackupBusyException;
 use App\Models\DatabaseBackup;
 use App\Models\Setting;
 use App\Support\BackupSchedule;
@@ -33,7 +34,14 @@ final readonly class RunScheduledDatabaseBackup
             return false;
         }
 
-        $backup = $this->create->handle(BackupSource::Scheduled);
+        try {
+            $backup = $this->create->handle(BackupSource::Scheduled);
+        } catch (DatabaseBackupBusyException) {
+            // A run held by another copy has not happened; it is recorded as a
+            // failed attempt rather than silently disappearing.
+            $backup = null;
+        }
+
         $succeeded = $backup instanceof DatabaseBackup;
 
         if ($succeeded) {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Backups\CreateDatabaseBackup;
 use App\Actions\Backups\PruneStoredBackups;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\BackupSource;
@@ -10,6 +11,8 @@ use App\Models\Setting;
 use App\Queries\LastBackupAt;
 use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -233,4 +236,30 @@ it('shows a failed daily run honestly and leaves the shared date alone', functio
             ->where('backup_schedule.last_attempt_succeeded', false)
             ->where('last_backup_at', '2026-11-20T08:00:00+00:00')
         );
+});
+
+it('records a daily run that found a backup already being made', function (): void {
+    CarbonImmutable::setTestNow('2026-12-02 02:00:00');
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+
+    $lock = Cache::lock(CreateDatabaseBackup::LOCK_KEY, 60);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        // The scheduled run did not happen, so it is reported as a failed
+        // attempt rather than pretending the copy already being made was its own.
+        expect(Artisan::call('backup:database-daily'))->toBe(1);
+    } finally {
+        $lock->release();
+    }
+
+    expect(DatabaseBackup::query()->count())->toBe(0)
+        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->toBe('0')
+        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00');
 });

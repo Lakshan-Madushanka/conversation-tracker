@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Backups\CreateDatabaseBackup;
 use App\Actions\Settings\RecordBackupSuccess;
+use App\Exceptions\DatabaseBackupBusyException;
 use App\Models\DatabaseBackup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cookie;
@@ -33,7 +34,13 @@ class DatabaseBackupController extends Controller
         CreateDatabaseBackup $create,
         RecordBackupSuccess $record,
     ): BinaryFileResponse|RedirectResponse {
-        $backup = $create->handle();
+        try {
+            $backup = $create->handle();
+        } catch (DatabaseBackupBusyException) {
+            return redirect()
+                ->route('settings.export')
+                ->with('backup_error', 'A database backup is already running. Nothing was changed on the server; try again when it finishes.');
+        }
 
         if (! $backup instanceof DatabaseBackup) {
             return redirect()

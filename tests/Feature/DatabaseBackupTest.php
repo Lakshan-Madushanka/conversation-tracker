@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Settings\RecordBackupSuccess;
+use App\Http\Controllers\DatabaseBackupController;
+use App\Models\PracticeSession;
+use App\Models\Setting;
+use App\Queries\LastBackupAt;
+use Carbon\CarbonImmutable;
+use Database\Seeders\ExportShowcaseSeeder;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\DatabaseBackupReader;
+
+/**
+ * The on-demand database backup: one real dump, stored privately, handed over as
+ * the same file the learner asked for.
+ *
+ * These tests run against a file-backed SQLite database because an empty
+ * placeholder and a genuine copy look identical until something is restored from
+ * them. Each downloaded archive is unpacked and its SQL replayed into a fresh
+ * database, so the proof is the learner's proof: the rows they had are the rows
+ * the file can bring back.
+ */
+afterEach(function (): void {
+    CarbonImmutable::setTestNow();
+});
+
+/**
+ * Points the app's own connection at a real SQLite file holding the migrated
+ * schema, with the backups disk beside it.
+ *
+ * A test's in-memory database is not a file the dump tool can read, so a backup of
+ * one proves nothing. The connection keeps its name and only its file changes,
+ * which is what the app itself would be pointed at, and the copy is then taken
+ * from committed rows the way a real run would find them.
+ *
+ * The in-memory transaction is closed before the connection is handed over: the
+ * shared test case rolls the default connection back at the end, and a transaction
+ * left open on the connection the rest of the suite shares would break the test
+ * that runs next.
+ */
+function useBackupDatabase(): void
+{
+    DB::connection('sqlite')->rollBack();
+
+    config([
+        'database.connections.sqlite.database' => DatabaseBackupReader::path('database-').'.sqlite',
+        'filesystems.disks.backups.root' => DatabaseBackupReader::directory('disk-'),
+    ]);
+
+    DB::purge('sqlite');
+
+    // Windows keeps a held file from being removed, and the app is still holding
+    // this database when the test's own teardown runs, so the sandbox is released
+    // after the test case has rolled back and disconnected.
+    test()->beforeApplicationDestroyed(fn () => DatabaseBackupReader::clearTempFiles());
+
+    Artisan::call('migrate:fresh', [
+        '--database' => 'sqlite',
+        '--no-interaction' => true,
+    ]);
+}
+
+/**
+ * The learner's whole saving: the breadth the showcase seeds, one archived
+ * session, and one remembered preference.
+ */
+function seedTheLearnersWholeLife(): void
+{
+    // The showcase keeps itself out of every environment but the local one, and
+    // the borrowed environment is handed straight back: an app that is not
+    // running its tests starts checking CSRF tokens, and the panel's post would
+    // never reach the backup.
+    app()['env'] = 'local';
+
+    test()->seed(ExportShowcaseSeeder::class);
+
+    app()['env'] = 'testing';
+
+    PracticeSession::factory()->archived()->create([
+        'session_date' => '2026-10-04 18:00:00',
+    ]);
+
+    Setting::query()->create(['key' => 'study_reminder', 'value' => '19:30']);
+
+    // The shared test case rolls the default connection back when the test ends,
+    // and by then the default is the file this test moved onto.
+    DB::connection()->beginTransaction();
+}
+
+/** Ask for a backup the way the Settings panel does: a plain form post. */
+function requestBackup(): TestResponse
+{
+    return test()->post(route('settings.backup.store'));
+}
+
+/** How many rows each table of the live database holds, by table name. */
+function liveRowsPerTable(): array
+{
+    $counts = [];
+
+    foreach (DatabaseBackupReader::tables(DB::connection()->getPdo()) as $table) {
+        $counts[$table] = DB::table($table)->count();
+    }
+
+    return $counts;
+}
+
+/**
+ * Everything saved, table by table, with the one row a backup is allowed to write
+ * left out of the comparison.
+ *
+ * @return array<string, list<object>>
+ */
+function learningData(): array
+{
+    $snapshot = [];
+
+    foreach (DatabaseBackupReader::tables(DB::connection()->getPdo()) as $table) {
+        $snapshot[$table] = $table === 'settings'
+            ? DB::select('select * from "settings" where "key" <> ? order by rowid', [LastBackupAt::KEY])
+            : DB::select('select * from "'.$table.'" order by rowid');
+    }
+
+    return $snapshot;
+}
+
+it('downloads one real copy that holds every row the database had', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    // Counted before the run, which is allowed to record the date it succeeded.
+    $expected = liveRowsPerTable();
+
+    $response = requestBackup()->assertOk();
+
+    $dump = DatabaseBackupReader::dump($response);
+    $restored = DatabaseBackupReader::restore($dump['sql']);
+
+    expect($dump['name'])->toEndWith('-database.sql')
+        ->and(DatabaseBackupReader::rowsPerTable($restored))
+        ->toBe($expected)
+        ->and(DB::table('notebooks')->count())->toBeGreaterThan(0)
+        ->and(DB::table('collection_item_marks')->count())->toBeGreaterThan(0)
+        ->and(DB::table('ratings')->count())->toBeGreaterThan(0)
+        ->and(DB::table('custom_review_attempts')->count())->toBeGreaterThan(0);
+});
+
+it('keeps the saved words and the archived session readable in the restored copy', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    $notebook = DB::table('notebooks')->where('name', 'Export showcase rivers')->value('name');
+    $archivedOn = DB::table('practice_sessions')->whereNotNull('archived_at')->value('archived_at');
+
+    $dump = DatabaseBackupReader::dump(requestBackup()->assertOk());
+    $restored = DatabaseBackupReader::restore($dump['sql']);
+
+    expect($restored->query('select name from "notebooks" where name = '.$restored->quote($notebook))->fetchColumn())
+        ->toBe($notebook)
+        ->and($restored->query('select archived_at from "practice_sessions" where archived_at is not null')->fetchColumn())
+        ->toBe($archivedOn);
+});
+
+it('stores the copy it hands over on the private backups disk', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    $response = requestBackup()->assertOk();
+
+    $stored = Storage::disk('backups')->files('spoken-english');
+    $downloaded = Str::after((string) $response->headers->get('Content-Disposition'), 'filename=');
+
+    expect($stored)->toHaveCount(1)
+        ->and($downloaded)->toBe(basename($stored[0]))
+        ->and(Storage::disk('backups')->size($stored[0]))->toBeGreaterThan(0);
+});
+
+it('names the file the learner was given and records the date it was made', function (): void {
+    CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    $response = requestBackup()->assertOk();
+    $name = basename(Storage::disk('backups')->files('spoken-english')[0]);
+
+    expect($response->headers->get('Set-Cookie'))
+        // The panel shows the name it was handed, and the screen reads this
+        // marker itself, so an HttpOnly copy would leave the learner waiting for
+        // a confirmation that already happened.
+        ->toContain(DatabaseBackupController::DONE_COOKIE.'='.$name)
+        ->not->toContain('HttpOnly');
+
+    $this->get(route('settings.export'))
+        ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
+});
+
+it('writes no learning data while it prepares and stores a backup', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    $before = learningData();
+
+    requestBackup()->assertOk();
+
+    expect(learningData())->toEqual($before);
+});
+
+it('stores nothing and leaves the last backup date alone when the dump is unavailable', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    config([
+        'database.connections.sqlite.dump.dump_binary_path' => DatabaseBackupReader::directory('missing-tool-'),
+    ]);
+
+    requestBackup()
+        ->assertRedirect(route('settings.export'))
+        ->assertSessionHas('backup_error');
+
+    expect(Storage::disk('backups')->files('spoken-english'))->toBe([])
+        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00');
+});

@@ -50,6 +50,10 @@ class ExportController extends Controller
                 'supports_session_state_options' => $scope->supportsSessionStateOptions(),
                 'coverage' => $scope->coverageByState(),
             ], ExportScope::cases()),
+            // A database backup is a browser form post too. A failed run comes
+            // back here with the calm reason, and this page is the only place
+            // that shows it, so a success can never borrow that message.
+            'backup_error' => $request->session()->get('backup_error'),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
             'csrf_token' => $request->session()->token(),

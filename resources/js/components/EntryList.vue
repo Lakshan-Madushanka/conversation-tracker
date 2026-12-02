@@ -8,6 +8,7 @@ import {
     Trash2Icon,
 } from '@lucide/vue';
 import UndoNotice from '@/components/UndoNotice.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,11 @@ const announcement = ref('');
 let restoreTo: FeedbackEntry[] | null = null;
 
 const addFieldId = computed(() => props.fieldId);
+
+/** One saved entry's words, for read-aloud. */
+function entryTarget(id: string): () => HTMLElement | null {
+    return () => document.getElementById(`${props.fieldId}-entry-text-${id}`);
+}
 
 /** Entries whose text already appears earlier in the same box. */
 const duplicateIds = computed(() => {
@@ -348,14 +354,23 @@ function handleKeyDown(event: KeyboardEvent): void {
                 </template>
 
                 <template v-else>
-                    <p class="min-w-0 flex-1 py-1.5 text-sm break-words">
+                    <p
+                        :id="`${props.fieldId}-entry-text-${entry.id}`"
+                        class="min-w-0 flex-1 py-1.5 text-sm break-words"
+                    >
                         {{ entry.text }}
                     </p>
+
+                    <SpeechPlayButton
+                        :label="`Read entry ${index + 1} aloud`"
+                        :target="entryTarget(entry.id)"
+                    />
 
                     <Badge
                         v-if="duplicateIds.has(entry.id)"
                         variant="outline"
                         class="mt-1.5 gap-1 border-amber-500/60 text-amber-700 dark:text-amber-300"
+                        data-speech-ignore
                     >
                         <CopyIcon aria-hidden="true" />
                         Duplicate

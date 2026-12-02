@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { useId } from 'vue';
 import { ArrowUpRightIcon } from '@lucide/vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DELETED_ITEM_NOTE, DELETED_LABEL } from '@/lib/custom-review';
@@ -10,6 +12,13 @@ import type {
 } from '@/types';
 
 const props = defineProps<{ attempt: CustomReviewAttemptHistoryData }>();
+
+/** Unique ids keep read-aloud working when this list is shown twice. */
+const idPrefix = `review-attempt-${useId()}`;
+
+function itemTarget(index: number): () => HTMLElement | null {
+    return () => document.getElementById(`${idPrefix}-${index}`);
+}
 
 /** Where the item came from, as the review's own page words it. */
 function sourceLabel(item: CustomReviewAttemptItemData): string {
@@ -31,7 +40,7 @@ function stateLabel(item: CustomReviewAttemptItemData): string {
 <template>
     <ul class="grid gap-3">
         <li
-            v-for="item in props.attempt.items"
+            v-for="(item, index) in props.attempt.items"
             :key="item.id"
             class="grid gap-1 border-b pb-3 last:border-b-0 last:pb-0"
         >
@@ -49,9 +58,21 @@ function stateLabel(item: CustomReviewAttemptItemData): string {
                 {{ DELETED_ITEM_NOTE }}
             </p>
 
-            <p class="text-sm break-words whitespace-pre-line">
-                {{ item.text }}
-            </p>
+            <div class="flex items-start justify-between gap-2">
+                <p
+                    :id="`${idPrefix}-${index}`"
+                    class="text-sm break-words whitespace-pre-line"
+                >
+                    {{ item.text }}
+                </p>
+
+                <SpeechPlayButton
+                    v-if="!item.deleted && item.text.trim() !== ''"
+                    class="shrink-0"
+                    :label="`Read item ${index + 1} aloud`"
+                    :target="itemTarget(index)"
+                />
+            </div>
 
             <p
                 v-if="sourceLabel(item) !== ''"

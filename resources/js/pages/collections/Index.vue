@@ -17,6 +17,7 @@ import CollectionSearch from '@/components/CollectionSearch.vue';
 import CollectionSelectionBar from '@/components/CollectionSelectionBar.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ReviewAddDialogs from '@/components/ReviewAddDialogs.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -817,6 +818,8 @@ onBeforeUnmount(() => {
             title="Collections"
             description="Vocabulary, phrases, grammar notes and your common mistakes, gathered from every finished session and notebook."
         />
+
+        <SpeechHint class="mb-4" />
 
         <Alert v-if="activeReview !== null" class="mb-4">
             <InfoIcon aria-hidden="true" />

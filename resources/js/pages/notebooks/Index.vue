@@ -413,7 +413,7 @@ function cardHref(card: NotebookCardData): string {
                 <Link
                     :id="`notebook-link-${card.id}`"
                     :href="cardHref(card)"
-                    class="block rounded-lg border border-border bg-card px-4 py-3 pr-14 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="block rounded-lg border border-border bg-card px-4 py-3 pr-32 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <h2 class="leading-snug font-medium">
@@ -443,17 +443,19 @@ function cardHref(card: NotebookCardData): string {
                     </div>
                 </Link>
 
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="absolute top-2 right-2 min-h-11 text-muted-foreground hover:text-destructive md:min-h-9"
-                    @click="askDelete(card)"
-                >
-                    <Trash2Icon aria-hidden="true" />
-                    Delete
-                    <span class="sr-only"> {{ card.name }}</span>
-                </Button>
+                <div class="absolute top-2 right-2 flex items-center gap-1">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 text-muted-foreground hover:text-destructive md:min-h-9"
+                        @click="askDelete(card)"
+                    >
+                        <Trash2Icon aria-hidden="true" />
+                        Delete
+                        <span class="sr-only"> {{ card.name }}</span>
+                    </Button>
+                </div>
             </li>
         </ul>
 

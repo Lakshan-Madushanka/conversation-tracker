@@ -142,6 +142,19 @@ describe('the Notebooks page', () => {
         );
     });
 
+    it('leaves the listing to navigation without read-aloud controls', () => {
+        const wrapper = mountPage();
+
+        const readButtons = wrapper
+            .findAll('button')
+            .filter((button) =>
+                (button.attributes('aria-label') ?? '').startsWith('Read '),
+            );
+
+        expect(readButtons).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('read aloud');
+    });
+
     it('takes the new count and next page from the last response', async () => {
         const wrapper = mountPage();
 

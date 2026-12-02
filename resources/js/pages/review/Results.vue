@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeftIcon, ExternalLinkIcon } from '@lucide/vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -49,6 +51,16 @@ const summaryCounts = computed(() => [
     { label: ratingLabels.okay, value: props.review.counts.okay },
     { label: ratingLabels.hard, value: props.review.counts.hard },
 ]);
+
+/** Ten unique ids, so each item's saved text can be found for read-aloud. */
+const idPrefix = `review-result-${useId()}`;
+
+function itemTarget(
+    sectionKey: string,
+    index: number,
+): () => HTMLElement | null {
+    return () => document.getElementById(`${idPrefix}-${sectionKey}-${index}`);
+}
 
 /** The item in words, however the exercise showed it. */
 function itemText(card: ReviewCard): string {
@@ -108,6 +120,8 @@ function countsLabel(section: ReviewResultsSection): string {
             </template>
         </PageHeader>
 
+        <SpeechHint class="mb-4" />
+
         <Card class="mb-6">
             <CardHeader>
                 <CardTitle class="flex flex-wrap items-center gap-2 text-base">
@@ -163,12 +177,15 @@ function countsLabel(section: ReviewResultsSection): string {
 
             <CardContent class="grid gap-2">
                 <div
-                    v-for="item in section.items"
+                    v-for="(item, index) in section.items"
                     :key="`${item.kind}-${item.identity}`"
                     class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                 >
                     <div class="min-w-0">
-                        <p class="truncate text-sm font-medium">
+                        <p
+                            :id="`${idPrefix}-${section.key}-${index}`"
+                            class="truncate text-sm font-medium"
+                        >
                             {{ itemText(item.card) }}
                         </p>
                         <p class="text-xs text-muted-foreground">
@@ -177,6 +194,10 @@ function countsLabel(section: ReviewResultsSection): string {
                     </div>
 
                     <div class="flex items-center gap-2">
+                        <SpeechPlayButton
+                            :label="`Read item ${index + 1} aloud`"
+                            :target="itemTarget(section.key, index)"
+                        />
                         <Badge
                             :variant="
                                 item.rating === null ? 'secondary' : 'outline'

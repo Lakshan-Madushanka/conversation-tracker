@@ -12,12 +12,15 @@ import NotebookDeleteDialog from '@/components/NotebookDeleteDialog.vue';
 import NotebookReviewDialog from '@/components/NotebookReviewDialog.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAutoSave } from '@/composables/useAutoSave';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { saveNotebook } from '@/lib/notebook-autosave';
+import { isRichTextBlank } from '@/lib/rich-text';
 import { readSearchTarget, revealSearchTarget } from '@/lib/search-target';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import type {
@@ -96,6 +99,11 @@ const notebookFieldIds = {
 } as const;
 
 type NotebookFeedbackType = keyof typeof notebookFieldIds;
+
+/** The visible description editor, whose text reads as the description. */
+function descriptionTarget(): HTMLElement | null {
+    return document.getElementById('nb-description');
+}
 
 /** A calm note when a collection item no longer points at anything. */
 const targetNotice = ref('');
@@ -233,6 +241,8 @@ async function prepareReview(): Promise<void> {
                 </Button>
             </div>
         </div>
+
+        <SpeechHint class="mb-4" />
 
         <div
             v-if="targetNotice"
@@ -378,12 +388,19 @@ async function prepareReview(): Promise<void> {
             />
 
             <div>
-                <label
-                    for="nb-description"
-                    class="mb-1 block text-sm font-medium"
-                >
-                    Description
-                </label>
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <label
+                        for="nb-description"
+                        class="block text-sm font-medium"
+                    >
+                        Description
+                    </label>
+                    <SpeechPlayButton
+                        v-if="!isRichTextBlank(description)"
+                        label="Read the description aloud"
+                        :target="descriptionTarget"
+                    />
+                </div>
                 <RichTextEditor
                     id="nb-description"
                     v-model="description"

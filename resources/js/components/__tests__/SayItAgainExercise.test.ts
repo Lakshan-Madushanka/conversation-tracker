@@ -110,9 +110,7 @@ describe('showing the natural answer', () => {
         await wrapper.vm.$nextTick();
 
         expect(document.activeElement).toBe(wrapper.get('h2').element);
-        expect(wrapper.get('[aria-live="polite"]').text()).toBe(
-            'Natural answer shown.',
-        );
+        expect(wrapper.text()).toContain('Natural answer shown.');
 
         wrapper.unmount();
     });

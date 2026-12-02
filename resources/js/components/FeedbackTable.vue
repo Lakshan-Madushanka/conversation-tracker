@@ -9,6 +9,7 @@ import {
     TriangleAlertIcon,
 } from '@lucide/vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import UndoNotice from '@/components/UndoNotice.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ import {
     rowsFromPaste,
     type FeedbackTableConfig,
     type TableCells,
+    type TableColumn,
     type TableRow,
 } from '@/lib/feedback-table';
 import { plainTextFromPaste } from '@/lib/paste';
@@ -137,6 +139,24 @@ function say(message: string): void {
 
 function rowFieldId(id: string, key: string): string {
     return `${props.fieldId}-${key}-${id}`;
+}
+
+/** One saved cell as it reads, for read-aloud. */
+function cellSpeechId(id: string, key: string): string {
+    return `${props.fieldId}-cell-${key}-${id}`;
+}
+
+function cellSpeechTarget(id: string, key: string): () => HTMLElement | null {
+    return () => document.getElementById(cellSpeechId(id, key));
+}
+
+/** Whether a cell holds saved words a read-aloud control should read. */
+function cellHasContent(column: TableColumn, entry: TableRow): boolean {
+    if (Array.isArray(cellValue(column, entry))) {
+        return exampleParts(cellValue(column, entry)).length > 0;
+    }
+
+    return cellText(column, entry).trim() !== '';
 }
 
 function updateRow(id: string, patch: TableCells): void {
@@ -469,54 +489,89 @@ function confirmCell(event: KeyboardEvent): void {
                                     >
                                         {{ column.header }}
                                     </span>
-                                    <!-- A formatted cell holds only bold and
-                                        italic around escaped text, so this
-                                        markup is safe to show. The example
-                                        column is either a list of entries or
-                                        one piece of markup, and each shape is
-                                        shown the way it is held. -->
-                                    <ul
-                                        v-if="
-                                            column.key === 'example_html' &&
-                                            Array.isArray(
-                                                cellValue(column, entry),
-                                            )
-                                        "
-                                        class="list-none"
-                                    >
-                                        <li
-                                            v-for="(
-                                                part, partIndex
-                                            ) in exampleParts(
-                                                entry.example_html,
-                                            )"
-                                            :key="partIndex"
-                                            v-html="part.html"
-                                        ></li>
-                                    </ul>
+                                    <div class="flex items-start gap-1">
+                                        <!-- Only the saved cell is spoken, never
+                                            its label or the rest of the row. -->
+                                        <div
+                                            :id="
+                                                cellSpeechId(
+                                                    entry.id,
+                                                    column.key,
+                                                )
+                                            "
+                                            class="min-w-0 flex-1 space-y-1"
+                                        >
+                                            <!-- A formatted cell holds only bold and
+                                                italic around escaped text, so this
+                                                markup is safe to show. The example
+                                                column is either a list of entries or
+                                                one piece of markup, and each shape is
+                                                shown the way it is held. -->
+                                            <ul
+                                                v-if="
+                                                    column.key ===
+                                                        'example_html' &&
+                                                    Array.isArray(
+                                                        cellValue(
+                                                            column,
+                                                            entry,
+                                                        ),
+                                                    )
+                                                "
+                                                class="list-none"
+                                            >
+                                                <li
+                                                    v-for="(
+                                                        part, partIndex
+                                                    ) in exampleParts(
+                                                        entry.example_html,
+                                                    )"
+                                                    :key="partIndex"
+                                                    v-html="part.html"
+                                                ></li>
+                                            </ul>
 
-                                    <p
-                                        v-else-if="
-                                            column.formatted &&
-                                            cellText(column, entry) !== ''
-                                        "
-                                        class="text-sm break-words"
-                                        v-html="cellValue(column, entry)"
-                                    ></p>
-                                    <p
-                                        v-else-if="
-                                            cellValue(column, entry) !== ''
-                                        "
-                                        class="text-sm break-words"
-                                    >
-                                        {{ cellValue(column, entry) }}
-                                    </p>
-                                    <p
-                                        v-else
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        —
-                                    </p>
+                                            <p
+                                                v-else-if="
+                                                    column.formatted &&
+                                                    cellText(column, entry) !==
+                                                        ''
+                                                "
+                                                class="text-sm break-words"
+                                                v-html="
+                                                    cellValue(column, entry)
+                                                "
+                                            ></p>
+                                            <p
+                                                v-else-if="
+                                                    cellValue(column, entry) !==
+                                                    ''
+                                                "
+                                                class="text-sm break-words"
+                                            >
+                                                {{ cellValue(column, entry) }}
+                                            </p>
+                                            <p
+                                                v-else
+                                                class="text-sm text-muted-foreground"
+                                            >
+                                                —
+                                            </p>
+                                        </div>
+
+                                        <SpeechPlayButton
+                                            v-if="cellHasContent(column, entry)"
+                                            class="shrink-0"
+                                            size="icon-xs"
+                                            :label="`Read ${column.header} for row ${index + 1} aloud`"
+                                            :target="
+                                                cellSpeechTarget(
+                                                    entry.id,
+                                                    column.key,
+                                                )
+                                            "
+                                        />
+                                    </div>
                                 </template>
                             </td>
 
@@ -536,7 +591,7 @@ function confirmCell(event: KeyboardEvent): void {
                                         <CheckIcon aria-hidden="true" />
                                     </Button>
                                     <Button
-                                        v-else
+                                        v-if="editingId !== entry.id"
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"

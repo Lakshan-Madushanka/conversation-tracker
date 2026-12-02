@@ -322,6 +322,8 @@ describe('the sets the learner saved', function (): void {
     });
 
     it('shows the words a member has now, beside the id the learner can filter on', function (): void {
+        CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
         [, , $bankKey] = historyWord('Nature reading', 'bank', 'river edge');
 
         $review = CustomReview::factory()->draft()->create(['name' => 'River words']);
@@ -394,6 +396,8 @@ describe('the attempts the learner made', function (): void {
     });
 
     it('keeps the Deleted indication for an item whose source was deleted', function (): void {
+        CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
         [$notebook, , $bankKey] = historyWord('Nature reading', 'bank', 'river edge');
 
         historyAttempt('Morning words', CustomReviewAttemptStatus::Completed, [

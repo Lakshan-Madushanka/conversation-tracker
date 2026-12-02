@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
 use App\Http\Controllers\CustomReviewAttemptController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\PracticeSessionController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
+use App\Http\Controllers\StoredDatabaseBackupController;
 use App\Http\Controllers\TopicController;
 use Illuminate\Support\Facades\Route;
 
@@ -206,3 +208,14 @@ Route::post('/settings/export/download', [ExportController::class, 'download'])-
 // A database backup is its own action, not a scope of the export: it dumps the
 // whole database, stores the copy privately, and downloads that same file.
 Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
+
+// A stored copy is reached by its own UUID, never by its file path. The row is
+// bound by that public id so a guessed id finds nothing to download.
+Route::get('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'download'])
+    ->name('settings.backups.download');
+Route::delete('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'destroy'])
+    ->name('settings.backups.destroy');
+
+// The learner's on/off choice for automatic daily backups.
+Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
+    ->name('settings.backup.schedule.update');

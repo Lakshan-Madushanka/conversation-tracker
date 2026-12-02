@@ -3,6 +3,8 @@ import { onBeforeUnmount, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { DatabaseBackupIcon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
+import BackupScheduleControl from '@/components/BackupScheduleControl.vue';
+import StoredBackupList from '@/components/StoredBackupList.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +17,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { shortDate } from '@/lib/format';
 import { store } from '@/routes/settings/backup';
+import type { BackupSchedule, StoredBackup } from '@/types/backup';
 
 /**
  * The whole-database backup, offered beside the spreadsheet export.
@@ -39,14 +42,37 @@ const MARKER = 'database_backup_done';
 /** The path the marker is scoped to, needed to clear it again. */
 const MARKER_PATH = '/settings/export';
 
-const props = defineProps<{
-    /** The last backup that really succeeded, shared with the export. */
-    lastBackupAt: string | null;
-    /** Why the last database backup failed, or null when it did not. */
-    backupError: string | null;
-    /** The session token the posted form carries. */
-    csrfToken: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        /** The last backup that really succeeded, shared with the export. */
+        lastBackupAt: string | null;
+        /** Why the last database backup failed, or null when it did not. */
+        backupError: string | null;
+        /** A calm result from removing a copy or changing the schedule. */
+        backupNotice?: string | null;
+        /** The stored copies, newest first. */
+        storedBackups?: StoredBackup[];
+        /** How many copies the server keeps. */
+        retentionLimit?: number;
+        /** Where the daily backup switch stands. */
+        backupSchedule?: BackupSchedule;
+        /** The session token the posted form carries. */
+        csrfToken: string;
+    }>(),
+    {
+        backupNotice: null,
+        storedBackups: () => [],
+        retentionLimit: 5,
+        backupSchedule: () => ({
+            enabled: false,
+            daily_at: '02:00',
+            state: 'off',
+            expected_at: null,
+            last_attempt_at: null,
+            last_attempt_succeeded: null,
+        }),
+    },
+);
 
 const preparing = ref(false);
 const unconfirmed = ref(false);
@@ -89,7 +115,9 @@ function confirmFileArrived(fileName: string): void {
     });
 
     // The shared date below is the one the server recorded for this copy.
-    router.reload({ only: ['last_backup_at'] });
+    router.reload({
+        only: ['last_backup_at', 'stored_backups', 'backup_schedule'],
+    });
 }
 
 function giveUpWaiting(): void {
@@ -181,6 +209,13 @@ onBeforeUnmount(stopWatching);
                     </AlertDescription>
                 </Alert>
 
+                <Alert v-if="backupNotice" class="mb-5">
+                    <AlertTitle>Backup updated</AlertTitle>
+                    <AlertDescription>
+                        <p>{{ backupNotice }}</p>
+                    </AlertDescription>
+                </Alert>
+
                 <p class="text-sm text-muted-foreground">
                     Use this for a true recovery copy rather than a file to
                     read. It is a different file from the spreadsheet export,
@@ -228,6 +263,15 @@ onBeforeUnmount(stopWatching);
                     </Button>
                 </div>
             </form>
+
+            <div class="mt-5 space-y-5">
+                <BackupScheduleControl :schedule="backupSchedule" />
+
+                <StoredBackupList
+                    :backups="storedBackups"
+                    :retention-limit="retentionLimit"
+                />
+            </div>
         </CardContent>
     </Card>
 </template>

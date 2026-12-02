@@ -8,7 +8,12 @@ use App\Actions\Exports\BuildExportFile;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\ExportScope;
 use App\Http\Requests\ExportDownloadRequest;
+use App\Http\Resources\BackupScheduleResource;
+use App\Http\Resources\DatabaseBackupResource;
+use App\Queries\BackupScheduleStatus;
 use App\Queries\LastBackupAt;
+use App\Queries\StoredDatabaseBackups;
+use App\Support\BackupSchedule;
 use App\Support\ExportWorkbook;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -23,6 +28,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * last-backup date moves only once the file is ready, and a run that cannot
  * produce one leaves the learner waiting honestly rather than pretending.
  *
+ * The same screen lists the stored database copies and the daily schedule, so
+ * both backup paths share one place and one honest last-backup date.
+ *
  * The learner chooses how much of their saving a file covers, so the request
  * that names no scope never reaches the writer.
  */
@@ -35,8 +43,12 @@ class ExportController extends Controller
      */
     public const string DONE_COOKIE = 'session_export_done';
 
-    public function __invoke(Request $request, LastBackupAt $lastBackupAt): Response
-    {
+    public function __invoke(
+        Request $request,
+        LastBackupAt $lastBackupAt,
+        StoredDatabaseBackups $storedBackups,
+        BackupScheduleStatus $scheduleStatus,
+    ): Response {
         return Inertia::render('settings/Export', [
             'last_backup_at' => $lastBackupAt->current()?->toIso8601String(),
             // The screen offers exactly the choices the download accepts, so a
@@ -54,6 +66,18 @@ class ExportController extends Controller
             // back here with the calm reason, and this page is the only place
             // that shows it, so a success can never borrow that message.
             'backup_error' => $request->session()->get('backup_error'),
+            'backup_notice' => $request->session()->get('backup_notice'),
+            // The stored copies, newest first, and the limit the screen states.
+            'stored_backups' => array_map(
+                fn (array $stored): array => (new DatabaseBackupResource(
+                    $stored['backup'],
+                    $stored['available'],
+                ))->resolve(),
+                $storedBackups->list(),
+            ),
+            'backup_retention_limit' => BackupSchedule::RETAINED_COPIES,
+            // The switch and what it is doing, separate from the shared date.
+            'backup_schedule' => (new BackupScheduleResource($scheduleStatus->current()))->resolve(),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
             'csrf_token' => $request->session()->token(),

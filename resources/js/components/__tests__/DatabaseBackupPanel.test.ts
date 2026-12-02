@@ -10,6 +10,7 @@ import {
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import DatabaseBackupPanel from '@/components/DatabaseBackupPanel.vue';
+import type { BackupSchedule, StoredBackup } from '@/types/backup';
 
 vi.mock('vue-sonner', () => ({
     toast: { success: vi.fn(), error: vi.fn() },
@@ -17,10 +18,23 @@ vi.mock('vue-sonner', () => ({
 
 const MARKER = 'database_backup_done';
 
+const OFF_SCHEDULE: BackupSchedule = {
+    enabled: false,
+    daily_at: '02:00',
+    state: 'off',
+    expected_at: null,
+    last_attempt_at: null,
+    last_attempt_succeeded: null,
+};
+
 function mountPanel(
     overrides: Partial<{
         lastBackupAt: string | null;
         backupError: string | null;
+        backupNotice: string | null;
+        storedBackups: StoredBackup[];
+        retentionLimit: number;
+        backupSchedule: BackupSchedule;
         csrfToken: string;
     }> = {},
 ) {
@@ -28,6 +42,10 @@ function mountPanel(
         props: {
             lastBackupAt: null,
             backupError: null,
+            backupNotice: null,
+            storedBackups: [],
+            retentionLimit: 5,
+            backupSchedule: OFF_SCHEDULE,
             csrfToken: 'test-token',
             ...overrides,
         },
@@ -154,7 +172,9 @@ describe('the backup action', () => {
                     'spoken-english-database-2026-12-01-09-00-00-1f4b.zip is in your downloads.',
             }),
         );
-        expect(reload).toHaveBeenCalledWith({ only: ['last_backup_at'] });
+        expect(reload).toHaveBeenCalledWith({
+            only: ['last_backup_at', 'stored_backups', 'backup_schedule'],
+        });
         expect(wrapper.text()).toContain(
             'spoken-english-database-2026-12-01-09-00-00-1f4b.zip',
         );
@@ -186,5 +206,124 @@ describe('the backup action', () => {
         );
         expect(wrapper.text()).toContain('so nothing was saved');
         expect(wrapper.text()).not.toContain('is in your downloads');
+    });
+});
+
+describe('the stored copy history', () => {
+    const available: StoredBackup = {
+        id: '0d1e2f3a-4b5c-6d7e-8f90-123456789abc',
+        file_name: 'spoken-english-database-2026-12-01-09-00-00-1f4b.zip',
+        size_bytes: 2048,
+        size_label: '2 KB',
+        made_at: '2026-12-01T09:00:00+00:00',
+        source: 'manual',
+        source_label: 'Created by you',
+        available: true,
+        download_url: '/settings/backups/0d1e2f3a-4b5c-6d7e-8f90-123456789abc',
+        delete_url: '/settings/backups/0d1e2f3a-4b5c-6d7e-8f90-123456789abc',
+    };
+
+    it('states the five-copy limit and lists each copy with its date and size', () => {
+        const wrapper = mountPanel({ storedBackups: [available] });
+
+        expect(wrapper.text()).toContain('Keeping the 5 most recent copies.');
+        expect(wrapper.text()).toContain(available.file_name);
+        expect(wrapper.text()).toContain('2 KB');
+        expect(wrapper.text()).toContain('Created by you');
+        expect(wrapper.get('a[download]').attributes('href')).toBe(
+            available.download_url,
+        );
+    });
+
+    it('shows a copy whose file is gone as unavailable, with no download', () => {
+        const wrapper = mountPanel({
+            storedBackups: [
+                {
+                    ...available,
+                    available: false,
+                    download_url: null,
+                },
+            ],
+        });
+
+        expect(wrapper.text()).toContain(
+            'Unavailable — this file is no longer on the server.',
+        );
+        expect(wrapper.find('a[download]').exists()).toBe(false);
+    });
+
+    it('says when no copies have been stored yet', () => {
+        expect(mountPanel().text()).toContain('No stored copies yet.');
+    });
+
+    it('shows the calm result of removing a copy', () => {
+        const wrapper = mountPanel({
+            backupNotice: 'The stored copy was removed.',
+        });
+
+        expect(wrapper.text()).toContain('Backup updated');
+        expect(wrapper.text()).toContain('The stored copy was removed.');
+    });
+});
+
+describe('the daily schedule control', () => {
+    it('shows the switch and says that off deletes nothing', () => {
+        const wrapper = mountPanel();
+
+        expect(wrapper.text()).toContain('Automatic daily backups');
+        expect(wrapper.text()).toContain('02:00 app time');
+        expect(wrapper.text()).toContain('deletes nothing');
+        expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe(
+            'false',
+        );
+    });
+
+    it('turns the schedule on through the server', async () => {
+        const put = vi.spyOn(router, 'put').mockImplementation(() => {});
+        const wrapper = mountPanel();
+
+        await wrapper.get('[role="switch"]').trigger('click');
+
+        expect(put).toHaveBeenCalledWith(
+            '/settings/backup/schedule',
+            { enabled: true },
+            expect.any(Object),
+        );
+    });
+
+    it('shows a missed run with its expected date', () => {
+        const wrapper = mountPanel({
+            backupSchedule: {
+                enabled: true,
+                daily_at: '02:00',
+                state: 'missed',
+                expected_at: '2026-12-02T02:00:00+00:00',
+                last_attempt_at: null,
+                last_attempt_succeeded: null,
+            },
+        });
+
+        expect(wrapper.text()).toContain('daily backup expected on');
+        expect(wrapper.text()).toContain('did not happen');
+    });
+
+    it('shows a failed run without moving the last backup date', () => {
+        const wrapper = mountPanel({
+            lastBackupAt: '2026-11-20T08:00:00+00:00',
+            backupSchedule: {
+                enabled: true,
+                daily_at: '02:00',
+                state: 'failed',
+                expected_at: '2026-12-02T02:00:00+00:00',
+                last_attempt_at: '2026-12-02T02:01:00+00:00',
+                last_attempt_succeeded: false,
+            },
+        });
+
+        expect(wrapper.text()).toContain('did not succeed');
+        expect(wrapper.text()).toContain(
+            'Your last successful backup date has not moved.',
+        );
+        expect(wrapper.text()).toContain('Last backup:');
     });
 });

@@ -6,8 +6,10 @@ namespace App\Http\Controllers;
 
 use App\Actions\Backups\CreateDatabaseBackup;
 use App\Actions\Settings\RecordBackupSuccess;
+use App\Models\DatabaseBackup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -33,7 +35,7 @@ class DatabaseBackupController extends Controller
     ): BinaryFileResponse|RedirectResponse {
         $backup = $create->handle();
 
-        if ($backup === null) {
+        if (! $backup instanceof DatabaseBackup) {
             return redirect()
                 ->route('settings.export')
                 ->with('backup_error', 'We could not create a database backup, so nothing was saved. Try again.');
@@ -42,15 +44,17 @@ class DatabaseBackupController extends Controller
         // Only a stored, verified copy counts as a backup.
         $record->handle();
 
-        $response = response()->download($backup['path'], $backup['name'], [
-            'Content-Type' => 'application/zip',
-        ]);
+        $response = response()->download(
+            Storage::disk($backup->disk)->path($backup->path),
+            $backup->file_name,
+            ['Content-Type' => 'application/zip'],
+        );
 
         // Readable by the screen on purpose: it is the signal that the browser
         // really received the file, and nothing the learner has to keep.
         $response->headers->setCookie(Cookie::make(
             self::DONE_COOKIE,
-            $backup['name'],
+            $backup->file_name,
             0,
             '/settings/export',
             null,

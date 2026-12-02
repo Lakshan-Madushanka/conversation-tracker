@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\Settings\RecordBackupSuccess;
+use App\Enums\BackupSource;
 use App\Http\Controllers\DatabaseBackupController;
+use App\Models\DatabaseBackup;
 use App\Models\PracticeSession;
 use App\Models\Setting;
 use App\Queries\LastBackupAt;
+use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ExportShowcaseSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -113,8 +116,9 @@ function liveRowsPerTable(): array
 }
 
 /**
- * Everything saved, table by table, with the one row a backup is allowed to write
- * left out of the comparison.
+ * Everything saved, table by table, with the rows a backup is allowed to write
+ * left out of the comparison: the shared last-backup date and the stored-copy
+ * metadata. Neither is learning data.
  *
  * @return array<string, list<object>>
  */
@@ -123,6 +127,10 @@ function learningData(): array
     $snapshot = [];
 
     foreach (DatabaseBackupReader::tables(DB::connection()->getPdo()) as $table) {
+        if ($table === 'database_backups') {
+            continue;
+        }
+
         $snapshot[$table] = $table === 'settings'
             ? DB::select('select * from "settings" where "key" <> ? order by rowid', [LastBackupAt::KEY])
             : DB::select('select * from "'.$table.'" order by rowid');
@@ -230,4 +238,91 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
     expect(Storage::disk('backups')->files('spoken-english'))->toBe([])
         ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00');
+});
+
+it('runs the daily backup through the same stored path and updates the shared date', function (): void {
+    CarbonImmutable::setTestNow('2026-12-02 02:00:00');
+
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+
+    $exitCode = Artisan::call('backup:database-daily');
+
+    $stored = DatabaseBackup::query()->sole();
+
+    expect($exitCode)->toBe(0)
+        ->and($stored->source)->toBe(BackupSource::Scheduled)
+        ->and(Storage::disk('backups')->exists($stored->path))->toBeTrue()
+        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-12-02 02:00:00')
+        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->toBe('1');
+});
+
+it('does nothing on a schedule the learner has switched off', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    $exitCode = Artisan::call('backup:database-daily');
+
+    expect($exitCode)->toBe(0)
+        ->and(DatabaseBackup::query()->count())->toBe(0)
+        ->and(Storage::disk('backups')->files('spoken-english'))->toBe([])
+        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00')
+        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_AT_KEY)->exists())->toBeFalse();
+});
+
+it('records a failed daily run without moving the shared date or deleting good copies', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+
+    $goodCopies = [];
+
+    foreach (range(1, 5) as $index) {
+        $copy = DatabaseBackup::factory()->create();
+        Storage::disk('backups')->put($copy->path, 'older-good-copy');
+        $goodCopies[] = $copy->path;
+    }
+
+    config([
+        'database.connections.sqlite.dump.dump_binary_path' => DatabaseBackupReader::directory('missing-tool-'),
+    ]);
+
+    $exitCode = Artisan::call('backup:database-daily');
+
+    expect($exitCode)->toBe(1)
+        ->and(DatabaseBackup::query()->count())->toBe(5)
+        ->and(Storage::disk('backups')->exists($goodCopies[0]))->toBeTrue()
+        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00')
+        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->toBe('0');
+});
+
+it('never overwrites one run with another asked for at the same moment', function (): void {
+    CarbonImmutable::setTestNow('2026-12-02 02:00:00');
+
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    requestBackup()->assertOk();
+    requestBackup()->assertOk();
+
+    $stored = DatabaseBackup::query()->orderBy('id')->get();
+
+    expect($stored)->toHaveCount(2)
+        ->and($stored[0]->path)->not->toBe($stored[1]->path)
+        ->and($stored[0]->file_name)->not->toBe($stored[1]->file_name)
+        ->and(Storage::disk('backups')->exists($stored[0]->path))->toBeTrue()
+        ->and(Storage::disk('backups')->exists($stored[1]->path))->toBeTrue();
 });

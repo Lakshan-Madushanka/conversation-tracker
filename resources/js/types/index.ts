@@ -1,4 +1,5 @@
 export * from './auth';
+export * from './backup';
 export * from './collections';
 export * from './custom-review';
 export * from './practice';

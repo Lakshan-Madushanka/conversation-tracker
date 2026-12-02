@@ -159,3 +159,15 @@
         background-color 300ms ease,
         outline-color 300ms ease;
 }
+
+/* The word the voice has reached. A tint and an underline work together, so
+   the word is findable without relying on colour alone. The text itself is
+   untouched: this is a CSS Custom Highlight, not extra markup. */
+::highlight(speech-word) {
+    background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+    color: var(--foreground);
+    text-decoration-line: underline;
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+}

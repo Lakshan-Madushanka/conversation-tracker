@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { SquareIcon, Volume2Icon } from '@lucide/vue';
+import { toast } from 'vue-sonner';
+import { Button } from '@/components/ui/button';
+import { useSpeechPlayback } from '@/composables/useSpeechPlayback';
+
+/**
+ * The visible way into read-aloud for one piece of saved text.
+ *
+ * It never starts on its own. The element to read is found only when the
+ * learner presses the button, so the text spoken is what is on the page at
+ * that moment. The same control stops the reading.
+ */
+const props = withDefaults(
+    defineProps<{
+        /** The action name a screen reader hears, such as "Read the answer aloud". */
+        label: string;
+        /** Finds the element whose readable text should be spoken. */
+        target: () => HTMLElement | null;
+        variant?:
+            | 'default'
+            | 'outline'
+            | 'secondary'
+            | 'ghost'
+            | 'destructive'
+            | 'link';
+        size?:
+            | 'default'
+            | 'xs'
+            | 'sm'
+            | 'lg'
+            | 'icon'
+            | 'icon-xs'
+            | 'icon-sm'
+            | 'icon-lg';
+    }>(),
+    {
+        variant: 'ghost',
+        size: 'icon-sm',
+    },
+);
+
+const { play, playing, available, message, highlightUnavailable } =
+    useSpeechPlayback(() => props.target());
+
+const announcement = ref('');
+
+const title = computed(() =>
+    playing.value ? `${props.label} — stop` : props.label,
+);
+
+watch(playing, (value) => {
+    announcement.value = value ? 'Reading aloud.' : 'Reading stopped.';
+});
+
+watch(highlightUnavailable, (value) => {
+    if (value && playing.value) {
+        const notice = 'Reading without synchronized word highlighting.';
+
+        announcement.value = notice;
+        toast.info(notice);
+    }
+});
+
+watch(message, (value) => {
+    if (value !== '') {
+        announcement.value = value;
+        toast.error(value);
+    }
+});
+</script>
+
+<template>
+    <span class="inline-flex flex-wrap items-center gap-2">
+        <Button
+            v-if="available || playing"
+            type="button"
+            :variant="props.variant"
+            :size="props.size"
+            :aria-label="playing ? `Stop reading: ${props.label}` : props.label"
+            :title="title"
+            @click="play"
+        >
+            <SquareIcon v-if="playing" aria-hidden="true" />
+            <Volume2Icon v-else aria-hidden="true" />
+        </Button>
+
+        <span class="sr-only" aria-live="polite">{{ announcement }}</span>
+    </span>
+</template>

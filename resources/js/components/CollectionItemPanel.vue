@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/vue3';
 import { useMediaQuery } from '@vueuse/core';
 import { ArrowUpRightIcon, BookOpenIcon, TriangleAlertIcon } from '@lucide/vue';
 import AddToReviewButton from '@/components/AddToReviewButton.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Badge } from '@/components/ui/badge';
 import {
     Collapsible,
@@ -103,6 +104,27 @@ const noteItem = computed(() =>
 );
 
 const heading = ref<HTMLElement | null>(null);
+/** The visible note prose, read aloud when the learner plays it. */
+const noteText = ref<HTMLElement | null>(null);
+/** The primary meaning and example shown above the saved rows. */
+const meaningText = ref<HTMLElement | null>(null);
+const exampleText = ref<HTMLElement | null>(null);
+
+function headingTarget(): HTMLElement | null {
+    return heading.value;
+}
+
+function noteTarget(): HTMLElement | null {
+    return noteText.value;
+}
+
+function meaningTarget(): HTMLElement | null {
+    return meaningText.value;
+}
+
+function exampleTarget(): HTMLElement | null {
+    return exampleText.value;
+}
 
 /**
  * Move focus to the title itself, so a screen reader hears what was opened.
@@ -263,6 +285,11 @@ function seeOriginal(event: MouseEvent): void {
                         >
                             {{ seenBadge }}
                         </Badge>
+
+                        <SpeechPlayButton
+                            :label="`Read this word aloud`"
+                            :target="headingTarget"
+                        />
                     </span>
 
                     <SheetDescription>
@@ -297,7 +324,15 @@ function seeOriginal(event: MouseEvent): void {
             <ScrollArea class="min-h-0 flex-1">
                 <!-- A note reads as prose, its saved formatting kept. -->
                 <div v-if="noteItem !== null" class="space-y-5 px-4 pb-6">
+                    <div class="flex justify-end">
+                        <SpeechPlayButton
+                            :label="`Read this grammar note aloud`"
+                            :target="noteTarget"
+                        />
+                    </div>
+
                     <div
+                        ref="noteText"
                         class="text-sm leading-relaxed [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6"
                         v-html="noteItem.html"
                     ></div>
@@ -418,12 +453,25 @@ function seeOriginal(event: MouseEvent): void {
 
                 <div v-else-if="wordItem !== null" class="space-y-5 px-4 pb-6">
                     <div>
-                        <p
-                            class="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        <div
+                            class="mb-1 flex items-center justify-between gap-2"
                         >
-                            Meaning
-                        </p>
-                        <p v-if="wordItem.meaning" class="text-sm">
+                            <p
+                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                            >
+                                Meaning
+                            </p>
+                            <SpeechPlayButton
+                                v-if="wordItem.meaning"
+                                :label="`Read this meaning aloud`"
+                                :target="meaningTarget"
+                            />
+                        </div>
+                        <p
+                            v-if="wordItem.meaning"
+                            ref="meaningText"
+                            class="text-sm"
+                        >
                             {{ wordItem.meaning }}
                         </p>
                         <p
@@ -435,11 +483,19 @@ function seeOriginal(event: MouseEvent): void {
                     </div>
 
                     <div v-if="wordItem.example">
-                        <p
-                            class="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        <div
+                            class="mb-1 flex items-center justify-between gap-2"
                         >
-                            Example
-                        </p>
+                            <p
+                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                            >
+                                Example
+                            </p>
+                            <SpeechPlayButton
+                                :label="`Read this example aloud`"
+                                :target="exampleTarget"
+                            />
+                        </div>
                         <!-- The example's own bold and italic are kept; the
                             server has already reduced what was saved to the
                             formatting the app supports. -->
@@ -447,11 +503,16 @@ function seeOriginal(event: MouseEvent): void {
                             v-if="
                                 props.tab === 'phrases' && wordItem.example_html
                             "
+                            ref="exampleText"
                             class="text-sm text-muted-foreground italic"
                         >
                             “<span v-html="wordItem.example_html"></span>”
                         </p>
-                        <p v-else class="text-sm text-muted-foreground italic">
+                        <p
+                            v-else
+                            ref="exampleText"
+                            class="text-sm text-muted-foreground italic"
+                        >
                             “{{ wordItem.example }}”
                         </p>
                     </div>

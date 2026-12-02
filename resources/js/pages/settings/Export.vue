@@ -32,6 +32,8 @@ defineProps<{
     backup_error: string | null;
     /** A calm result from removing a copy or changing the schedule. */
     backup_notice: string | null;
+    /** Why the last spreadsheet export failed, or null when it did not. */
+    export_error: string | null;
     /** The stored database copies, newest first. */
     stored_backups: StoredBackup[];
     /** How many stored copies the server keeps. */
@@ -50,6 +52,7 @@ defineProps<{
         <ExportPanel
             :last-backup-at="last_backup_at"
             :scopes="scopes"
+            :export-error="export_error"
             :csrf-token="csrf_token"
         />
 

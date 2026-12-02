@@ -133,6 +133,7 @@ function mountPanel(
     overrides: Partial<{
         lastBackupAt: string | null;
         scopes: typeof SCOPES;
+        exportError: string | null;
         csrfToken: string;
     }> = {},
 ) {
@@ -140,6 +141,7 @@ function mountPanel(
         props: {
             lastBackupAt: null,
             scopes: SCOPES,
+            exportError: null,
             csrfToken: 'test-token',
             ...overrides,
         },

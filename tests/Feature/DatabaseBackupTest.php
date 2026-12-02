@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Backups\CreateDatabaseBackup;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\BackupSource;
 use App\Http\Controllers\DatabaseBackupController;
@@ -13,6 +14,7 @@ use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ExportShowcaseSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -325,4 +327,32 @@ it('never overwrites one run with another asked for at the same moment', functio
         ->and($stored[0]->file_name)->not->toBe($stored[1]->file_name)
         ->and(Storage::disk('backups')->exists($stored[0]->path))->toBeTrue()
         ->and(Storage::disk('backups')->exists($stored[1]->path))->toBeTrue();
+});
+
+it('says a backup is already running instead of racing a second copy', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    // A run already holds the shared folder the package empties at the start of
+    // every backup, so a second run has to stay out of its way.
+    $lock = Cache::lock(CreateDatabaseBackup::LOCK_KEY, 60);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        requestBackup()
+            ->assertRedirect(route('settings.export'))
+            ->assertSessionHas(
+                'backup_error',
+                'A database backup is already running. Nothing was changed on the server; try again when it finishes.',
+            );
+
+        expect(DatabaseBackup::query()->count())->toBe(0)
+            ->and(Storage::disk('backups')->files('spoken-english'))->toBe([])
+            ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+            ->toBe('2026-11-20 08:00:00');
+    } finally {
+        $lock->release();
+    }
 });

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Actions\Backups;
 
 use App\Enums\BackupSource;
+use App\Exceptions\DatabaseBackupBusyException;
 use App\Models\DatabaseBackup;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -23,17 +26,64 @@ use Throwable;
  *
  * Retention runs only after a verified file exists and its row is stored, so a
  * failed run never removes an older good copy to make room for nothing.
+ *
+ * Runs are serialised: the package empties one shared temporary folder at the
+ * start of every run, so two overlapping runs would delete each other's files.
+ * A second run waits briefly for the first, then says it is busy rather than
+ * risking a corrupted copy.
  */
 final readonly class CreateDatabaseBackup
 {
     /** The private disk configured in config/filesystems.php. */
     public const string DISK = 'backups';
 
+    /** Shared by every run, on-demand or scheduled, so none overlap. */
+    public const string LOCK_KEY = 'database-backup-run';
+
+    /** A crashed worker leaves the lock behind only this long. */
+    private const int LOCK_SECONDS = 900;
+
+    /** A second run waits this long for the first one to finish. */
+    private const int LOCK_WAIT_SECONDS = 3;
+
     public function __construct(
         private PruneStoredBackups $prune,
     ) {}
 
     public function handle(BackupSource $source = BackupSource::Manual): ?DatabaseBackup
+    {
+        $lock = Cache::lock(self::LOCK_KEY, self::LOCK_SECONDS);
+
+        $this->waitForTheRunningCopy($lock);
+
+        try {
+            return $this->create($source);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Wait in real seconds for the copy already being made, then say so.
+     *
+     * The wait is measured with `microtime()` rather than the framework's
+     * `block()` helper, whose clock follows the app's Carbon time: a backup must
+     * keep waiting even when the app's time is frozen.
+     */
+    private function waitForTheRunningCopy(Lock $lock): void
+    {
+        $giveUpAt = microtime(true) + self::LOCK_WAIT_SECONDS;
+
+        while (! $lock->get()) {
+            if (microtime(true) >= $giveUpAt) {
+                throw DatabaseBackupBusyException::whileAnotherRunIsHeld();
+            }
+
+            usleep(250_000);
+        }
+    }
+
+    private function create(BackupSource $source): ?DatabaseBackup
     {
         $name = $this->fileName();
         $disk = Storage::disk(self::DISK);

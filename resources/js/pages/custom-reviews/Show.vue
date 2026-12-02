@@ -19,6 +19,7 @@ import CustomReviewStatusControl from '@/components/CustomReviewStatusControl.vu
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -919,6 +920,8 @@ onBeforeUnmount(() => {
                 </Button>
             </template>
         </PageHeader>
+
+        <SpeechHint class="mb-4" />
 
         <Alert v-if="props.attempt_error" class="mb-6" role="alert">
             <TriangleAlertIcon aria-hidden="true" />

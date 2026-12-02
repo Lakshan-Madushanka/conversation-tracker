@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { ChevronDownIcon } from '@lucide/vue';
 import SectionLabel from '@/components/SectionLabel.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import {
     Collapsible,
     CollapsibleContent,
@@ -90,6 +91,20 @@ function partsHaveContent(entry: ReadingEntry): boolean {
 function friendlyLabel(label: string): string {
     return label.replace(/\s*\(optional\)$/u, '');
 }
+
+/** The readable part of one of this question's saved blocks. */
+function blockTarget(id: string): () => HTMLElement | null {
+    return () =>
+        document
+            .getElementById(id)
+            ?.querySelector<HTMLElement>('[data-speech-text]') ?? null;
+}
+
+/** The whole card of one saved entry, opened or closed. */
+function entryTarget(key: string): () => HTMLElement | null {
+    return () =>
+        document.querySelector<HTMLElement>(`[data-speech-entry="${key}"]`);
+}
 </script>
 
 <template>
@@ -99,15 +114,26 @@ function friendlyLabel(label: string): string {
                 v-if="!isRichTextBlank(props.question.question_html)"
                 :id="`reading-${props.question.position}-question`"
             >
-                <p
-                    class="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase"
-                >
-                    Tutor’s question
-                </p>
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <p
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                    >
+                        Tutor’s question
+                    </p>
+                    <SpeechPlayButton
+                        :label="`Read the tutor’s question aloud`"
+                        :target="
+                            blockTarget(
+                                `reading-${props.question.position}-question`,
+                            )
+                        "
+                    />
+                </div>
                 <!-- Formatted text is bold and italic around escaped words,
                     so it is safe to show. -->
                 <div
                     class="text-base leading-relaxed"
+                    data-speech-text
                     v-html="props.question.question_html"
                 ></div>
             </div>
@@ -116,13 +142,24 @@ function friendlyLabel(label: string): string {
                 v-if="!isRichTextBlank(props.question.answer_html)"
                 :id="`reading-${props.question.position}-answer`"
             >
-                <p
-                    class="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase"
-                >
-                    My answer
-                </p>
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <p
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                    >
+                        My answer
+                    </p>
+                    <SpeechPlayButton
+                        :label="`Read my answer aloud`"
+                        :target="
+                            blockTarget(
+                                `reading-${props.question.position}-answer`,
+                            )
+                        "
+                    />
+                </div>
                 <div
                     class="rounded-lg border border-l-2 border-l-primary/25 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed"
+                    data-speech-text
                     v-html="props.question.answer_html"
                 ></div>
             </div>
@@ -131,13 +168,24 @@ function friendlyLabel(label: string): string {
                 v-if="!isRichTextBlank(props.question.feedback_html)"
                 :id="`reading-${props.question.position}-feedback`"
             >
-                <p
-                    class="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase"
-                >
-                    Overall feedback
-                </p>
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <p
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                    >
+                        Overall feedback
+                    </p>
+                    <SpeechPlayButton
+                        :label="`Read the overall feedback aloud`"
+                        :target="
+                            blockTarget(
+                                `reading-${props.question.position}-feedback`,
+                            )
+                        "
+                    />
+                </div>
                 <div
                     class="rounded-lg border border-l-2 border-l-primary/25 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed"
+                    data-speech-text
                     v-html="props.question.feedback_html"
                 ></div>
             </div>
@@ -162,6 +210,7 @@ function friendlyLabel(label: string): string {
                         v-for="(entry, entryIndex) in section.entries"
                         :id="entryTargetId(section, entryIndex)"
                         :key="entryIndex"
+                        :data-speech-entry="entryKey(section, entryIndex)"
                         class="scroll-mt-24"
                     >
                         <!-- An entry with details opens and closes: closed it
@@ -179,40 +228,53 @@ function friendlyLabel(label: string): string {
                             "
                             class="overflow-hidden rounded-lg border bg-card"
                         >
-                            <CollapsibleTrigger
-                                class="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
-                            >
-                                <ChevronDownIcon
-                                    class="size-3.5 shrink-0 text-muted-foreground transition-transform"
-                                    :class="{
-                                        'rotate-180': isEntryOpen(
-                                            entryKey(section, entryIndex),
-                                        ),
-                                    }"
-                                    aria-hidden="true"
-                                />
-
-                                <span class="min-w-0 flex-1">
-                                    <span
-                                        class="block text-sm font-medium text-foreground"
-                                    >
-                                        <span
-                                            v-if="entry.text.formatted"
-                                            v-html="entry.text.value"
-                                        ></span>
-                                        <template v-else>
-                                            {{ entry.text.value }}
-                                        </template>
-                                    </span>
-                                </span>
-
-                                <span
-                                    v-if="readingEntryPreview(entry) !== ''"
-                                    class="hidden max-w-2/5 shrink-0 truncate text-xs text-muted-foreground sm:block"
+                            <div class="flex items-start gap-1">
+                                <CollapsibleTrigger
+                                    class="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                                 >
-                                    {{ readingEntryPreview(entry) }}
-                                </span>
-                            </CollapsibleTrigger>
+                                    <ChevronDownIcon
+                                        class="size-3.5 shrink-0 text-muted-foreground transition-transform"
+                                        :class="{
+                                            'rotate-180': isEntryOpen(
+                                                entryKey(section, entryIndex),
+                                            ),
+                                        }"
+                                        aria-hidden="true"
+                                    />
+
+                                    <span class="min-w-0 flex-1">
+                                        <span
+                                            class="block text-sm font-medium text-foreground"
+                                        >
+                                            <span
+                                                v-if="entry.text.formatted"
+                                                v-html="entry.text.value"
+                                            ></span>
+                                            <template v-else>
+                                                {{ entry.text.value }}
+                                            </template>
+                                        </span>
+                                    </span>
+
+                                    <span
+                                        v-if="readingEntryPreview(entry) !== ''"
+                                        class="hidden max-w-2/5 shrink-0 truncate text-xs text-muted-foreground sm:block"
+                                        data-speech-ignore
+                                    >
+                                        {{ readingEntryPreview(entry) }}
+                                    </span>
+                                </CollapsibleTrigger>
+
+                                <SpeechPlayButton
+                                    class="my-1 mr-1 shrink-0"
+                                    :label="`Read this entry aloud`"
+                                    :target="
+                                        entryTarget(
+                                            entryKey(section, entryIndex),
+                                        )
+                                    "
+                                />
+                            </div>
 
                             <CollapsibleContent>
                                 <dl
@@ -264,13 +326,25 @@ function friendlyLabel(label: string): string {
                             cards: they read as the sentence they are. -->
                         <div
                             v-else
-                            class="rounded-lg border bg-card px-3 py-2.5 text-sm leading-relaxed"
+                            class="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm leading-relaxed"
                         >
-                            <span
-                                v-if="entry.text.formatted"
-                                v-html="entry.text.value"
-                            ></span>
-                            <template v-else>{{ entry.text.value }}</template>
+                            <div class="min-w-0 flex-1" data-speech-text>
+                                <span
+                                    v-if="entry.text.formatted"
+                                    v-html="entry.text.value"
+                                ></span>
+                                <template v-else>{{
+                                    entry.text.value
+                                }}</template>
+                            </div>
+
+                            <SpeechPlayButton
+                                class="shrink-0"
+                                :label="`Read this note aloud`"
+                                :target="
+                                    entryTarget(entryKey(section, entryIndex))
+                                "
+                            />
                         </div>
                     </li>
                 </ul>

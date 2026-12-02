@@ -19,6 +19,7 @@ import ReviewAddDialogs from '@/components/ReviewAddDialogs.vue';
 import ReadingQuestion from '@/components/ReadingQuestion.vue';
 import SessionDeleteDialog from '@/components/SessionDeleteDialog.vue';
 import SessionMenu from '@/components/SessionMenu.vue';
+import SpeechHint from '@/components/SpeechHint.vue';
 import StatTile from '@/components/StatTile.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -656,6 +657,8 @@ function itemHasMoved(): void {
                 <AlertTitle>That item has changed</AlertTitle>
                 <AlertDescription>{{ targetNotice }}</AlertDescription>
             </Alert>
+
+            <SpeechHint class="mb-6" />
 
             <!-- Small tiles for what the session holds, matching the counts the
             editor shows when finishing. -->

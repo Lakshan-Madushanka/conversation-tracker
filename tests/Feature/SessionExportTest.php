@@ -330,7 +330,9 @@ it('leaves no workbook behind and keeps the last backup date when the export fai
     Event::listen($listener, fn (): bool => throw new RuntimeException('the read stopped'));
 
     try {
-        $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertStatus(500);
+        $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])
+            ->assertRedirect(route('settings.export'))
+            ->assertSessionHas('export_error');
     } finally {
         Event::forget($listener);
     }
@@ -339,6 +341,12 @@ it('leaves no workbook behind and keeps the last backup date when the export fai
         ->and(DB::table('settings')->where('key', 'last_backup_at')->value('value'))
         ->toBe('2026-11-30 08:00:00')
         ->and(DB::table('settings')->count())->toBe(1);
+
+    $this->get(route('settings.export'))
+        ->assertInertia(fn (Assert $page): Assert => $page->where(
+            'export_error',
+            'We could not create your export, so nothing was saved. Try again.',
+        ));
 });
 it('performs no writes to learning data while exporting', function (): void {
     $session = PracticeSession::factory()->finished()->create();

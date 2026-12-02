@@ -15,11 +15,13 @@ use App\Queries\LastBackupAt;
 use App\Queries\StoredDatabaseBackups;
 use App\Support\BackupSchedule;
 use App\Support\ExportWorkbook;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 /**
  * The export screen and the download it offers.
@@ -67,6 +69,9 @@ class ExportController extends Controller
             // that shows it, so a success can never borrow that message.
             'backup_error' => $request->session()->get('backup_error'),
             'backup_notice' => $request->session()->get('backup_notice'),
+            // An export that could not be written comes back here instead of a
+            // framework error page, so the learner keeps a way to try again.
+            'export_error' => $request->session()->get('export_error'),
             // The stored copies, newest first, and the limit the screen states.
             'stored_backups' => array_map(
                 fn (array $stored): array => (new DatabaseBackupResource(
@@ -88,12 +93,20 @@ class ExportController extends Controller
         ExportDownloadRequest $request,
         BuildExportFile $build,
         RecordBackupSuccess $record,
-    ): BinaryFileResponse {
-        $file = $build->handle(
-            $request->scope(),
-            includeUnfinished: $request->includeUnfinished(),
-            includeArchived: $request->includeArchived(),
-        );
+    ): BinaryFileResponse|RedirectResponse {
+        try {
+            $file = $build->handle(
+                $request->scope(),
+                includeUnfinished: $request->includeUnfinished(),
+                includeArchived: $request->includeArchived(),
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return redirect()
+                ->route('settings.export')
+                ->with('export_error', 'We could not create your export, so nothing was saved. Try again.');
+        }
 
         $record->handle();
 

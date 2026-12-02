@@ -62,6 +62,8 @@ const props = defineProps<{
     lastBackupAt: string | null;
     /** The scopes the download accepts, in the order they are offered. */
     scopes: Scope[];
+    /** Why the last export failed, or null when it did not. */
+    exportError: string | null;
     /** The session token the posted form carries. */
     csrfToken: string;
 }>();
@@ -72,6 +74,7 @@ const includeArchived = ref(false);
 const preparing = ref(false);
 const unconfirmed = ref(false);
 const statusMessage = ref('');
+const failure = ref<string | null>(props.exportError);
 
 const selected = computed(
     () =>
@@ -126,7 +129,7 @@ const coverage = computed<Coverage>(() => {
     );
 });
 
-let watch: ReturnType<typeof setInterval> | undefined;
+let timer: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
 
 function marker(): string | null {
@@ -138,9 +141,9 @@ function marker(): string | null {
 }
 
 function stopWatching(): void {
-    if (watch !== undefined) {
-        clearInterval(watch);
-        watch = undefined;
+    if (timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
     }
 }
 
@@ -186,11 +189,12 @@ function checkForFile(): void {
 }
 
 function watchForFile(): void {
+    failure.value = null;
     unconfirmed.value = false;
     preparing.value = true;
     statusMessage.value = 'Preparing your file…';
     deadline = Date.now() + CONFIRM_TIMEOUT_MS;
-    watch = setInterval(checkForFile, WATCH_INTERVAL_MS);
+    timer = setInterval(checkForFile, WATCH_INTERVAL_MS);
 }
 
 onBeforeUnmount(stopWatching);
@@ -209,6 +213,13 @@ onBeforeUnmount(stopWatching);
         <CardContent>
             <form method="post" :action="download.url()" @submit="watchForFile">
                 <input type="hidden" name="_token" :value="csrfToken" />
+
+                <Alert v-if="failure" variant="destructive" class="mb-5">
+                    <AlertTitle>We could not create your export</AlertTitle>
+                    <AlertDescription>
+                        <p>{{ failure }}</p>
+                    </AlertDescription>
+                </Alert>
 
                 <Alert v-if="unconfirmed" variant="destructive" class="mb-5">
                     <AlertTitle>We could not confirm the download</AlertTitle>
@@ -315,7 +326,11 @@ onBeforeUnmount(stopWatching);
                     </label>
                 </fieldset>
 
-                <section aria-labelledby="export-coverage" class="mt-4">
+                <section
+                    aria-labelledby="export-coverage"
+                    aria-live="polite"
+                    class="mt-4"
+                >
                     <h3 id="export-coverage" class="text-sm font-medium">
                         What this file holds
                     </h3>
@@ -328,10 +343,18 @@ onBeforeUnmount(stopWatching);
                             on the rows below it, so nothing you saved is cut
                             short.
                         </li>
-                        <li v-for="line in coverage.omitted" :key="line">
-                            {{ line }}
-                        </li>
                     </ul>
+
+                    <template v-if="coverage.omitted.length > 0">
+                        <h4 class="mt-3 text-sm font-medium">Not included</h4>
+                        <ul
+                            class="mt-2 space-y-1 text-sm text-muted-foreground"
+                        >
+                            <li v-for="line in coverage.omitted" :key="line">
+                                {{ line }}
+                            </li>
+                        </ul>
+                    </template>
                 </section>
 
                 <div

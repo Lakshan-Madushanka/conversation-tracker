@@ -93,6 +93,7 @@ class FakeAudio {
 let created: FakeAudio[] = [];
 let wrappers: ReturnType<typeof mount>[] = [];
 let keys: string[] = [];
+let revokes: ReturnType<typeof vi.spyOn>;
 
 function mountRecorder(props: Record<string, unknown> = {}) {
     const wrapper = mount(AnswerRecorder, {
@@ -148,7 +149,7 @@ beforeEach(async () => {
     vi.spyOn(URL, 'createObjectURL').mockImplementation(
         () => 'blob:memory-take',
     );
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    revokes = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 });
 
 afterEach(async () => {
@@ -237,15 +238,18 @@ describe('recording an answer', () => {
         ).toBe(true);
     });
 
-    it('shows the time limit as a visible countdown', () => {
+    it('shows the time limit as a visible countdown', async () => {
         const recorder = fakeRecorder();
         setRecorder(recorder);
         const wrapper = mountRecorder({ timeLimitSeconds: 30 });
 
-        labelled(wrapper, 'Record an answer to question 1').trigger('click');
+        await labelled(wrapper, 'Record an answer to question 1').trigger(
+            'click',
+        );
         recorder.last()?.handlers.onStarted?.();
-        wrapper.vm.$nextTick();
+        await flushPromises();
 
+        expect(wrapper.text()).toContain('0:30 left');
         expect(recorder.last()?.limit).toBe(30);
     });
 
@@ -433,7 +437,7 @@ describe('keeping one take per answer', () => {
         expect(created[0]?.paused).toBe(1);
         expect(created[1]?.played).toBe(1);
         // The browser released the first take's memory when the second began.
-        expect(URL.revokeObjectURL).toHaveBeenCalled();
+        expect(revokes).toHaveBeenCalled();
     });
 });
 
@@ -487,14 +491,16 @@ describe('a take belongs to the visit only', () => {
         ).toBe(false);
     });
 
-    it('stops the microphone when the control leaves the page mid-recording', () => {
+    it('stops the microphone when the control leaves the page mid-recording', async () => {
         const recorder = fakeRecorder();
         setRecorder(recorder);
 
         const wrapper = mountRecorder();
-        labelled(wrapper, 'Record an answer to question 1').trigger('click');
+        await labelled(wrapper, 'Record an answer to question 1').trigger(
+            'click',
+        );
         recorder.last()?.handlers.onStarted?.();
-        wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.unmount();
         wrappers = wrappers.filter((open) => open !== wrapper);

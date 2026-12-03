@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { MoonIcon, SunIcon } from '@lucide/vue';
+import SpeechUnavailableNote from '@/components/SpeechUnavailableNote.vue';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
@@ -18,8 +20,12 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useAppearance } from '@/composables/useAppearance';
+import { useReadAloudPreferenceSync } from '@/composables/useReadAloudPreferenceSync';
+import { useSpeechAvailability } from '@/composables/useSpeechAvailability';
+import { useVoicePreference } from '@/composables/useVoicePreference';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
+import { SPEECH_RATES, speechRateLabel } from '@/lib/speech/rates';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
 
@@ -28,6 +34,25 @@ const { appearance, setAppearance } = useAppearance();
 const isDark = computed({
     get: () => appearance.value === 'dark',
     set: (value: boolean) => setAppearance(value ? 'dark' : 'light'),
+});
+
+const {
+    available: readAloudAvailable,
+    englishVoices,
+    fallbackNotice,
+    hasVoiceChoice,
+    reason,
+    settled,
+    voice,
+} = useSpeechAvailability();
+const { rate, saving, setRate, setVoice } = useVoicePreference();
+
+/** The preference the server sent is the starting point for the selects. */
+useReadAloudPreferenceSync();
+
+const chosenVoiceId = computed({
+    get: () => voice.value?.id ?? '',
+    set: (value: string) => setVoice(value === '' ? null : value),
 });
 
 const reminderEnabled = ref(false);
@@ -67,6 +92,110 @@ const level = ref('b1');
                         aria-label="Dark mode"
                     />
                 </div>
+            </CardContent>
+        </Card>
+
+        <!-- Reading voice -->
+        <Card>
+            <CardHeader>
+                <CardTitle class="text-base">Reading voice</CardTitle>
+                <CardDescription>
+                    The English voice used when saved text is read aloud.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-3">
+                <p v-if="!settled" class="text-sm text-muted-foreground">
+                    Checking the voices on this device…
+                </p>
+
+                <SpeechUnavailableNote
+                    v-else-if="!readAloudAvailable"
+                    :reason="reason"
+                />
+
+                <template v-else>
+                    <SpeechUnavailableNote
+                        v-if="fallbackNotice"
+                        :reason="fallbackNotice"
+                    />
+
+                    <div v-if="hasVoiceChoice" class="space-y-1.5">
+                        <label for="reading-voice" class="text-sm font-medium">
+                            Voice
+                        </label>
+                        <Select v-model="chosenVoiceId" :disabled="saving">
+                            <SelectTrigger
+                                id="reading-voice"
+                                class="w-full sm:w-72"
+                                aria-label="Reading voice"
+                            >
+                                <SelectValue placeholder="Choose a voice" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="entry in englishVoices"
+                                    :key="entry.id"
+                                    :value="entry.id"
+                                >
+                                    {{ entry.name }} ({{ entry.lang }})
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="text-xs text-muted-foreground">
+                            International English is used when your device
+                            offers it. Otherwise the next English voice is used.
+                        </p>
+                    </div>
+
+                    <p v-else class="text-sm text-muted-foreground">
+                        Using
+                        <span class="font-medium text-foreground">{{
+                            voice?.name
+                        }}</span
+                        >. This device offers one English voice, so there is
+                        nothing to choose.
+                    </p>
+                </template>
+            </CardContent>
+        </Card>
+
+        <!-- Reading speed -->
+        <Card>
+            <CardHeader>
+                <CardTitle class="text-base">Reading speed</CardTitle>
+                <CardDescription>
+                    How fast spoken text is read. This is one choice for every
+                    screen.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-3">
+                <div
+                    role="group"
+                    aria-label="Reading speed"
+                    class="flex flex-wrap gap-2"
+                >
+                    <Button
+                        v-for="option in SPEECH_RATES"
+                        :key="option"
+                        type="button"
+                        :variant="rate === option ? 'default' : 'outline'"
+                        size="sm"
+                        :aria-pressed="rate === option"
+                        :disabled="saving || (settled && !readAloudAvailable)"
+                        @click="setRate(option)"
+                    >
+                        {{ speechRateLabel(option) }}
+                    </Button>
+                </div>
+
+                <p class="text-xs text-muted-foreground">
+                    Applies to spoken text, never to your own recording.
+                </p>
+
+                <SpeechUnavailableNote
+                    v-if="settled && !readAloudAvailable"
+                    :reason="reason"
+                />
             </CardContent>
         </Card>
 

@@ -3,6 +3,7 @@ import { ref, watch } from 'vue';
 import { PauseIcon, PlayIcon, SquareIcon, Volume2Icon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
+import SpeechSpeedControl from '@/components/SpeechSpeedControl.vue';
 import { useSpeechPlayback } from '@/composables/useSpeechPlayback';
 
 /**
@@ -125,6 +126,8 @@ watch(message, (value) => {
         >
             <Volume2Icon aria-hidden="true" />
         </Button>
+
+        <SpeechSpeedControl v-if="available" :variant="props.variant" />
 
         <span class="sr-only" aria-live="polite">{{ announcement }}</span>
     </span>

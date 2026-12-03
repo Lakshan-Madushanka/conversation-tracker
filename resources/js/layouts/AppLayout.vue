@@ -5,8 +5,12 @@ import AppLogo from '@/components/AppLogo.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useReadAloudPreferenceSync } from '@/composables/useReadAloudPreferenceSync';
 import { useSidebar } from '@/composables/useSidebar';
 import { bottomNavHiddenKey } from '@/lib/layout';
+
+/** Keep every screen on the voice and speed the server remembered. */
+useReadAloudPreferenceSync();
 
 /** Pages can ask the bottom navigation to step aside for a moment. */
 const bottomNavHidden = ref(false);

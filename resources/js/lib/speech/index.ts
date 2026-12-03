@@ -80,6 +80,16 @@ export { wordAtOffset, wordRanges, type WordRange } from './segments';
 export {
     defaultVoice,
     englishVoices,
+    hasVoiceChoice,
     isEnglishVoice,
     isInternationalVoice,
+    resolveVoice,
+    type ResolvedVoice,
 } from './voices';
+export {
+    isSpeechRate,
+    normalizeSpeechRate,
+    SPEECH_RATES,
+    speechRateLabel,
+    type SpeechRate,
+} from './rates';

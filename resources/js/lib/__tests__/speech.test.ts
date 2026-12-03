@@ -5,9 +5,17 @@ import { wordAtOffset, wordRanges } from '@/lib/speech/segments';
 import {
     defaultVoice,
     englishVoices,
+    hasVoiceChoice,
     isEnglishVoice,
     isInternationalVoice,
+    resolveVoice,
 } from '@/lib/speech/voices';
+import {
+    isSpeechRate,
+    normalizeSpeechRate,
+    SPEECH_RATES,
+    speechRateLabel,
+} from '@/lib/speech/rates';
 import type { SpeechVoice } from '@/lib/speech/contract';
 
 function voice(overrides: Partial<SpeechVoice> = {}): SpeechVoice {
@@ -62,6 +70,85 @@ describe('choosing a reading voice', () => {
         expect(isEnglishVoice(ordered[0]!)).toBe(true);
         expect(isInternationalVoice(ordered[0]!)).toBe(true);
         expect(isInternationalVoice(ordered[1]!)).toBe(false);
+    });
+});
+
+describe('resolving the saved voice preference', () => {
+    const voices = [
+        voice({ id: 'us', name: 'United States', lang: 'en-US' }),
+        voice({ id: 'gb', name: 'International', lang: 'en-GB' }),
+        voice({ id: 'fr', name: 'French', lang: 'fr-FR' }),
+    ];
+
+    it('uses the saved voice while the device still offers it', () => {
+        const resolved = resolveVoice(voices, 'us');
+
+        expect(resolved.voice?.id).toBe('us');
+        expect(resolved.fallbackNotice).toBeNull();
+    });
+
+    it('uses International English when no voice was saved', () => {
+        const resolved = resolveVoice(voices, null);
+
+        expect(resolved.voice?.id).toBe('gb');
+        expect(resolved.fallbackNotice).toBeNull();
+    });
+
+    it('falls back with a plain notice when the saved voice is gone', () => {
+        const resolved = resolveVoice(voices, 'deleted-voice');
+
+        expect(resolved.voice?.id).toBe('gb');
+        expect(resolved.fallbackNotice).toContain('The voice you chose');
+        expect(resolved.fallbackNotice).toContain('International');
+    });
+
+    it('says plainly when International English is unavailable', () => {
+        const resolved = resolveVoice(
+            [voice({ id: 'us', name: 'United States', lang: 'en-US' })],
+            null,
+        );
+
+        expect(resolved.voice?.id).toBe('us');
+        expect(resolved.fallbackNotice).toContain(
+            'International English is not available',
+        );
+    });
+
+    it('has no voice when the device has no English voice', () => {
+        const resolved = resolveVoice([voice({ lang: 'fr-FR' })], null);
+
+        expect(resolved.voice).toBeNull();
+        expect(resolved.fallbackNotice).toBeNull();
+    });
+
+    it('offers a choice only when more than one English voice exists', () => {
+        expect(
+            hasVoiceChoice([
+                voice({ id: 'us', lang: 'en-US' }),
+                voice({ id: 'gb', lang: 'en-GB' }),
+            ]),
+        ).toBe(true);
+        expect(hasVoiceChoice([voice({ id: 'gb', lang: 'en-GB' })])).toBe(
+            false,
+        );
+        expect(hasVoiceChoice([])).toBe(false);
+    });
+});
+
+describe('the reading speeds the app offers', () => {
+    it('offers exactly three speeds and defaults to normal', () => {
+        expect(SPEECH_RATES).toEqual([0.75, 1, 1.25]);
+        expect(normalizeSpeechRate(undefined)).toBe(1);
+        expect(normalizeSpeechRate(2)).toBe(1);
+    });
+
+    it('recognises only the offered speeds', () => {
+        expect(isSpeechRate(0.75)).toBe(true);
+        expect(isSpeechRate(1)).toBe(true);
+        expect(isSpeechRate(1.25)).toBe(true);
+        expect(isSpeechRate(0.5)).toBe(false);
+        expect(isSpeechRate('1')).toBe(false);
+        expect(speechRateLabel(1.25)).toBe('1.25×');
     });
 });
 

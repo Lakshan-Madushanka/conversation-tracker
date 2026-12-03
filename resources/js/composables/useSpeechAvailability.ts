@@ -1,10 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
     type SpeechVoice,
-    defaultVoice,
     englishVoices,
     getSpeech,
+    hasVoiceChoice as voicesOfferChoice,
+    resolveVoice,
 } from '@/lib/speech';
+import { useVoicePreference } from '@/composables/useVoicePreference';
 
 /**
  * What read-aloud can do on this device right now.
@@ -16,6 +18,7 @@ import {
  */
 export function useSpeechAvailability() {
     const speech = getSpeech();
+    const { voiceId } = useVoicePreference();
 
     const supported = ref(speech.isSupported());
     const voices = ref<SpeechVoice[]>(supported.value ? speech.voices() : []);
@@ -58,7 +61,12 @@ export function useSpeechAvailability() {
     refresh();
 
     const english = computed(() => englishVoices(voices.value));
-    const voice = computed(() => defaultVoice(voices.value));
+    const resolution = computed(() =>
+        resolveVoice(voices.value, voiceId.value),
+    );
+    const voice = computed(() => resolution.value.voice);
+    const fallbackNotice = computed(() => resolution.value.fallbackNotice);
+    const hasVoiceChoice = computed(() => voicesOfferChoice(voices.value));
     const available = computed(() => supported.value && voice.value !== null);
     const reason = computed(() => {
         if (!supported.value) {
@@ -77,6 +85,8 @@ export function useSpeechAvailability() {
         voices,
         englishVoices: english,
         voice,
+        fallbackNotice,
+        hasVoiceChoice,
         available,
         boundaries,
         settled,

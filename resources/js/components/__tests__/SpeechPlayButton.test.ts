@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import {
     afterEach,
     beforeEach,
@@ -8,6 +8,10 @@ import {
     vi,
 } from 'vite-plus/test';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
+import {
+    resetVoicePreference,
+    useVoicePreference,
+} from '@/composables/useVoicePreference';
 import { setSpeech } from '@/lib/speech';
 import type {
     SpeechHandlers,
@@ -19,10 +23,22 @@ import type {
 const infoToast = vi.fn();
 const errorToast = vi.fn();
 
+/** Every preference save the speed control sends. */
+const preferencePatches: { url: string; data: unknown }[] = [];
+
 vi.mock('vue-sonner', () => ({
     toast: {
         info: (...args: unknown[]) => infoToast(...args),
         error: (...args: unknown[]) => errorToast(...args),
+    },
+}));
+
+vi.mock('@inertiajs/vue3', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
+    router: {
+        patch: (url: string, data: unknown): void => {
+            preferencePatches.push({ url, data });
+        },
     },
 }));
 
@@ -150,6 +166,8 @@ beforeEach(() => {
     highlights.clear();
     infoToast.mockClear();
     errorToast.mockClear();
+    preferencePatches.length = 0;
+    resetVoicePreference();
     stubHighlightApi();
     Element.prototype.scrollIntoView = vi.fn();
     Range.prototype.getBoundingClientRect = () =>
@@ -173,6 +191,7 @@ afterEach(() => {
 
     mounted = [];
     setSpeech(null);
+    resetVoicePreference();
     document.body.innerHTML = '';
 });
 
@@ -335,7 +354,7 @@ describe('playing saved text', () => {
 
         expect(speech.stops).toBe(1);
         expect(highlights.has('speech-word')).toBe(false);
-        expect(wrapper.findAll('button')).toHaveLength(1);
+        expect(wrapper.findAll('button')).toHaveLength(2);
         expect(button(wrapper).attributes('aria-label')).toBe(
             'Read the answer aloud',
         );
@@ -361,7 +380,7 @@ describe('playing saved text', () => {
         await button(second).trigger('click');
 
         expect(speech.stops).toBeGreaterThanOrEqual(1);
-        expect(first.findAll('button')).toHaveLength(1);
+        expect(first.findAll('button')).toHaveLength(2);
         expect(button(first).attributes('aria-label')).toBe(
             'Read the answer aloud',
         );
@@ -393,5 +412,63 @@ describe('playing saved text', () => {
         expect(button(first).attributes('aria-label')).toBe(
             'Read the answer aloud',
         );
+    });
+});
+
+describe('choosing a reading speed beside the play button', () => {
+    it('speaks at the shared speed preference', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        useVoicePreference().sync({ voice_id: null, rate: 1.25 });
+        const wrapper = mountTarget('answer', 'Hello there.');
+
+        await button(wrapper).trigger('click');
+
+        expect(speech.spoken[0]?.rate).toBe(1.25);
+    });
+
+    it('opens the speed popup without starting playback', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there.');
+
+        await wrapper
+            .get('button[aria-label="Reading speed: 1×"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(speech.spoken).toHaveLength(0);
+        expect(document.body.textContent).toContain('Reading speed');
+        expect(document.body.textContent).toContain('0.75×');
+        expect(document.body.textContent).toContain('1.25×');
+    });
+
+    it('updates the shared speed and shows it on the trigger', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there.');
+
+        await wrapper
+            .get('button[aria-label="Reading speed: 1×"]')
+            .trigger('click');
+        await flushPromises();
+
+        const slower = [...document.querySelectorAll('button')].find(
+            (candidate) => candidate.textContent?.trim() === '1.25×',
+        );
+
+        expect(slower).toBeDefined();
+        slower?.click();
+        await flushPromises();
+
+        expect(preferencePatches).toHaveLength(1);
+        expect(preferencePatches[0]?.data).toEqual({
+            voice_id: null,
+            rate: 1.25,
+        });
+        expect(
+            wrapper.find('button[aria-label="Reading speed: 1.25×"]').exists(),
+        ).toBe(true);
+        expect(speech.spoken).toHaveLength(0);
     });
 });

@@ -20,6 +20,10 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            read_aloud: {
+                voice_id: string | null;
+                rate: number;
+            };
             [key: string]: unknown;
         };
     }

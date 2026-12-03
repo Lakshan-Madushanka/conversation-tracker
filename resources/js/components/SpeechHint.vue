@@ -12,7 +12,7 @@ import { useSpeechHint } from '@/lib/speech/hint';
  * dismissed. When read-aloud cannot work here, the same place says why in
  * plain words instead.
  */
-const { available, reason, settled } = useSpeechAvailability();
+const { available, fallbackNotice, reason, settled } = useSpeechAvailability();
 const { seen, dismiss } = useSpeechHint();
 </script>
 
@@ -20,27 +20,35 @@ const { seen, dismiss } = useSpeechHint();
     <div>
         <SpeechUnavailableNote v-if="settled && !available" :reason="reason" />
 
-        <div
-            v-else-if="available && !seen"
-            class="flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm"
-        >
-            <Volume2Icon
-                class="mt-0.5 size-4 shrink-0 text-primary"
-                aria-hidden="true"
+        <template v-else-if="available">
+            <SpeechUnavailableNote
+                v-if="fallbackNotice"
+                :reason="fallbackNotice"
+                class="mb-2"
             />
-            <p class="flex-1 text-muted-foreground">
-                Press a play button to hear saved text read aloud. The word
-                being spoken is highlighted as it goes.
-            </p>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Dismiss the read-aloud hint"
-                @click="dismiss"
+
+            <div
+                v-if="!seen"
+                class="flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm"
             >
-                <XIcon aria-hidden="true" />
-            </Button>
-        </div>
+                <Volume2Icon
+                    class="mt-0.5 size-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                />
+                <p class="flex-1 text-muted-foreground">
+                    Press a play button to hear saved text read aloud. The word
+                    being spoken is highlighted as it goes.
+                </p>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Dismiss the read-aloud hint"
+                    @click="dismiss"
+                >
+                    <XIcon aria-hidden="true" />
+                </Button>
+            </div>
+        </template>
     </div>
 </template>

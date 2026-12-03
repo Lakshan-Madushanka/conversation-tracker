@@ -3,6 +3,7 @@ import {
     computed,
     onBeforeUnmount,
     onMounted,
+    onUnmounted,
     reactive,
     ref,
     watch,
@@ -52,6 +53,7 @@ import {
     StepperTrigger,
 } from '@/components/ui/stepper';
 import FocusLayout from '@/layouts/FocusLayout.vue';
+import { clearEphemeralTakes } from '@/lib/recording';
 import type {
     CompletedSection,
     CurrentReviewItem,
@@ -414,6 +416,10 @@ onBeforeUnmount(() => {
     if (undoTimer !== undefined) {
         window.clearTimeout(undoTimer);
     }
+});
+
+onUnmounted(() => {
+    clearEphemeralTakes();
 });
 </script>
 

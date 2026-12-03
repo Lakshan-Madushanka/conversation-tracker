@@ -128,6 +128,15 @@ export function stopEphemeralPlayback(): void {
     activeAudio?.pause();
 }
 
+/**
+ * Forget every held take for this visit. Used when a review is left or
+ * finished, so no recording outlives the page that made it.
+ */
+export function clearEphemeralTakes(): void {
+    stopEphemeralPlayback();
+    takes.clear();
+}
+
 export type {
     RecordingAdapter,
     RecordingFailure,

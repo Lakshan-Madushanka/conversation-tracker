@@ -8,6 +8,7 @@ import {
     watch,
 } from 'vue';
 import { EyeIcon, ExternalLinkIcon, RotateCcwIcon } from '@lucide/vue';
+import AnswerComparison from '@/components/AnswerComparison.vue';
 import type { ReviewRating } from '@/components/RatingButtons.vue';
 import RatingButtons from '@/components/RatingButtons.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
@@ -62,6 +63,10 @@ function questionTarget(): HTMLElement | null {
 function naturalTarget(): HTMLElement | null {
     return naturalText.value;
 }
+
+const recordingStorageKey = computed(
+    () => `review:say-it-again:${props.card.item_identity}`,
+);
 
 /** An already-rated card opens with its answer showing. */
 const revealed = ref(props.rating !== null);
@@ -208,20 +213,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
             <div v-else class="space-y-4 rounded-lg border bg-muted/40 p-4">
                 <section aria-labelledby="say-it-again-natural">
-                    <div class="flex items-center justify-between gap-2">
-                        <h2
-                            id="say-it-again-natural"
-                            ref="naturalHeading"
-                            tabindex="-1"
-                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
-                        >
-                            Natural answer
-                        </h2>
-                        <SpeechPlayButton
-                            label="Read the natural answer aloud"
-                            :target="naturalTarget"
-                        />
-                    </div>
+                    <h2
+                        id="say-it-again-natural"
+                        ref="naturalHeading"
+                        tabindex="-1"
+                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase focus:outline-none"
+                    >
+                        Natural answer
+                    </h2>
                     <!-- The server reduces this to bold, italic, lists and
                         line breaks, so it is safe to show. -->
                     <div
@@ -230,6 +229,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                         v-html="props.card.natural_html"
                     />
                 </section>
+
+                <AnswerComparison
+                    label="Record your answer for this question"
+                    :storage-key="recordingStorageKey"
+                    :natural-answer-target="naturalTarget"
+                />
 
                 <p class="text-sm text-muted-foreground">
                     Compare it with what you said out loud. How close was it?

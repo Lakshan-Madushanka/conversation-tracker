@@ -17,6 +17,7 @@ import {
     wordRanges,
 } from '@/lib/speech';
 import { useSpeechAvailability } from '@/composables/useSpeechAvailability';
+import { useVoicePreference } from '@/composables/useVoicePreference';
 
 /** How long a supported browser may stay silent before the app says why. */
 const BOUNDARY_GRACE = 1500;
@@ -32,6 +33,7 @@ const BOUNDARY_GRACE = 1500;
 export function useSpeechPlayback(getElement: () => HTMLElement | null) {
     const speech = getSpeech();
     const { available, boundaries, reason, voice } = useSpeechAvailability();
+    const { rate } = useVoicePreference();
 
     const playing = ref(false);
     const paused = ref(false);
@@ -129,7 +131,7 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
             {
                 text: chunk.text,
                 voice: voice.value,
-                rate: 1,
+                rate: rate.value,
             },
             {
                 onStart: (): void => {

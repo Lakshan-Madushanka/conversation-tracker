@@ -52,3 +52,63 @@ export function englishVoices(voices: SpeechVoice[]): SpeechVoice[] {
 export function defaultVoice(voices: SpeechVoice[]): SpeechVoice | null {
     return englishVoices(voices)[0] ?? null;
 }
+
+/** The result of matching a saved preference against this device's voices. */
+export interface ResolvedVoice {
+    /** The voice playback should use, or null when the device has no English voice. */
+    voice: SpeechVoice | null;
+    /**
+     * A plain notice when the app could not use the learner's first choice.
+     * It is null when the chosen voice, or International English, is available.
+     */
+    fallbackNotice: string | null;
+}
+
+/**
+ * Resolve a saved voice id against the voices the device offers now.
+ *
+ * A voice that is still installed is used as chosen. A voice that has
+ * disappeared, or a device with no International English, falls back to the
+ * best English voice and returns a notice saying so.
+ */
+export function resolveVoice(
+    voices: SpeechVoice[],
+    preferredId: string | null,
+): ResolvedVoice {
+    const english = englishVoices(voices);
+
+    if (preferredId !== null) {
+        const chosen = english.find((voice) => voice.id === preferredId);
+
+        if (chosen !== undefined) {
+            return { voice: chosen, fallbackNotice: null };
+        }
+    }
+
+    const fallback = english[0] ?? null;
+
+    if (fallback === null) {
+        return { voice: null, fallbackNotice: null };
+    }
+
+    if (preferredId !== null) {
+        return {
+            voice: fallback,
+            fallbackNotice: `The voice you chose is not available on this device. Using ${fallback.name} instead.`,
+        };
+    }
+
+    if (isInternationalVoice(fallback)) {
+        return { voice: fallback, fallbackNotice: null };
+    }
+
+    return {
+        voice: fallback,
+        fallbackNotice: `International English is not available on this device. Using ${fallback.name} instead.`,
+    };
+}
+
+/** Whether the device offers more than one English voice worth choosing between. */
+export function hasVoiceChoice(voices: SpeechVoice[]): boolean {
+    return englishVoices(voices).length > 1;
+}

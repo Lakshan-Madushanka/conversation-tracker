@@ -1,12 +1,126 @@
-import { mount } from '@vue/test-utils';
-import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { flushPromises, mount } from '@vue/test-utils';
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import SayItAgainExercise from '@/components/review/SayItAgainExercise.vue';
+import {
+    clearEphemeralTakes,
+    setRecorder,
+    type RecordingAdapter,
+    type RecordingHandlers,
+} from '@/lib/recording';
+import { setSpeech } from '@/lib/speech';
+import type {
+    SpeechHandlers,
+    SpeechProvider,
+    SpeechRequest,
+    SpeechVoice,
+} from '@/lib/speech';
 import type { ReviewRating, SayItAgainCard } from '@/types';
+
+vi.mock('vue-sonner', () => ({
+    toast: { info: vi.fn(), error: vi.fn() },
+}));
+
+class FakeAudio {
+    onended: (() => void) | null = null;
+    onpause: (() => void) | null = null;
+
+    play(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    pause(): void {
+        this.onpause?.();
+    }
+}
 
 beforeAll(() => {
     // jsdom leaves scrolling out; the browser scrolls for real.
     Element.prototype.scrollIntoView = vi.fn();
 });
+
+const ENGLISH_VOICE: SpeechVoice = {
+    id: 'en-gb-standard',
+    name: 'English (International)',
+    lang: 'en-GB',
+    local: true,
+    default: true,
+};
+
+function fakeSpeech(
+    options: { supported?: boolean; boundaries?: boolean } = {},
+): SpeechProvider & {
+    spoken: SpeechRequest[];
+    stops: number;
+} {
+    const spoken: SpeechRequest[] = [];
+    const state = { stops: 0 };
+    const supported = options.supported ?? true;
+
+    return {
+        spoken,
+        get stops() {
+            return state.stops;
+        },
+        isSupported: () => supported,
+        supportsWordBoundaries: () => options.boundaries ?? true,
+        voices: () => (supported ? [ENGLISH_VOICE] : []),
+        speak(request: SpeechRequest, _handlers: SpeechHandlers): void {
+            spoken.push(request);
+        },
+        pause: vi.fn(),
+        resume: vi.fn(),
+        stop(): void {
+            state.stops += 1;
+        },
+        subscribe: () => () => {},
+    };
+}
+
+function fakeRecorder(
+    options: {
+        supported?: boolean;
+        secure?: boolean;
+        microphone?: boolean;
+    } = {},
+): RecordingAdapter & {
+    starts: { limit: number; handlers: RecordingHandlers }[];
+} {
+    const starts: { limit: number; handlers: RecordingHandlers }[] = [];
+    const state = { recording: false };
+
+    return {
+        starts,
+        isSupported: () => options.supported ?? true,
+        isSecureContext: () => options.secure ?? true,
+        hasMicrophone: () => options.microphone ?? true,
+        isRecording: () => state.recording,
+        start(limit: number, handlers: RecordingHandlers): void {
+            if (state.recording) {
+                return;
+            }
+
+            state.recording = true;
+            starts.push({ limit, handlers });
+        },
+        stop(): void {
+            if (!state.recording) {
+                return;
+            }
+
+            state.recording = false;
+            starts.at(-1)?.handlers.onStopped?.(new Blob(['take']));
+        },
+        permissionState: () => Promise.resolve('granted'),
+    };
+}
 
 function card(overrides: Partial<SayItAgainCard> = {}): SayItAgainCard {
     return {
@@ -44,6 +158,37 @@ function showButton(wrapper: ReturnType<typeof mountExercise>) {
         .find((button) => button.text().includes('Show natural answer'));
 }
 
+function labelled(wrapper: ReturnType<typeof mountExercise>, label: string) {
+    return wrapper.get(`button[aria-label="${label}"]`);
+}
+
+beforeEach(() => {
+    clearEphemeralTakes();
+    setSpeech(fakeSpeech());
+    setRecorder(fakeRecorder());
+
+    Object.defineProperty(window, 'Audio', {
+        configurable: true,
+        writable: true,
+        value: function FakeAudioConstructor(): FakeAudio {
+            return new FakeAudio();
+        },
+    });
+
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(
+        () => 'blob:memory-take',
+    );
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    clearEphemeralTakes();
+    setSpeech(null);
+    setRecorder(null);
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+});
+
 describe('opening the card', () => {
     it("shows the tutor's question with its formatting", () => {
         const wrapper = mountExercise();
@@ -77,6 +222,7 @@ describe('opening the card', () => {
                     ['Hard', 'Okay', 'Easy'].includes(button.text()),
                 ),
         ).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('Your recording');
 
         wrapper.unmount();
     });
@@ -147,6 +293,116 @@ describe('showing the natural answer', () => {
     });
 });
 
+describe('voice in say it again', () => {
+    it('offers recording and natural-answer playback after reveal', async () => {
+        const wrapper = mountExercise();
+
+        await showButton(wrapper)!.trigger('click');
+
+        expect(wrapper.text()).toContain('Your recording');
+        expect(wrapper.text()).toContain('Natural answer');
+        expect(
+            wrapper
+                .find(
+                    'button[aria-label="Record your answer for this question"]',
+                )
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .find('button[aria-label="Read the natural answer aloud"]')
+                .exists(),
+        ).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('can record, replay, and hear the natural answer before rating', async () => {
+        const recorder = fakeRecorder();
+        const speech = fakeSpeech();
+        setRecorder(recorder);
+        setSpeech(speech);
+
+        const wrapper = mountExercise();
+        await showButton(wrapper)!.trigger('click');
+
+        await labelled(wrapper, 'Record your answer for this question').trigger(
+            'click',
+        );
+        recorder.starts.at(-1)?.handlers.onStarted?.();
+        await flushPromises();
+        await labelled(
+            wrapper,
+            'Stop recording: Record your answer for this question',
+        ).trigger('click');
+        await flushPromises();
+
+        await labelled(
+            wrapper,
+            'Play your recording: Record your answer for this question',
+        ).trigger('click');
+        await labelled(wrapper, 'Read the natural answer aloud').trigger(
+            'click',
+        );
+
+        expect(recorder.starts).toHaveLength(1);
+        expect(speech.spoken[0]?.text).toBe('What made him leave so early?');
+
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Okay')!
+            .trigger('click');
+
+        expect(wrapper.emitted('rate')).toEqual([['okay']]);
+        expect(wrapper.text()).not.toMatch(/correct|incorrect/i);
+
+        wrapper.unmount();
+    });
+
+    it('keeps text-only rating working when recording is unavailable', async () => {
+        setRecorder(
+            fakeRecorder({
+                supported: false,
+                secure: false,
+                microphone: false,
+            }),
+        );
+
+        const wrapper = mountExercise();
+        await showButton(wrapper)!.trigger('click');
+
+        expect(wrapper.text()).not.toContain('Record');
+        expect(
+            wrapper
+                .find('button[aria-label="Read the natural answer aloud"]')
+                .exists(),
+        ).toBe(true);
+
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Hard')!
+            .trigger('click');
+
+        expect(wrapper.emitted('rate')).toEqual([['hard']]);
+
+        wrapper.unmount();
+    });
+
+    it('never records or plays before the learner acts', () => {
+        const recorder = fakeRecorder();
+        const speech = fakeSpeech();
+        setRecorder(recorder);
+        setSpeech(speech);
+
+        const wrapper = mountExercise();
+
+        expect(recorder.starts).toHaveLength(0);
+        expect(speech.spoken).toHaveLength(0);
+
+        wrapper.unmount();
+    });
+});
+
 describe('rating and the original session', () => {
     it('reports the rating the learner picks', async () => {
         const wrapper = mountExercise();
@@ -176,18 +432,6 @@ describe('rating and the original session', () => {
         expect(link.attributes('rel')).toContain('noopener');
         expect(link.text()).toContain('Open original session');
         expect(link.text()).toContain('(opens in a new tab)');
-
-        wrapper.unmount();
-    });
-
-    it('never offers recording or a microphone', async () => {
-        const wrapper = mountExercise();
-
-        await showButton(wrapper)!.trigger('click');
-
-        expect(wrapper.find('input, textarea').exists()).toBe(false);
-        expect(wrapper.text().toLowerCase()).not.toContain('record');
-        expect(wrapper.text().toLowerCase()).not.toContain('microphone');
 
         wrapper.unmount();
     });

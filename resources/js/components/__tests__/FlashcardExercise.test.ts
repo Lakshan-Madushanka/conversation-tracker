@@ -1,7 +1,51 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import FlashcardExercise from '@/components/review/FlashcardExercise.vue';
+import { setSpeech } from '@/lib/speech';
+import type {
+    SpeechHandlers,
+    SpeechProvider,
+    SpeechRequest,
+    SpeechVoice,
+} from '@/lib/speech';
 import type { FlashcardCard } from '@/types';
+
+vi.mock('vue-sonner', () => ({
+    toast: { info: vi.fn(), error: vi.fn() },
+}));
+
+const ENGLISH_VOICE: SpeechVoice = {
+    id: 'en-gb-standard',
+    name: 'English (International)',
+    lang: 'en-GB',
+    local: true,
+    default: true,
+};
+
+function fakeSpeech(): SpeechProvider & { spoken: SpeechRequest[] } {
+    const spoken: SpeechRequest[] = [];
+
+    return {
+        spoken,
+        isSupported: () => true,
+        supportsWordBoundaries: () => true,
+        voices: () => [ENGLISH_VOICE],
+        speak(request: SpeechRequest, _handlers: SpeechHandlers): void {
+            spoken.push(request);
+        },
+        pause: vi.fn(),
+        resume: vi.fn(),
+        stop: vi.fn(),
+        subscribe: () => () => {},
+    };
+}
 
 function card(overrides: Partial<FlashcardCard> = {}): FlashcardCard {
     return {
@@ -21,6 +65,7 @@ function card(overrides: Partial<FlashcardCard> = {}): FlashcardCard {
 
 function mountCard(overrides: Partial<FlashcardCard> = {}) {
     return mount(FlashcardExercise, {
+        attachTo: document.body,
         props: {
             card: card(overrides),
             rating: null,
@@ -30,6 +75,15 @@ function mountCard(overrides: Partial<FlashcardCard> = {}) {
         },
     });
 }
+
+beforeEach(() => {
+    setSpeech(fakeSpeech());
+});
+
+afterEach(() => {
+    setSpeech(null);
+    document.body.innerHTML = '';
+});
 
 describe('a notebook flashcard', () => {
     it('shows the words from its own notebook', async () => {
@@ -85,6 +139,25 @@ describe('a notebook flashcard', () => {
         expect(link.attributes('href')).toBe(
             '/sessions/9?question=1&field=entry',
         );
+
+        wrapper.unmount();
+    });
+});
+
+describe('voice on a flashcard', () => {
+    it('can hear the shown face without revealing the answer', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+
+        const wrapper = mountCard();
+
+        const play = wrapper.get('button[aria-label="Read this card aloud"]');
+        await play.trigger('click');
+
+        expect(speech.spoken).toHaveLength(1);
+        expect(speech.spoken[0]?.text).toContain('spatula');
+        expect(wrapper.text()).not.toContain('a flat tool for lifting food');
+        expect(wrapper.text()).toContain('Show answer');
 
         wrapper.unmount();
     });

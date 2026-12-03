@@ -10,6 +10,7 @@ import {
     storeEphemeralTake,
     type RecordingFailure,
 } from '@/lib/recording';
+import { stopActiveSpeech } from '@/lib/speech';
 
 const EXPLANATIONS: Record<RecordingFailure, string> = {
     denied:
@@ -113,6 +114,7 @@ export function useAnswerRecording(options: {
         return {
             onStarted: (): void => {
                 stopEphemeralPlayback();
+                stopActiveSpeech();
                 elapsedSeconds.value = 0;
                 phase.value = 'recording';
                 explanation.value = '';
@@ -186,6 +188,9 @@ export function useAnswerRecording(options: {
         if (blob === null) {
             return;
         }
+
+        // Only one thing is audible on the page, so any reading stops first.
+        stopActiveSpeech();
 
         audio = playEphemeralTake(blob, (): void => {
             if (phase.value === 'playing') {

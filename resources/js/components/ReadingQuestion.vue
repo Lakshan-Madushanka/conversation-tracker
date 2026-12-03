@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ChevronDownIcon } from '@lucide/vue';
-import AnswerRecorder from '@/components/AnswerRecorder.vue';
+import AnswerComparison from '@/components/AnswerComparison.vue';
 import SectionLabel from '@/components/SectionLabel.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import {
@@ -93,6 +93,32 @@ function partsHaveContent(entry: ReadingEntry): boolean {
     return entry.details.length > 0;
 }
 
+/**
+ * The saved natural version to speak beside the recording, when the question
+ * holds one. The target is the same element the natural-version section shows,
+ * so the comparison reads exactly that saved text.
+ */
+const naturalAnswerTarget = computed<(() => HTMLElement | null) | undefined>(
+    () => {
+        const section = props.sections.find(
+            (candidate) => candidate.type === 'natural_version',
+        );
+        const entry = section?.entries[0];
+
+        if (
+            section === undefined ||
+            entry === undefined ||
+            !entryHasText(entry)
+        ) {
+            return undefined;
+        }
+
+        const id = `${entryKey(section, 0)}-text`;
+
+        return () => document.getElementById(id);
+    },
+);
+
 /** Reading pages drop "(optional)": the reader is past the question. */
 function friendlyLabel(label: string): string {
     return label.replace(/\s*\(optional\)$/u, '');
@@ -179,10 +205,11 @@ function detailSpeechTarget(
                     data-speech-text
                     v-html="props.question.answer_html"
                 ></div>
-                <AnswerRecorder
+                <AnswerComparison
                     class="mt-2"
                     label="Record an answer to this question"
                     :storage-key="`answer-recorder-reading-${props.question.position}`"
+                    :natural-answer-target="naturalAnswerTarget"
                 />
             </div>
 

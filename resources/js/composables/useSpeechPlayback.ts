@@ -1,7 +1,11 @@
 import { onBeforeUnmount, ref } from 'vue';
+import { stopEphemeralPlayback } from '@/lib/recording';
 import {
+    beginActiveSpeech,
     clearPaintedWord,
+    endActiveSpeech,
     getSpeech,
+    isActiveSpeech,
     paintWord,
     projectText,
     revealRange,
@@ -13,14 +17,6 @@ import {
     wordRanges,
 } from '@/lib/speech';
 import { useSpeechAvailability } from '@/composables/useSpeechAvailability';
-
-/**
- * The one item allowed to speak at a time, across the whole page.
- *
- * A new play stops the previous item first, so a learner can never end up
- * hearing two answers at once.
- */
-let activeStop: (() => void) | null = null;
 
 /** How long a supported browser may stay silent before the app says why. */
 const BOUNDARY_GRACE = 1500;
@@ -59,19 +55,16 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
         clearPaintedWord();
         playing.value = false;
         paused.value = false;
-
-        if (activeStop === stop) {
-            activeStop = null;
-        }
+        endActiveSpeech(stop);
     }
 
     /** Stop this reading. An item that is not the active one does nothing. */
     function stop(): void {
-        if (activeStop === stop) {
+        if (isActiveSpeech(stop)) {
             session += 1;
             clearBoundaryTimer();
             speech.stop();
-            activeStop = null;
+            endActiveSpeech(stop);
         }
 
         clearPaintedWord();
@@ -223,11 +216,13 @@ export function useSpeechPlayback(getElement: () => HTMLElement | null) {
             return;
         }
 
-        activeStop?.();
+        // Only one thing is audible on the page, so any of the learner's own
+        // recording stops before the voice starts.
+        stopEphemeralPlayback();
+        beginActiveSpeech(stop);
 
         session += 1;
         const token = session;
-        activeStop = stop;
         playing.value = true;
         paused.value = false;
 

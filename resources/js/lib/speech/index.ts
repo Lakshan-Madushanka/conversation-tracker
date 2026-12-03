@@ -20,6 +20,38 @@ export function getSpeech(): SpeechProvider {
 }
 
 /**
+ * The one reading allowed to speak at a time, across the whole page.
+ *
+ * A new reading stops the previous one first, so a learner can never end up
+ * hearing two things at once. The slot is shared with the recording controls,
+ * which call `stopActiveSpeech()` before their own audio starts.
+ */
+let activeStop: (() => void) | null = null;
+
+/** Claim the single speaking slot; the reading holding it stops first. */
+export function beginActiveSpeech(stop: () => void): void {
+    activeStop?.();
+    activeStop = stop;
+}
+
+/** Whether this reading is the one holding the speaking slot. */
+export function isActiveSpeech(stop: () => void): boolean {
+    return activeStop === stop;
+}
+
+/** Release the slot when this reading finishes or stops. */
+export function endActiveSpeech(stop: () => void): void {
+    if (activeStop === stop) {
+        activeStop = null;
+    }
+}
+
+/** Stop the reading currently holding the slot, if any. */
+export function stopActiveSpeech(): void {
+    activeStop?.();
+}
+
+/**
  * Replace the provider, for a test double or a future speech source. Stops
  * whatever was speaking so a swap can never leave two voices running.
  */

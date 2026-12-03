@@ -5,11 +5,13 @@ import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import SessionMenu from '@/components/SessionMenu.vue';
 import SessionDeleteDialog from '@/components/SessionDeleteDialog.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { shortDate } from '@/lib/format';
 import {
     deleteSessionPermanently,
     fetchDeletePreview,
 } from '@/lib/session-delete';
+import { setSpeech, type SpeechProvider } from '@/lib/speech';
 import Show from '@/pages/sessions/Show.vue';
 import {
     edit as sessionsEdit,
@@ -151,6 +153,28 @@ function showButton(wrapper: ReturnType<typeof mountShow>, text: string) {
         .find((button) => button.text().includes(text));
 }
 
+/** A read-aloud provider that is always available, for placement checks. */
+function englishSpeech(): SpeechProvider {
+    return {
+        isSupported: () => true,
+        supportsWordBoundaries: () => true,
+        voices: () => [
+            {
+                id: 'en-gb-standard',
+                name: 'English (International)',
+                lang: 'en-GB',
+                local: true,
+                default: true,
+            },
+        ],
+        speak: vi.fn(),
+        pause: vi.fn(),
+        resume: vi.fn(),
+        stop: vi.fn(),
+        subscribe: () => () => {},
+    };
+}
+
 /** The card of one entry, opened by pressing the words it leads with. */
 function entryButton(
     wrapper: ReturnType<typeof mountShow>,
@@ -164,6 +188,7 @@ function entryButton(
 afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    setSpeech(null);
     window.sessionStorage.clear();
     window.history.replaceState(null, '', '/');
 });
@@ -464,6 +489,54 @@ describe('reading entries as cards with the editor columns', () => {
         const wrapper = mountShow();
 
         expect(wrapper.text()).not.toContain('optional');
+    });
+});
+
+describe('comparing an answer with its natural version', () => {
+    function withNaturalVersion(): PracticeSessionData {
+        return session({
+            questions: [
+                questionAt(1, {
+                    feedback: {
+                        natural_version:
+                            '<p>I would like <strong>soup</strong>.</p>',
+                    },
+                }),
+            ],
+        });
+    }
+
+    it('puts the recording and the natural answer side by side', async () => {
+        setSpeech(englishSpeech());
+
+        const wrapper = mount(Show, {
+            attachTo: document.body,
+            props: { session: withNaturalVersion() },
+        });
+        await nextTick();
+
+        expect(wrapper.text()).toContain('Your recording');
+        expect(wrapper.text()).toContain('Natural answer');
+
+        const natural = wrapper
+            .findAllComponents(SpeechPlayButton)
+            .find(
+                (button) =>
+                    button.props('label') === 'Read the natural answer aloud',
+            );
+        const target = (
+            natural?.props('target') as (() => HTMLElement | null) | undefined
+        )?.();
+
+        expect(target?.textContent).toContain('I would like soup.');
+
+        wrapper.unmount();
+    });
+
+    it('leaves the plain recorder when the answer has no natural version', () => {
+        const wrapper = mountShow();
+
+        expect(wrapper.text()).not.toContain('Natural answer');
     });
 });
 

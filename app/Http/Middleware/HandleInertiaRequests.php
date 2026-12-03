@@ -2,11 +2,16 @@
 
 namespace App\Http\Middleware;
 
+use App\Queries\ReadAloudPreferenceStatus;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(
+        private readonly ReadAloudPreferenceStatus $readAloudPreference,
+    ) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -41,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'read_aloud' => $this->readAloudPreference->current(...),
         ];
     }
 }

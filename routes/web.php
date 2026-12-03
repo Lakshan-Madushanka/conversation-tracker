@@ -14,6 +14,7 @@ use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NotebooksController;
 use App\Http\Controllers\PracticeSessionController;
 use App\Http\Controllers\ProgressController;
+use App\Http\Controllers\ReadAloudPreferenceController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
 use App\Http\Controllers\StoredDatabaseBackupController;
@@ -198,6 +199,8 @@ Route::get('/review/{review}/results', [ReviewController::class, 'results'])->na
 Route::get('/progress', ProgressController::class)->name('progress.index');
 
 Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
+Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
+    ->name('settings.readAloud.update');
 Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
 // The export screen and the workbook it hands over. A download is posted, not

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { ChevronDownIcon } from '@lucide/vue';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import SectionLabel from '@/components/SectionLabel.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import {
@@ -178,6 +179,11 @@ function detailSpeechTarget(
                     data-speech-text
                     v-html="props.question.answer_html"
                 ></div>
+                <AnswerRecorder
+                    class="mt-2"
+                    label="Record an answer to this question"
+                    :storage-key="`answer-recorder-reading-${props.question.position}`"
+                />
             </div>
 
             <div

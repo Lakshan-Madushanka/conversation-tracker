@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Trash2Icon } from '@lucide/vue';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import { Button } from '@/components/ui/button';
@@ -103,6 +104,10 @@ function focusEntryId(boxType: FeedbackType): string | null {
                 >
                     {{ props.answerError }}
                 </p>
+                <AnswerRecorder
+                    :label="`Record an answer to question ${props.number}`"
+                    :storage-key="`answer-recorder-${props.uid}`"
+                />
             </div>
 
             <div class="space-y-1.5">

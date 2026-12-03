@@ -1,9 +1,29 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import { emptyFeedbackValues, feedbackBoxes } from '@/lib/feedback';
+import { setRecorder, type RecordingHandlers } from '@/lib/recording';
 import { newVocabularyEntry } from '@/lib/vocabulary';
+
+/** The card asks for the microphone only through this double. */
+function fakeRecorderStarts() {
+    const starts: { limit: number; handlers: RecordingHandlers }[] = [];
+
+    setRecorder({
+        isSupported: () => true,
+        isSecureContext: () => true,
+        hasMicrophone: () => true,
+        isRecording: () => false,
+        start: (limit, handlers) => {
+            starts.push({ limit, handlers });
+        },
+        stop: () => {},
+        permissionState: () => Promise.resolve('prompt'),
+    });
+
+    return starts;
+}
 
 /**
  * Each feedback box takes a whole row. That keeps the layout simple and means
@@ -113,5 +133,46 @@ describe('overall feedback', () => {
         expect(alert.text()).toBe(
             'This overall feedback is too long to save at once.',
         );
+    });
+});
+
+describe('recording an answer', () => {
+    afterEach(() => {
+        setRecorder(null);
+        document.body.innerHTML = '';
+        vi.restoreAllMocks();
+    });
+
+    it('offers a record action beside the answer', () => {
+        const starts = fakeRecorderStarts();
+        const wrapper = mountCard();
+
+        const button = wrapper.find(
+            'button[aria-label="Record an answer to question 1"]',
+        );
+
+        expect(button.exists()).toBe(true);
+        expect(starts).toHaveLength(0);
+    });
+
+    it('touches nothing saved: recording asks the microphone and writes no answer', async () => {
+        const starts = fakeRecorderStarts();
+        const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValue(new Response());
+        const wrapper = mountCard();
+
+        await wrapper
+            .get('button[aria-label="Record an answer to question 1"]')
+            .trigger('click');
+
+        expect(starts).toHaveLength(1);
+        // Recording moves no saved field: the card emits no content update.
+        expect(
+            Object.keys(wrapper.emitted()).filter((event) =>
+                event.startsWith('update:'),
+            ),
+        ).toEqual([]);
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 });

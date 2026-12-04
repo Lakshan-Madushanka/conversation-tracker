@@ -921,7 +921,7 @@ onBeforeUnmount(() => {
             </template>
         </PageHeader>
 
-        <SpeechHint class="mb-4" />
+        <SpeechHint class="mb-4" :has-content="attempts.length > 0" />
 
         <Alert v-if="props.attempt_error" class="mb-6" role="alert">
             <TriangleAlertIcon aria-hidden="true" />

@@ -120,7 +120,12 @@ function countsLabel(section: ReviewResultsSection): string {
             </template>
         </PageHeader>
 
-        <SpeechHint class="mb-4" />
+        <SpeechHint
+            class="mb-4"
+            :has-content="
+                props.sections.some((section) => section.items.length > 0)
+            "
+        />
 
         <Card class="mb-6">
             <CardHeader>

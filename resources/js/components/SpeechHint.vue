@@ -10,14 +10,23 @@ import { useSpeechHint } from '@/lib/speech/hint';
  *
  * It explains the play buttons without starting any audio, and can be
  * dismissed. When read-aloud cannot work here, the same place says why in
- * plain words instead.
+ * plain words instead. A page with nothing to read shows neither, so the hint
+ * never promises a control that is not there.
  */
+withDefaults(
+    defineProps<{
+        /** Whether this page currently shows any saved text worth reading. */
+        hasContent?: boolean;
+    }>(),
+    { hasContent: true },
+);
+
 const { available, fallbackNotice, reason, settled } = useSpeechAvailability();
 const { seen, dismiss } = useSpeechHint();
 </script>
 
 <template>
-    <div>
+    <div v-if="hasContent">
         <SpeechUnavailableNote v-if="settled && !available" :reason="reason" />
 
         <template v-else-if="available">
@@ -43,6 +52,7 @@ const { seen, dismiss } = useSpeechHint();
                     type="button"
                     variant="ghost"
                     size="icon-xs"
+                    class="min-h-11 min-w-11 md:min-h-6 md:min-w-6"
                     aria-label="Dismiss the read-aloud hint"
                     @click="dismiss"
                 >

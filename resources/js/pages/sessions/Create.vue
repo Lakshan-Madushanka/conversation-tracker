@@ -71,6 +71,7 @@ import {
     revealSearchTarget,
     type SearchTarget,
 } from '@/lib/search-target';
+import { clearEphemeralTakes } from '@/lib/recording';
 import { savePracticeSession } from '@/lib/session-autosave';
 import { restoreSession } from '@/lib/session-archive';
 import { discardSession, finishSession } from '@/lib/session-finish';
@@ -376,7 +377,10 @@ let discarding = false;
 // Leaving the editor (for example, tapping a link in the app) should not drop
 // unsaved work: send a last best-effort save on the way out. A session being
 // thrown away is the one thing that must not be saved again on the way out.
+// The visit-only recordings are dropped either way.
 onBeforeUnmount(() => {
+    clearEphemeralTakes();
+
     if (discarding) {
         return;
     }

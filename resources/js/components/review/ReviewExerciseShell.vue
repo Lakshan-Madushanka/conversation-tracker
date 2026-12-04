@@ -178,6 +178,14 @@ const currentKey = computed(() =>
     props.current === null ? '' : itemKey(props.current.card),
 );
 
+/** Whether this step shows any saved text a voice could read. */
+const speechHasContent = computed(
+    () =>
+        !props.notFound &&
+        !props.finished &&
+        (props.current !== null || props.completedSection !== null),
+);
+
 const activeSectionKey = computed(
     () =>
         props.current?.step ??
@@ -439,7 +447,7 @@ onUnmounted(() => {
             </Alert>
         </div>
 
-        <SpeechHint class="mb-4" />
+        <SpeechHint class="mb-4" :has-content="speechHasContent" />
 
         <template #above>
             <section

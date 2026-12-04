@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { MicIcon, SquareIcon, Trash2Icon, Volume2Icon } from '@lucide/vue';
 import RecordingUnavailableNote from '@/components/RecordingUnavailableNote.vue';
 import { Button } from '@/components/ui/button';
@@ -52,18 +52,73 @@ const {
 
 const { available, reason, settled } = useRecordingAvailability();
 
+const root = ref<HTMLElement | null>(null);
 const announcement = ref('');
 
-watch(phase, (value) => {
-    const announcements: Record<typeof value, string> = {
-        idle: 'Recording discarded.',
-        requesting: 'Requesting microphone permission.',
-        recording: 'Recording.',
-        recorded: 'Recording stopped. Ready to play back.',
-        playing: 'Playing your recording.',
-    };
+/** The control that should hold focus in each phase. */
+const focusByPhase: Record<typeof phase.value, string> = {
+    idle: 'record',
+    requesting: 'record',
+    recording: 'stop',
+    recorded: 'play',
+    playing: 'stop-playback',
+};
 
-    announcement.value = announcements[value];
+function focusWasOnRecorderControl(): boolean {
+    const active = document.activeElement;
+
+    return (
+        active instanceof HTMLElement &&
+        root.value?.contains(active) === true &&
+        active.closest('[data-recorder-control]') !== null
+    );
+}
+
+async function focusForPhase(value: typeof phase.value): Promise<void> {
+    await nextTick();
+    root.value
+        ?.querySelector<HTMLElement>(
+            `[data-recorder-control="${focusByPhase[value]}"]`,
+        )
+        ?.focus();
+}
+
+function announcementFor(
+    value: typeof phase.value,
+    previous: typeof phase.value | undefined,
+): string {
+    if (value === 'recorded') {
+        return previous === 'playing'
+            ? 'Playback stopped.'
+            : 'Recording stopped. Ready to play back.';
+    }
+
+    if (value === 'idle') {
+        return 'Recording discarded.';
+    }
+
+    if (value === 'requesting') {
+        return 'Requesting microphone permission.';
+    }
+
+    if (value === 'recording') {
+        return 'Recording.';
+    }
+
+    return 'Playing your recording.';
+}
+
+watch(phase, (value, previous) => {
+    announcement.value = announcementFor(value, previous);
+
+    // Permission can take focus away while the button is disabled. When the
+    // microphone starts after asking, the stop button is put under focus.
+    const followsPermission =
+        previous === 'requesting' && value === 'recording';
+
+    if (followsPermission || focusWasOnRecorderControl()) {
+        void focusForPhase(value);
+    }
 });
 
 watch(explanation, (value) => {
@@ -74,7 +129,7 @@ watch(explanation, (value) => {
 </script>
 
 <template>
-    <div class="space-y-2">
+    <div ref="root" class="space-y-2">
         <RecordingUnavailableNote
             v-if="settled && !available"
             :reason="reason"
@@ -106,7 +161,8 @@ watch(explanation, (value) => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="gap-1.5"
+                    class="min-h-11 gap-1.5 md:min-h-7"
+                    data-recorder-control="record"
                     :disabled="phase === 'requesting'"
                     :aria-label="
                         phase === 'requesting'
@@ -125,7 +181,8 @@ watch(explanation, (value) => {
                     type="button"
                     variant="destructive"
                     size="sm"
-                    class="gap-1.5"
+                    class="min-h-11 gap-1.5 md:min-h-7"
+                    data-recorder-control="stop"
                     :aria-label="`Stop recording: ${props.label}`"
                     title="Stop recording"
                     @click="stopRecording"
@@ -139,7 +196,8 @@ watch(explanation, (value) => {
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="gap-1.5"
+                        class="min-h-11 gap-1.5 md:min-h-7"
+                        data-recorder-control="play"
                         :aria-label="`Play your recording: ${props.label}`"
                         title="Play your recording"
                         @click="play"
@@ -152,7 +210,8 @@ watch(explanation, (value) => {
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="gap-1.5"
+                        class="min-h-11 gap-1.5 md:min-h-7"
+                        data-recorder-control="rerecord"
                         :aria-label="`Record again: ${props.label}`"
                         title="Record again"
                         @click="start"
@@ -165,7 +224,8 @@ watch(explanation, (value) => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="gap-1.5 text-muted-foreground"
+                        class="min-h-11 gap-1.5 text-muted-foreground md:min-h-7"
+                        data-recorder-control="discard"
                         :aria-label="`Discard recording: ${props.label}`"
                         title="Discard recording"
                         @click="discard"
@@ -180,7 +240,8 @@ watch(explanation, (value) => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="gap-1.5"
+                    class="min-h-11 gap-1.5 md:min-h-7"
+                    data-recorder-control="stop-playback"
                     :aria-label="`Stop playback: ${props.label}`"
                     title="Stop playback"
                     @click="stopPlayback"
@@ -203,6 +264,8 @@ watch(explanation, (value) => {
                     type="button"
                     variant="destructive"
                     size="sm"
+                    class="min-h-11 md:min-h-7"
+                    data-recorder-control="replace"
                     aria-label="Replace the existing recording and start a new one"
                     @click="confirmReplace"
                 >
@@ -213,6 +276,8 @@ watch(explanation, (value) => {
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11 md:min-h-7"
+                    data-recorder-control="keep"
                     aria-label="Keep the existing recording"
                     @click="cancelReplace"
                 >

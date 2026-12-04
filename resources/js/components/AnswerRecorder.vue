@@ -55,6 +55,9 @@ const { available, reason, settled } = useRecordingAvailability();
 const root = ref<HTMLElement | null>(null);
 const announcement = ref('');
 
+/** Whether the permission request began from the record control. */
+let permissionStartedFromRecord = false;
+
 /** The control that should hold focus in each phase. */
 const focusByPhase: Record<typeof phase.value, string> = {
     idle: 'record',
@@ -72,6 +75,15 @@ function focusWasOnRecorderControl(): boolean {
         root.value?.contains(active) === true &&
         active.closest('[data-recorder-control]') !== null
     );
+}
+
+/** Remember who started the microphone request before its button disables. */
+function startRecording(): void {
+    permissionStartedFromRecord =
+        document.activeElement instanceof HTMLElement &&
+        root.value?.contains(document.activeElement) === true;
+
+    start();
 }
 
 async function focusForPhase(value: typeof phase.value): Promise<void> {
@@ -116,7 +128,19 @@ watch(phase, (value, previous) => {
     const followsPermission =
         previous === 'requesting' && value === 'recording';
 
-    if (followsPermission || focusWasOnRecorderControl()) {
+    // A refused prompt leaves the page in focus, so put the learner back on
+    // the record button rather than at the top of the document.
+    const permissionWasRefused =
+        previous === 'requesting' &&
+        value === 'idle' &&
+        permissionStartedFromRecord &&
+        document.activeElement === document.body;
+
+    if (
+        followsPermission ||
+        permissionWasRefused ||
+        focusWasOnRecorderControl()
+    ) {
         void focusForPhase(value);
     }
 });
@@ -170,7 +194,7 @@ watch(explanation, (value) => {
                             : props.label
                     "
                     :title="props.label"
-                    @click="start"
+                    @click="startRecording"
                 >
                     <MicIcon class="size-4" aria-hidden="true" />
                     {{ phase === 'requesting' ? 'Waiting…' : 'Record' }}

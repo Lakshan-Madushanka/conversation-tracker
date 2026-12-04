@@ -354,6 +354,29 @@ describe('recording an answer', () => {
         expect(wrapper.find('[role="alert"], [aria-live]').exists()).toBe(true);
     });
 
+    it('returns focus to record when permission is refused', async () => {
+        const recorder = fakeRecorder({ permission: 'denied' });
+        setRecorder(recorder);
+        const wrapper = mountRecorder();
+
+        const record = labelled(wrapper, 'Record an answer to question 1');
+        (record.element as HTMLElement).focus();
+        await record.trigger('click');
+
+        // Disabling the "Requesting…" button drops focus to the page, as
+        // Chrome does while the permission prompt is open.
+        document.body.tabIndex = -1;
+        document.body.focus();
+        expect(document.activeElement).toBe(document.body);
+
+        recorder.last()?.handlers.onError?.('denied');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            labelled(wrapper, 'Record an answer to question 1').element,
+        );
+    });
+
     it('explains an insecure page and a missing microphone without a dead button', async () => {
         setRecorder(fakeRecorder({ secure: false }));
 

@@ -52,7 +52,7 @@ function choose(next: number): void {
                 type="button"
                 :variant="props.variant"
                 size="xs"
-                class="min-w-11 justify-center text-muted-foreground tabular-nums"
+                class="min-h-11 min-w-11 justify-center text-muted-foreground tabular-nums md:min-h-6"
                 :aria-label="`Reading speed: ${currentLabel}`"
                 :title="`Reading speed: ${currentLabel}`"
             >

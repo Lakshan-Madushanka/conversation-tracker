@@ -415,6 +415,49 @@ describe('playing saved text', () => {
     });
 });
 
+describe('keeping focus on the control in hand', () => {
+    it('moves focus to pause when play becomes pause, and back to play on stop', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there.');
+
+        const play = button(wrapper);
+        (play.element as HTMLElement).focus();
+        await play.trigger('click');
+        await flushPromises();
+
+        const pause = labelled(wrapper, 'Pause reading: Read the answer aloud');
+        expect(document.activeElement).toBe(pause.element);
+
+        await labelled(wrapper, 'Stop reading: Read the answer aloud').trigger(
+            'click',
+        );
+        await flushPromises();
+
+        expect(document.activeElement).toBe(button(wrapper).element);
+        expect(button(wrapper).attributes('aria-label')).toBe(
+            'Read the answer aloud',
+        );
+    });
+
+    it('returns focus to play when a reading ends on its own', async () => {
+        const speech = fakeSpeech();
+        setSpeech(speech);
+        const wrapper = mountTarget('answer', 'Hello there.');
+
+        await button(wrapper).trigger('click');
+        (
+            labelled(wrapper, 'Pause reading: Read the answer aloud')
+                .element as HTMLElement
+        ).focus();
+
+        speech.handlers[0]?.onEnd?.();
+        await flushPromises();
+
+        expect(document.activeElement).toBe(button(wrapper).element);
+    });
+});
+
 describe('choosing a reading speed beside the play button', () => {
     it('speaks at the shared speed preference', async () => {
         const speech = fakeSpeech();

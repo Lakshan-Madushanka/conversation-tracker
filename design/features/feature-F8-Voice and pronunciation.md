@@ -9,7 +9,7 @@ Voice and pronunciation gives the learner two optional aids while practising spo
 
 The text already saved in sessions, notebooks, and reviews remains the record of practice. Voice adds a listening and speaking aid; it does not replace, edit, or grade that text. The app still contains no AI: playback uses only the browser's built-in speech synthesis, starts only when the learner chooses to play, and never scores pronunciation.
 
-**Status:** future idea (⚪). This document is not part of the first version and is not evidence that any voice behaviour has been implemented. Its scope and priority are still open in the product spec.
+**Status:** implemented in stages through Step 6 (polish, accessibility and quality checks). Read-aloud, recording and replay, comparison, Review voice, and the voice and speed preferences are merged. Automated tests pass, and a live Chromium pass on Windows now verifies real read-aloud with installed voices, word highlighting, pause/resume/stop, focus and announcements, the voice and speed preferences round trip, the unavailable state, permission refusal, keyboard operation, dark/light contrast, no autoplay, and read-aloud with the app servers stopped. Still outstanding in the [Step 6 quality report](../quality-reports/quality-report-voice-and-pronunciation.md): a phone/touch viewport, a real screen reader, Firefox/Safari, real-microphone recording, and simultaneous tabs (the pass showed the browser stopping the first tab when a second starts speaking). Its scope and priority remain open in the product spec.
 
 ### Assumptions
 

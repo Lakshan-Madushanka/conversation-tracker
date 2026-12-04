@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArchiveIcon,
@@ -48,6 +48,7 @@ import {
     readingSections,
     type ReadingSection,
 } from '@/lib/reading';
+import { clearEphemeralTakes } from '@/lib/recording';
 import { isRichTextBlank, richTextPreview } from '@/lib/rich-text';
 import { questionDataHasContent } from '@/lib/feedback';
 import {
@@ -93,6 +94,10 @@ const reviewQuestions = ref<Set<number>>(new Set(props.reviewQuestionIds));
 
 /** The question whose add request is on its way, so only it waits. */
 const addingQuestionId = ref<number | null>(null);
+
+onBeforeUnmount(() => {
+    clearEphemeralTakes();
+});
 
 function isInReview(questionId: number): boolean {
     return reviewQuestions.value.has(questionId);
@@ -658,7 +663,7 @@ function itemHasMoved(): void {
                 <AlertDescription>{{ targetNotice }}</AlertDescription>
             </Alert>
 
-            <SpeechHint class="mb-6" />
+            <SpeechHint class="mb-6" :has-content="cards.length > 0" />
 
             <!-- Small tiles for what the session holds, matching the counts the
             editor shows when finishing. -->

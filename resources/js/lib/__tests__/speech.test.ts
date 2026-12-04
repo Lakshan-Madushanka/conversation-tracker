@@ -256,4 +256,14 @@ describe('projecting saved text onto the page', () => {
 
         expect(projection.text).toBe('Shown');
     });
+
+    it('speaks a fill-in-the-blank gap as "blank", not an underscore', () => {
+        const host = element(
+            '<p>I <span data-blank="">_</span> to school every day.</p>',
+        );
+        const projection = projectText(host);
+
+        expect(projection.text).toBe('I blank to school every day.');
+        expect(projection.rangeFor(2, 7)?.toString()).toBe('_');
+    });
 });

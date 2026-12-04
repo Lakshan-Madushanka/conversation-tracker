@@ -819,7 +819,7 @@ onBeforeUnmount(() => {
             description="Vocabulary, phrases, grammar notes and your common mistakes, gathered from every finished session and notebook."
         />
 
-        <SpeechHint class="mb-4" />
+        <SpeechHint class="mb-4" :has-content="total > 0" />
 
         <Alert v-if="activeReview !== null" class="mb-4">
             <InfoIcon aria-hidden="true" />

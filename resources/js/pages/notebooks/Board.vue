@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowLeftIcon,
@@ -79,6 +79,15 @@ const {
         };
     },
 });
+
+/** Whether the board currently holds any saved words a voice could read. */
+const speechHasContent = computed(
+    () =>
+        !isRichTextBlank(description.value) ||
+        feedback.value.vocabulary.some((entry) => entry.text.trim() !== '') ||
+        feedback.value.phrase.some((entry) => entry.text.trim() !== '') ||
+        feedback.value.grammar_note.some((note) => !isRichTextBlank(note.html)),
+);
 
 /** The delete warning, and where to go once the notebook is gone. */
 const deleteOpen = ref(false);
@@ -242,7 +251,7 @@ async function prepareReview(): Promise<void> {
             </div>
         </div>
 
-        <SpeechHint class="mb-4" />
+        <SpeechHint class="mb-4" :has-content="speechHasContent" />
 
         <div
             v-if="targetNotice"

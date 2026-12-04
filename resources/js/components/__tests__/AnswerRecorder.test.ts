@@ -238,6 +238,58 @@ describe('recording an answer', () => {
         ).toBe(true);
     });
 
+    it('says playback stopped, not recording stopped, when playback ends', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        const wrapper = mountRecorder();
+
+        await recordFullTake(wrapper, recorder);
+        await labelled(
+            wrapper,
+            'Play your recording: Record an answer to question 1',
+        ).trigger('click');
+        await flushPromises();
+
+        await labelled(
+            wrapper,
+            'Stop playback: Record an answer to question 1',
+        ).trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('span.sr-only[aria-live="polite"]').text()).toBe(
+            'Playback stopped.',
+        );
+    });
+
+    it('keeps focus on the replacement control as the phase changes', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        const wrapper = mountRecorder();
+
+        const record = labelled(wrapper, 'Record an answer to question 1');
+        (record.element as HTMLElement).focus();
+        await record.trigger('click');
+
+        recorder.last()?.handlers.onStarted?.();
+        await flushPromises();
+
+        const stop = labelled(
+            wrapper,
+            'Stop recording: Record an answer to question 1',
+        );
+        expect(document.activeElement).toBe(stop.element);
+
+        await stop.trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            labelled(
+                wrapper,
+                'Play your recording: Record an answer to question 1',
+            ).element,
+        );
+    });
+
     it('shows the time limit as a visible countdown', async () => {
         const recorder = fakeRecorder();
         setRecorder(recorder);
@@ -300,6 +352,29 @@ describe('recording an answer', () => {
         );
         expect(exists(wrapper, 'Record an answer to question 1')).toBe(true);
         expect(wrapper.find('[role="alert"], [aria-live]').exists()).toBe(true);
+    });
+
+    it('returns focus to record when permission is refused', async () => {
+        const recorder = fakeRecorder({ permission: 'denied' });
+        setRecorder(recorder);
+        const wrapper = mountRecorder();
+
+        const record = labelled(wrapper, 'Record an answer to question 1');
+        (record.element as HTMLElement).focus();
+        await record.trigger('click');
+
+        // Disabling the "Requesting…" button drops focus to the page, as
+        // Chrome does while the permission prompt is open.
+        document.body.tabIndex = -1;
+        document.body.focus();
+        expect(document.activeElement).toBe(document.body);
+
+        recorder.last()?.handlers.onError?.('denied');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            labelled(wrapper, 'Record an answer to question 1').element,
+        );
     });
 
     it('explains an insecure page and a missing microphone without a dead button', async () => {

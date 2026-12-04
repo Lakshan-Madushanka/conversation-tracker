@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { PauseIcon, PlayIcon, SquareIcon, Volume2Icon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -53,10 +53,46 @@ const {
     highlightUnavailable,
 } = useSpeechPlayback(() => props.target());
 
+const root = ref<HTMLElement | null>(null);
 const announcement = ref('');
+
+/** Move focus to the control that replaced the one just used. */
+async function focusControl(name: 'play' | 'pause' | 'stop'): Promise<void> {
+    await nextTick();
+    root.value
+        ?.querySelector<HTMLElement>(`[data-speech-control="${name}"]`)
+        ?.focus();
+}
+
+/** Whether focus was on one of this item's playback controls. */
+function focusWasOnPlaybackControl(): boolean {
+    const active = document.activeElement;
+
+    return (
+        active instanceof HTMLElement &&
+        root.value?.contains(active) === true &&
+        active.closest('[data-speech-control]') !== null
+    );
+}
+
+async function startReading(): Promise<void> {
+    play();
+    await focusControl('pause');
+}
+
+async function stopReading(): Promise<void> {
+    stop();
+    await focusControl('play');
+}
 
 watch(playing, (value) => {
     announcement.value = value ? 'Reading aloud.' : 'Reading stopped.';
+
+    // A reading can end on its own, not only from the stop button. If the
+    // control under focus is about to disappear, put focus on the play button.
+    if (!value && focusWasOnPlaybackControl()) {
+        void focusControl('play');
+    }
 });
 
 watch(paused, (value) => {
@@ -69,28 +105,28 @@ watch(paused, (value) => {
 
 watch(highlightUnavailable, (value) => {
     if (value && playing.value) {
-        const notice = 'Reading without synchronized word highlighting.';
-
-        announcement.value = notice;
-        toast.info(notice);
+        // The toast is announced by the toast region, so the live region here
+        // stays quiet rather than saying the same thing twice.
+        toast.info('Reading without synchronized word highlighting.');
     }
 });
 
 watch(message, (value) => {
     if (value !== '') {
-        announcement.value = value;
         toast.error(value);
     }
 });
 </script>
 
 <template>
-    <span class="inline-flex flex-wrap items-center gap-2">
+    <span ref="root" class="inline-flex flex-wrap items-center gap-2">
         <template v-if="playing">
             <Button
                 type="button"
                 :variant="props.variant"
                 :size="props.size"
+                class="min-h-11 min-w-11 md:min-h-7 md:min-w-7"
+                data-speech-control="pause"
                 :aria-label="
                     paused
                         ? `Resume reading: ${props.label}`
@@ -107,9 +143,11 @@ watch(message, (value) => {
                 type="button"
                 :variant="props.variant"
                 :size="props.size"
+                class="min-h-11 min-w-11 md:min-h-7 md:min-w-7"
+                data-speech-control="stop"
                 :aria-label="`Stop reading: ${props.label}`"
                 title="Stop reading"
-                @click="stop"
+                @click="stopReading"
             >
                 <SquareIcon aria-hidden="true" />
             </Button>
@@ -120,9 +158,11 @@ watch(message, (value) => {
             type="button"
             :variant="props.variant"
             :size="props.size"
+            class="min-h-11 min-w-11 md:min-h-7 md:min-w-7"
+            data-speech-control="play"
             :aria-label="props.label"
             :title="props.label"
-            @click="play"
+            @click="startReading"
         >
             <Volume2Icon aria-hidden="true" />
         </Button>

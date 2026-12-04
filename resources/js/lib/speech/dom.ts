@@ -95,6 +95,38 @@ export function projectText(element: HTMLElement): TextProjection {
         lastWasSpace = true;
     }
 
+    function firstTextNode(element: HTMLElement): Text | null {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+
+        return walker.nextNode() as Text | null;
+    }
+
+    /**
+     * A gap in a fill-in-the-blank sentence is written as an underscore, which
+     * a voice would either skip or read oddly. It is spoken as "blank".
+     */
+    function pushBlank(element: HTMLElement): void {
+        const text = firstTextNode(element);
+
+        if (text === null) {
+            return;
+        }
+
+        const source: CharSource = { node: text, offset: 0 };
+
+        if (pendingSpace) {
+            pushSpace(source);
+            pendingSpace = false;
+        }
+
+        for (const character of 'blank') {
+            characters.push(character);
+            sources.push(source);
+        }
+
+        lastWasSpace = false;
+    }
+
     function visit(node: Node): void {
         if (node.nodeType === Node.TEXT_NODE) {
             const text = node as Text;
@@ -136,6 +168,12 @@ export function projectText(element: HTMLElement): TextProjection {
             element.tagName === 'STYLE' ||
             element.tagName === 'NOSCRIPT'
         ) {
+            return;
+        }
+
+        if (element.hasAttribute('data-blank')) {
+            pushBlank(element);
+
             return;
         }
 

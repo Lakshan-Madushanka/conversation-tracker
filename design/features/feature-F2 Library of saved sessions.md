@@ -8,7 +8,7 @@ Practice is only useful if it can be found again. The Library turns a growing pi
 
 ### Assumptions
 
-- The app is for **one learner** (personal use). Everything in the Library belongs to that learner.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - The **Practice sessions** feature already exists. Sessions have a topic, a session date, questions, feedback entries, and a status of **finished** or **unfinished**. Counts of questions, words, phrases, mistakes, and grammar notes are available for each session.
 - A **reading page** already exists for a saved session, with an Edit button. Finished sessions open there, and unfinished sessions open directly in the editor (from Practice sessions, Step 6).
 - The Home screen already shows a "Continue where you left off" card (unfinished sessions) and a small "Recent sessions" list (finished sessions). The Library does not replace them. It is the complete view behind them.

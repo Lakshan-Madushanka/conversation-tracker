@@ -8,7 +8,7 @@ This feature has to be fast and low-effort. If recording a session feels like a 
 
 ### Assumptions
 
-- The app is for **one learner** (personal use) in this version.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - The app contains **no AI**. The live conversation with the tutor happens elsewhere; session content is entered manually, usually by copy and paste. Notebook content is also written or pasted by the learner, without an AI or a session workflow.
 - The learner needs an internet connection to use the app (offline use is an open question in the spec, so it is not assumed to be supported).
 - Each question has the same set of feedback boxes: mistakes and corrections, new vocabulary, new phrases and expressions, grammar notes, and a more natural version.

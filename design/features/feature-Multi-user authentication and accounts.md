@@ -1,0 +1,324 @@
+# Multi-user authentication and accounts
+
+## Summary
+
+The app becomes a hosted service with real accounts while keeping the one-person study experience unchanged. Each learner creates an account, verifies their email, signs in with email and password or Google, and manages their profile, password, connected accounts, two-factor authentication, active sessions, data export, and account deletion from Settings. Every existing feature — practice sessions, Library, Collections, Notebooks, Review, Progress and export — reads and writes only the signed-in learner's rows. A guessed address returns "not found", never another learner's data.
+
+This is an extension, not a rewrite. The existing screens, study rules, scoped identities and export layout stay as they are; they gain an owner. The "one learner" assumption in the older feature documents is superseded: each account now has that same private experience in isolation.
+
+Because a whole-database dump contains every account, it remains an **admin/owner** capability. Regular learners keep the per-learner spreadsheet export defined by [F7](feature-F7-Export%20and%20backup.md). The daily backup schedule, stored copies and their last-run date are system-level and visible only to admins.
+
+**Status:** planned. This document defines intended behaviour and acceptance criteria; it is not evidence that authentication or isolation has been implemented.
+
+### Decisions
+
+- **Hand-rolled authentication** on Laravel's built-in `Auth`, password broker, signed email-verification URLs and rate limiter, using the existing Actions, Requests, Queries, Resources and Support layers. Laravel Fortify is not used.
+- **Google only** for social sign-in in this iteration, using `laravel/socialite`. The provider list is configuration, so GitHub or Microsoft can be added later without a schema change.
+- **Optional TOTP two-factor authentication** with one-time recovery codes. No mandatory enrolment.
+- **Cloudflare Turnstile** on public auth forms when configured. It fails closed in production and is explicitly bypassed in local/testing.
+- **Email verification is required** before learning data is available.
+- **Account deletion is permanent and immediate** after re-authentication. The learner is offered a final export first, and is told honestly that stored admin database copies are point-in-time files and are not retroactively scrubbed.
+- **Minimum role model:** Learner and Admin. Admin exists only for the whole-database backup and its schedule; admins do not browse another learner's study data.
+- **Dev stage, no backfill:** ownership columns land in a fresh schema; the local database is reset and reseeded. Historical quality reports that describe a single-user app remain historical records.
+
+### Assumptions
+
+- The app is pre-launch; there is no production data to migrate. The user runs the reset (`migrate:fresh --seed`) when applying the schema.
+- The existing "one learner" feature specifications describe one learner's experience. Their privacy assumption is replaced here: every learner now has that experience in isolation. The study rules themselves do not change.
+- Database sessions are already enabled, so listing and revoking devices needs no new storage.
+- Email is delivered by the deployment's mail provider. Locally the `log` mailer is enough to complete verification and reset flows.
+- A Google account is trusted only for the email address Google reports as verified. A missing or unverified address cannot take over an existing account.
+- The admin account is bootstrapped out of band (seeder or console command), never by self-registration.
+- Session word/phrase and mistake identities stay text-derived. Isolation comes from an owner on every identity-keyed lookup and unique index, not from changing the identity strings.
+- Child rows (questions, feedback entries, review items, ratings, attempt items) are reached through an owned parent. Only root and identity-keyed tables carry `user_id`.
+- One signed-in account per browser session. Multiple tabs of the same account are allowed; "sign out other sessions" ends other devices, not other tabs on this device.
+- The app still has no AI and no sharing. This feature adds neither.
+
+### Dependencies
+
+- Laravel 13 auth primitives: `Auth`, the `Password` broker, `MustVerifyEmail`, signed URLs, CSRF middleware and the database session driver.
+- New packages, each requiring approval: `laravel/socialite`; a maintained TOTP library (for example `pragmarx/google2fa`); a QR renderer (for example `bacon/bacon-qr-code`). Confirm each supports Laravel 13 before installing.
+- Cloudflare Turnstile (external service, no package): site key and secret in configuration and environment.
+- The existing Inertia 3 + Vue 3 + shadcn-vue layout, component and test conventions, and Wayfinder for generated route helpers.
+- The existing `users`, `password_reset_tokens` and `sessions` tables, and the `Password::defaults()` policy already configured in `AppServiceProvider`.
+- Every existing query, action, export and backup path, plus the full Pest suite, which must be brought under authentication.
+- The [F7 export and backup contract](feature-F7-Export%20and%20backup.md), amended for multi-user privacy.
+
+### Edge cases
+
+- **A guest opens any app address.** They are sent to sign-in and returned to the intended internal address afterwards. A guest can still open the sign-in, registration and recovery screens and the landing page.
+- **A signed-in learner opens another learner's session, notebook, review, custom review, attempt, topic or backup id.** The answer is 404, with no hint that the row exists.
+- **A request payload references another learner's id** (topic, source session, notebook, review, item identity). Validation fails or the referenced row is not found; nothing is read or written.
+- **Two learners save the same word or the same mistake pair.** They get separate marks, notes, schedules, ratings and export rows. Neither learner sees or changes the other's.
+- **An email is registered twice, or Google returns an email that already has an account.** No duplicate account is created and no account is taken over; the learner proves ownership first.
+- **Google returns no verified email.** The account is created unverified and must verify by email before using learning features.
+- **A learner with 2FA loses their device.** Recovery codes are the only self-service route. Without them there is no bypass; support must not weaken this.
+- **A password reset is used while signed in elsewhere.** The other sessions are revoked and the remember token rotates.
+- **An email change is requested.** The new address must verify; the old address is notified; the account keeps its old email until confirmation, so a typo cannot lock the learner out.
+- **The same email is confirmed for two accounts at once.** The database's unique constraint decides; the second confirmation fails calmly.
+- **An account is deleted.** All owned rows are removed, sessions revoked and social links removed, and the email becomes reusable. Stored admin database copies keep their point-in-time copy until retention removes them.
+- **The last admin tries to delete or demote itself.** It is refused so backups stay manageable.
+- **Turnstile's secret is missing in production.** Auth submissions fail closed with a calm retry message. In local/testing the bypass is explicit and covered by a test.
+- **A rate limit is hit.** The learner sees a calm retry message; the response never reveals whether an account exists.
+- **A non-admin or a guessed public id reaches a stored database copy.** The answer is 404/403, never a file.
+- **A learner deletes a topic, notebook or session.** Only their own references are checked; another learner's same-named topic or same text is untouched.
+- **An account is deleted while an export is being produced.** The export fails calmly with no partial success.
+- **A learner signs in on a new device, or a sensitive change is made.** A security notice is sent to the account email (new-device notices are optional hardening, not a launch blocker).
+
+### Goals
+
+- Make each account's data private by construction, not by scattered checks.
+- Keep the learner's day-to-day screens and study rules unchanged.
+- Make sign-in, verification, recovery and account security calm and accessible on phone, tablet and desktop, in light and dark mode.
+- Keep the admin surface minimal and honest: the whole-database copy is the only cross-account capability.
+- Leave one ownership rule, one current-learner boundary and one test helper, with no deprecated aliases.
+
+### Requirements
+
+#### Accounts and sign-in
+
+1. The learner can register with name, email, password and password confirmation.
+2. Registration enforces the existing password policy and hashes passwords with the framework hasher. Plaintext passwords are never stored, logged or returned.
+3. The learner can sign in with email and password, choose **Remember me**, and sign out. Sign-in regenerates the session; sign-out invalidates it.
+4. Email verification is required before sessions, notebooks, collections, review, progress, export or settings data are available. The verification email can be resent.
+5. Password reset works by email. The request answers the same way whether or not the account exists; only an existing account receives a single-use, time-limited link; requests are throttled; a successful reset revokes other sessions and rotates the remember token.
+6. The learner can change their name and email. Changing email requires the current password, sends verification to the new address, notifies the old address, and keeps the account on the old address until the new one is confirmed. The new address must be unique across accounts.
+7. The learner can change their password with the current password. A successful change signs out other sessions.
+8. The learner can see active sessions with device/browser, IP address, last activity and a "this device" marker, and can revoke one session or all other sessions.
+9. The learner can delete their account permanently after re-authentication and an explicit typed confirmation. They are offered a final export first. All owned data is removed and every session is revoked.
+10. Settings exposes a clear Account area and a clear Security area, and the primary navigation has a user menu with Account, Security and Sign out.
+
+#### Sign-in security
+
+11. Registration, sign-in, password-reset request, reset submission, verification resend, social callbacks and 2FA verification are rate limited by account/email and by IP, with calm retry messages.
+12. Sign-in and password-reset responses are generic, so the screens do not disclose whether an email is registered. Registration handles an existing email without publicly confirming it.
+13. Public auth forms use Cloudflare Turnstile when configured. The server verifies the token with the remote IP, fails closed in production, and bypasses explicitly in local/testing.
+14. Every state-changing auth request is CSRF-protected. The session id is regenerated on sign-in and privilege changes. Session cookies are httpOnly, sameSite and secure according to configuration.
+15. Sign-in returns only to an internal intended address; an external return address is refused.
+16. Security notices are sent for password, email, two-factor and connected-account changes.
+17. Passwords, two-factor secrets and recovery codes never appear in shared props, logs, exports or backups in readable form.
+
+#### Social sign-in
+
+18. Google sign-in starts with an OAuth redirect carrying state. Denied consent and provider errors return calmly.
+19. A Google callback with no matching account creates an account from its verified email. A callback matching an existing account signs that learner in.
+20. A guest callback never auto-links Google to an existing account. The learner signs in to the existing account first, then links Google with password confirmation. This prevents a takeover through a matching email.
+21. A signed-in learner can connect and disconnect Google. Disconnecting is refused when it is the last usable sign-in method; a social-only learner must set a password first.
+22. Providers stay configuration-driven: enabling another provider does not change the schema.
+
+#### Two-factor authentication
+
+23. Two-factor authentication is optional. Setup requires the current password, shows a QR code and secret, and enables only after a valid 6-digit code.
+24. Enabling issues one-time recovery codes, shown once and stored hashed. They can be regenerated with the current password.
+25. When 2FA is enabled, a correct password does not complete sign-in. The learner must pass a TOTP or recovery-code challenge before the session is authenticated.
+26. The challenge is throttled and never reveals whether a code, account or secret exists.
+27. **Remember me** takes effect only after the challenge succeeds.
+28. 2FA can be disabled only after re-authentication and a valid current code. A lost device uses recovery codes; there is no weaker bypass.
+29. The challenge screen accepts both an authenticator code and a recovery code, with accessible errors and no secret in the page.
+
+#### Data ownership and isolation
+
+30. Every app route requires a signed-in, verified learner. Guests are redirected to sign-in; unverified learners are sent to verification.
+31. Every root record (topics, sessions, notebooks, review sittings, custom reviews, settings) and every identity-keyed row (marks, review schedules, suggestion declines) has an owner. Social links, sessions and the account itself belong to the user.
+32. Every read is constrained to the signed-in learner, including composed queries, raw query-builder reads, aggregates, searches, exports and backups. There is no unscoped web read path.
+33. Every write assigns the signed-in learner as owner. Referenced ids must belong to that learner; a cross-learner reference is refused before any write.
+34. Route model binding is owner-scoped. A guessed id returns 404, never another learner's row.
+35. Per-learner uniqueness replaces global uniqueness where identities collide across learners: topic names, marks, schedules, suggestion declines and settings are unique per owner. Social identities stay unique per provider.
+36. Topics remain shared between one learner's sessions and notebooks. Renaming or deleting one affects only that learner's references.
+37. Lists, counts, pickers, suggestions, streaks, progress, recent results, review candidates and searches show only the learner's data.
+38. Exports are per learner and include only that learner's sessions, notebooks, topics, study state, review history and custom attempts.
+39. Deleting an account, notebook, session, review or custom review touches only that learner's data. Same text or same id patterns in another account are untouched.
+40. Seeded demo data belongs to a demo learner. A second seeded learner proves isolation locally.
+41. Every module has an isolation test that creates two learners with deliberately identical text and asserts no leakage.
+
+#### Whole-database backup (admin)
+
+42. Only an admin can open the whole-database backup panel, start a copy, list stored copies, download them or change the daily schedule.
+43. Non-admins receive 404/403, cannot discover stored copies, and see no backup entry in navigation.
+44. The backup remains an unfiltered copy of the whole database, as F7 requires. It is never presented as a per-learner export.
+45. The backup schedule, last database-backup date and retention are system-level settings, not learner preferences.
+46. The last admin cannot be demoted or deleted while it is the only admin.
+47. Admin status is assigned out of band. Self-registration can never create an admin.
+
+#### Account management experience
+
+48. Sign-in, registration, forgot/reset password, verification, password confirmation and 2FA challenge screens follow the existing mobile-first layout, dark mode and accessibility rules: labelled controls, visible focus and announced errors.
+49. A guest landing page offers sign-in and registration. Signed-in learners see the existing Home.
+50. The user menu and Settings navigation expose Account, Security, Preferences, Import and Export, plus Backup for admins, without crowding the mobile bottom bar.
+51. Private pages are marked noindex. Auth pages never include private learning props.
+52. Danger-zone actions (disable 2FA, disconnect the last provider, delete account) explain consequences and ask for confirmation.
+53. Account screens remain usable with long names and emails, on narrow screens, by keyboard and with assistive technology.
+
+## Technical
+
+This is a high-level implementation sequence, not a final file or schema design.
+
+1. **Approve and configure dependencies.** Add Socialite and the TOTP/QR libraries. Configure Google and Turnstile credentials and document the environment keys. Confirm each package supports Laravel 13 before installing.
+2. **Add the auth foundation.** Register, sign-in, sign-out, verify, resend, forgot/reset and password-confirmation routes; the matching Actions, Requests and notifications; named rate limiters; Inertia auth pages and a guest layout; `auth`, `verified` and `guest` middleware groups; protection for every existing app route.
+3. **Add ownership at the schema level.** Add `user_id` to root and identity-keyed tables; add `social_accounts`; split per-learner `settings` from system settings; replace global unique indexes with per-owner ones; add `role` and the optional two-factor columns to `users`; add the pending-email column.
+4. **Add one current-learner boundary.** A request-scoped resolver supplies the signed-in learner. Root and identity models gain an owner relation, a creating hook, an owner scope and owner-scoped route binding. A missing learner fails closed on web reads.
+5. **Scope each module.** Sessions and topics; Library and bulk actions; Collections and marks; review candidates, sittings, ratings, schedules and declines; custom reviews and attempts; Notebooks and their candidates; Home and Progress; export. Every raw read joins from an owned root or filters by owner; owner indexes are added where reads need them.
+6. **Build account management.** Account (name, email), Security (password, 2FA, sessions, connected accounts) and the danger zone (deletion), with re-authentication and security notices.
+7. **Add Google sign-in.** Redirect/callback, state validation, verified-email rules, linking and unlinking, and tests that never auto-merge a guest.
+8. **Add two-factor authentication.** Setup, confirmation, disable, recovery codes and the challenge screen, with throttling and session handling that withholds authentication until the challenge succeeds.
+9. **Move the whole-database backup behind the admin role.** Keep F7's dump, storage, retention and schedule behaviour; hide the routes and navigation from learners; keep the export per learner. Add an out-of-band admin command.
+10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, and security notifications.
+11. **Migrate the test suite and seeders.** Sign in a test learner by default; make root factories owner-aware; update seeders to demo learners; add the isolation and route-protection suites.
+12. **Sync the design documents and verify.** Update the product spec, feature list and every feature assumption that said "one learner"; then run Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check`, and complete an accessible browser pass.
+
+### Ownership map
+
+| Data                                                                           | Owner column              | Isolation rule                                       |
+| ------------------------------------------------------------------------------ | ------------------------- | ---------------------------------------------------- |
+| `users`, `social_accounts`, Laravel `sessions`                                 | self / `user_id`          | account-scoped                                       |
+| `topics`                                                                       | `user_id`                 | unique per learner and normalised name               |
+| `practice_sessions`                                                            | `user_id`                 | root; all child rows joined from an owned session    |
+| `practice_questions`                                                           | via session               | never read without an owned session                  |
+| `practice_feedback_entries`                                                    | via question or notebook  | never read without an owned parent                   |
+| `collection_item_marks`                                                        | `user_id`                 | unique per learner, kind and item key                |
+| `reviews`                                                                      | `user_id`                 | root for review items and ratings                    |
+| `review_items`, `ratings`                                                      | via review                | joined from an owned review                          |
+| `review_schedules`                                                             | `user_id`                 | unique per learner, kind and identity                |
+| `review_suggestion_declines`                                                   | `user_id`                 | unique per learner, kind, identity and status        |
+| `custom_reviews`                                                               | `user_id`                 | root for items, attempts and snapshots               |
+| `custom_review_items`, `custom_review_attempts`, `custom_review_attempt_items` | via custom review/attempt | joined from an owned parent                          |
+| `settings`                                                                     | `user_id`                 | per-learner key/value                                |
+| `system_settings` (new)                                                        | none                      | backup schedule, last backup date and retention only |
+| `database_backups`                                                             | admin/system              | admin-only routes; optional `created_by` for audit   |
+
+## Implementation Steps
+
+These are ordered, reviewable stages. The tests are acceptance requirements, not evidence that a step is already implemented.
+
+### Step 1: Auth foundation and protected routes
+
+**What it delivers:** A learner can register, verify their email, sign in, sign out, recover a password and confirm their password. Every existing app screen requires authentication.
+
+#### Tests
+
+- A guest opening each app GET route is redirected to sign-in and returned to the intended internal address afterwards.
+- Registration creates an account with a hashed password, sends a verification email, and refuses a weak password, a duplicate email and a missing Turnstile token with calm messages.
+- An unverified learner is sent to the verification screen; the signed link unlocks the app; an invalid or expired link fails calmly.
+- Sign-in works, rotates the session id, honours **Remember me**, and sign-out invalidates the session and clears the remember cookie.
+- Forgot-password answers identically for known and unknown emails, sends only to a known account, and the token works once before expiry.
+- Reset revokes other sessions and rotates the remember token.
+- Auth forms are usable on phone, tablet and desktop, in dark mode, by keyboard, with labelled fields and announced errors.
+- Auth submissions are throttled.
+
+### Step 2: Ownership schema and scoping foundation
+
+**What it delivers:** One ownership rule covers every model, route binding and write. The test suite has a signed-in learner by default.
+
+#### Tests
+
+- Two learners can use the same topic name, word, mistake, mark key and schedule identity without collision.
+- A learner's guessed id for another learner's root row returns 404 on every binding.
+- Creating a root row while signed in assigns that learner; creating one without a learner fails loudly in web code.
+- Owner-aware factories and seeders create data for the test learner; the suite passes with authentication enabled.
+- Registration never creates an admin; the admin role can only be set out of band.
+
+### Step 3: Sessions, Library and topics isolation
+
+**What it delivers:** Session editing, autosave, finishing, archiving, restoring, deleting, bulk actions, search, filters and the topic picker are private to the learner.
+
+#### Tests
+
+- Lists, recent sessions, search, filters, counts and topic options show only the signed-in learner's rows.
+- Cross-learner show, edit, autosave, finish, archive, restore and delete return 404 or a validation failure and change nothing.
+- Bulk actions refuse any id the learner does not own and change only owned rows.
+- Two learners can have the same session text and topic name without interference.
+- Deleting a topic checks only the learner's own references.
+
+### Step 4: Collections, review state and progress isolation
+
+**What it delivers:** Collections, marks, notes, review candidates, daily/Quick sittings, ratings, schedules, declines, Home and Progress are private to the learner.
+
+#### Tests
+
+- Same-spelling words and mistakes in two accounts produce separate collection items, marks, notes, schedules and ratings.
+- A learner's search, star, status and note never read or write another learner's item.
+- Daily/Quick review selects only the learner's due and new items; rating and undo change only their schedule.
+- Home's recent sessions, streak, practice days and daily activity count only the learner's data.
+- Progress totals and review activity count only the learner's data.
+- Cross-learner review ids and rating requests return 404.
+
+### Step 5: Notebooks and custom reviews isolation
+
+**What it delivers:** Notebooks, their review candidates, custom reviews, membership, attempts and history are private to the learner.
+
+#### Tests
+
+- Notebook lists, searches, candidates and review creation see only owned notebooks and entries.
+- Cross-learner notebook board, autosave, delete and review routes return 404.
+- Custom reviews, allowed kinds, attempts, ratings and history are private.
+- Adding an item or starting an attempt with another learner's identity or review fails without a write.
+- Deleting a notebook or source item prunes only the owner's references and snapshots.
+
+### Step 6: Account management
+
+**What it delivers:** Account and Security screens with profile, email, password, sessions, connected accounts and deletion.
+
+#### Tests
+
+- Name changes save. Email changes require the password, stay unverified until the new address confirms, notify the old address, and reject an email used by another account.
+- Password change requires the current password, enforces the policy and revokes other sessions.
+- The session list shows this device and other sessions; revoking others signs them out; revoking this device signs out.
+- Account deletion requires re-authentication and typed confirmation, removes every owned row, revokes sessions and blocks future sign-in. The last admin cannot be deleted.
+- Security notices are sent for sensitive changes.
+
+### Step 7: Google sign-in
+
+**What it delivers:** Google redirect/callback, account creation, sign-in to a matching account, and explicit linking/unlinking.
+
+#### Tests
+
+- A new verified Google email creates an account without a password and signs in.
+- An existing email through a guest Google callback does not auto-link; the learner signs in first, then links.
+- A missing or unverified Google email creates an unverified account and requires email verification.
+- Provider errors, denied consent and an invalid state fail calmly.
+- Unlinking Google is refused when it is the last sign-in method; a social-only learner can set a password and then unlink.
+
+### Step 8: Two-factor authentication
+
+**What it delivers:** Optional TOTP with recovery codes, a challenge screen, and safe enable/disable/regeneration.
+
+#### Tests
+
+- Enabling 2FA requires the password and a valid code; the secret is stored encrypted and is not returned after setup.
+- Recovery codes are shown once, stored hashed, accepted once each, and can be regenerated with the password.
+- With 2FA on, the password alone does not authenticate; a valid TOTP or recovery code does; wrong codes are throttled.
+- **Remember me** applies only after the challenge.
+- Disabling requires re-authentication and a valid current code; a lost device cannot bypass recovery codes.
+- The challenge screen is accessible and never exposes the secret.
+
+### Step 9: Admin backup and per-learner export
+
+**What it delivers:** The whole-database backup is admin-only; every learner's export contains only their own data.
+
+#### Tests
+
+- A learner cannot see or reach backup routes or stored copies; an admin can.
+- A learner's export contains only their data across every sheet and scope; another learner's identical text never appears.
+- An empty account gets an honest empty export; a failed export reports failure.
+- The admin backup is a genuine whole-database copy; schedule, retention and last date behave as F7 describes.
+- No learner preference or normal request changes the system backup schedule.
+
+### Step 10: Hardening, documentation and full verification
+
+**What it delivers:** Turnstile, enumeration-safe responses, security headers and cookies, noindex, and coherent design documents.
+
+#### Tests
+
+- Turnstile blocks a failed challenge when configured and fails closed in production; the local/test bypass is explicit.
+- Sign-in and forgot-password responses are indistinguishable for known and unknown emails.
+- Cookies are httpOnly, sameSite and secure as configured; a missing CSRF token is rejected.
+- An external return address is refused.
+- Private pages send noindex; auth pages include no private props.
+- Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass.
+
+## Open questions
+
+1. **Account deletion grace period.** Immediate deletion is proposed because the app has no queue-driven purge today. A reversible 7-day window would need a scheduled purge and a recovery policy.
+2. **New-device sign-in notices.** Sensitive-change notices are required; new-device notices are proposed as optional hardening rather than a launch blocker.
+3. **Admin support exports.** Proposed: no. An admin can produce the whole-database copy but cannot browse another learner's study data or generate an export for them.
+4. **More providers.** GitHub and Microsoft remain configuration-ready; only Google ships in this iteration.

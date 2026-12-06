@@ -26,6 +26,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F12 | Learning goals and levels                | ⚪                |        |
 | F13 | Custom reviews                           | ⚪                |        |
 | F14 | Notebooks                                | Planned extension | ✅     |
+| F15 | Accounts and multi-user                  | 🟢                | 🔜     |
 
 ---
 
@@ -359,7 +360,7 @@ _Screen: Import (inside Settings)_
 
 ## F7. Export and Backup 🟢
 
-Lets the learner download their data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. The learner can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One shared last-backup date covers both paths. Restoring from a backup is not part of this feature.
+Lets each signed-in learner download their own data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. An admin can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One shared last-backup date covers both paths for that account. Restoring from a backup is not part of this feature. The whole-database backup is admin-only because it contains every account; learners never see it.
 
 **Full specification:** [Export and backup](feature-F7-Export%20and%20backup.md).
 
@@ -486,7 +487,28 @@ Notebooks are named containers for language found outside conversations. They re
 
 ---
 
+## F15. Accounts and multi-user 🟢
+
+**Status:** planned. [The multi-user specification](features/feature-Multi-user%20authentication%20and%20accounts.md) records the agreed behaviour, stages, and acceptance criteria; this section does not claim it is implemented.
+
+Every learner now signs in and sees only their own data. Accounts support email/password and Google sign-in, email verification, password recovery, optional TOTP two-factor authentication, active-session management, connected accounts, and permanent deletion. Existing features keep their study rules; they gain an owner, so sessions, notebooks, collections, reviews, progress and exports are private to the signed-in learner. The whole-database backup is an admin-only capability because it contains every account.
+
+**What the learner can do**
+
+- Register, verify their email, sign in with a password or Google, choose **Remember me**, and sign out.
+- Recover a forgotten password, change their password, and change their name or email with re-verification.
+- See active sessions, revoke another device, connect or disconnect Google, and turn optional two-factor authentication on or off with recovery codes.
+- Export their own data and permanently delete their account after re-authentication and confirmation.
+- Use every existing screen exactly as before, with only their own sessions, notebooks, collections, reviews and progress visible.
+
+**Admin:** an out-of-band admin account can create, download and schedule whole-database backups. Admins cannot browse another learner's study data, and the last admin cannot be deleted or demoted.
+
+**Full specification:** [Multi-user authentication and accounts](features/feature-Multi-user%20authentication%20and%20accounts.md).
+
+---
+
 ## Not Included in the First Version
 
 - Any built-in AI or automatic tutor. Practice conversations happen elsewhere.
-- Accounts for several people. The first version is for one learner.
+- Admin tools beyond the whole-database backup, such as browsing another learner's study data or impersonating them.
+- Sharing one learner's material with another person.

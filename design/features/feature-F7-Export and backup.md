@@ -11,7 +11,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 
 ### Assumptions
 
-- The app is for **one learner**. Everything in an export or a backup belongs to that learner.
+- The app is **multi-user**. An **export** belongs to the signed-in learner and contains only their data. A **whole-database backup** belongs to the app as a whole, so it is an **admin-only** capability; regular learners never see it. See [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - Neither path alters learning data. Downloading a backup does not change source content, marks, schedules, review state, or Progress; recording the last successful backup time is export metadata, not a change to learning data.
 - The spreadsheet export file uses a common format that opens in a spreadsheet. Steps 1, 2 and 3 settle the layout: one workbook with an info sheet that names the coverage, a `Sessions` sheet, a `Feedback` sheet, and — in the all-data file only — a `Notebooks` sheet, a `Notebook entries` sheet, a `Review history` sheet, a `Custom reviews` sheet, a `Custom review items` sheet and a `Custom attempts` sheet.
 - **All data** means the existing backup scope: sessions, notebooks, shared topics, scoped study state, review state and history, custom reviews, and custom-review attempt snapshots. It does not promise unrelated application internals.
@@ -22,10 +22,20 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - Stored backups are **retained up to a stated limit** and older ones are removed automatically, so the store cannot grow without end. **Confirmed:** keep the **5 most recent** copies, whichever run is older, on-demand or scheduled.
 - Scheduled copies stay **on the app's own storage**. Nothing is pushed to a third-party service, and no copy leaves the server unless the learner downloads it.
 - Only the **database** is stored. Uploaded or generated files on storage are not promised by this version, because the app does not store learner files today.
-- The app shows **one shared last-backup date** for both paths. Any successful backup — a spreadsheet export or a database copy, manual or scheduled — updates that single date, which is the learner's reassurance that _something_ was saved recently.
+- Each learner sees **their own last successful export date**. Admins see the system's **last successful database-backup date**, shared by manual and scheduled runs. The two are never mixed across accounts: a learner's export cannot move the system backup date, and a backup cannot appear as another learner's export.
 - The dump is produced with a maintained Laravel database-backup package that supports the current driver, rather than a hand-written shell command. **Confirmed:** `spatie/laravel-backup` is installed, which covers dumping, the stored copy, retention, and the schedule. The package calls the driver's own dump tool, so the environment needs `sqlite3`, `mysqldump` or `pg_dump` reachable on `PATH`, or the folder holding it named in `DB_SQLITE_DUMP_BINARY_PATH`. A run whose dump tool is missing stores nothing.
 - **Restore is not part of F7.** The learner gets real backup files and a stored history; rebuilding the app from them is a separate decision with its own risks.
 - Offline use remains an open question in the product spec. This feature does not promise offline backup creation.
+
+### Multi-user amendment (6 December 2026)
+
+[Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) changes who may use the whole-database path; it does not change what a backup is.
+
+- **Spreadsheet exports are per learner.** The signed-in learner's file contains only their sessions, notebooks, topics, study state, review history and custom attempts. Another learner's identical text never appears.
+- **Whole-database backups are admin-only.** Starting a copy, listing or downloading stored copies, and changing the daily schedule are admin capabilities. A non-admin receives 404/403 and sees no backup entry in navigation.
+- **The schedule, retention and last backup date are system-level.** They are not learner preferences and are never changed by a normal learner's request.
+- In the requirements below, "the learner" in the whole-database backup section is read as "the admin"; in the export section it remains the signed-in learner.
+- The backup remains unfiltered, as F7 requires. It is never presented as a per-learner export.
 
 ### Dependencies
 
@@ -36,7 +46,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - **[Custom reviews](features/feature-Custom%20reviews.md):** saved reviews, their statuses and membership, and their attempt snapshots and history.
 - **Settings and shared interface patterns:** the existing Settings area, buttons, notices, accessible controls, dark mode, and mobile layouts.
 - **The application database and its driver:** the database backup depends on the connection in use (SQLite locally, whatever the deployment uses) and on a package that can dump it.
-- **Server storage and the task scheduler:** stored backups need a private location the learner cannot reach by guessing a link, and scheduled runs need the deployment's scheduler to be running. When it is not, the panel says the last scheduled backup did not happen rather than pretending otherwise.
+- **Server storage and the task scheduler:** stored backups need a private location no non-admin can reach by guessing a link, and scheduled runs need the deployment's scheduler to be running. When it is not, the panel says the last scheduled backup did not happen rather than pretending otherwise.
 
 ### Edge cases
 
@@ -58,7 +68,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 - **A stored file that has gone missing** on the server is listed as unavailable rather than offered as a download that fails halfway.
 - **Backups requested close together** produce separate real files, or the second waits and says so. One run never overwrites or corrupts another.
 - **Turning the schedule off** stops future runs and leaves already stored backups available until retention removes them; it deletes nothing immediately.
-- **A backup file contains everything**, including rows the export deliberately omits and anything a deletion keeps. Because copies are stored on the server as well as downloaded, they are reachable only by the signed-in learner and never by a guessed link.
+- **A backup file contains everything**, including rows the export deliberately omits and anything a deletion keeps. Because copies are stored on the server as well as downloaded, they are reachable only by an admin and never by a guessed link.
 - **A backup that is still being prepared** never looks finished. The action shows it is working and confirms only once the completed file is handed to the browser.
 
 ### Related notes
@@ -123,25 +133,25 @@ Export and backup gives the learner two dependable ways to keep their own data f
 20. The result is a real file in a common format that opens in a spreadsheet.
 21. The file saves to the learner's device, and the app confirms that it is ready to open.
 22. After a successful download, the app shows the file name and the date of that backup.
-23. The app keeps **one shared last-backup date**. Every successful backup — a spreadsheet export or a database copy, started by hand or by the schedule — updates that single date.
+23. Each learner keeps their own last successful export date. Admins keep the system's last successful database-backup date. Every successful backup updates the date for its own scope, and nowhere else.
 24. Before any successful backup, the app does not show an invented or sample last-backup date.
 25. If generation or download fails, the app shows a calm error and a way to retry without claiming that a backup was created.
 26. Opening the export screen and downloading a file perform no writes to the learner's source data or study state. Only export metadata, such as the last successful backup time, may be recorded.
 
 ### Database backup and schedule
 
-27. The learner can start a **database backup** from the same Settings screen, with its own clearly labelled action that cannot be confused with the spreadsheet export.
+27. The admin can start a **database backup** from the same Settings screen, with its own clearly labelled action that cannot be confused with the spreadsheet export.
 28. The screen explains, in plain language, that this file is a complete copy of the learner's database and that it contains everything, not the collections chosen for an export.
 29. One action produces a single real backup file that is stored on the server and downloaded to the learner's device.
 30. The backup covers the whole database at the moment it is created, including sessions, notebooks, topics, marks, review state and history, custom reviews and attempts, settings, and archived or hidden data.
 31. Preparing and storing a backup changes nothing in the learner's study data. Only backup metadata may be written.
-32. The learner can switch **automatic daily backups** on or off. When it is on, one copy is made each day.
+32. The admin can switch **automatic daily backups** on or off. When it is on, one copy is made each day.
 33. Scheduled copies are stored the same way as manual ones, appear in the same list, and update the shared last-backup date when they succeed.
 34. A scheduled run that fails or does not happen is shown honestly with the date it was expected, and leaves the last-backup date on the last real success.
 35. Stored copies are listed with the date each was made and its size, and each can be downloaded again.
 36. Only the **5 most recent** stored copies are kept and the limit is stated plainly. When it is reached the oldest stored copy is removed and the newest good copy survives.
-37. The learner can remove a stored copy from the list, and the app confirms that choice before anything is deleted.
-38. A stored backup is reachable only by the signed-in learner. No public or guessable link exposes the file.
+37. The admin can remove a stored copy from the list, and the app confirms that choice before anything is deleted.
+38. A stored backup is reachable only by an admin. No public or guessable link exposes the file.
 39. A successful backup shows its real file name and the date it was made; a failed one shows a calm error and a way to retry, and leaves the last-backup date unchanged.
 40. Switching the schedule off stops future runs and leaves already stored copies available until retention removes them; it deletes nothing immediately.
 

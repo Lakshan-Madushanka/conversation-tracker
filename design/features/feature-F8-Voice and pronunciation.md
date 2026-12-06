@@ -13,7 +13,7 @@ The text already saved in sessions, notebooks, and reviews remains the record of
 
 ### Assumptions
 
-- The app is for **one learner** on their own phone, tablet, or computer, using the device's microphone and speakers.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - Voice is **optional**. Every task stays complete by typing and reading, and no screen becomes voice-only.
 - **Read-aloud is independent of recording.** It needs no microphone, asks for no microphone permission, and stays available when recording is refused or unsupported.
 - **Read-aloud is not a content reader.** It is offered only beside the learner's saved learning content, one control per piece of text. A table row, card, box, or whole page is never read, and labels, dates, topics, counts, statuses, and controls are never spoken.

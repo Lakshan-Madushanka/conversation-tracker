@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-A personal web app that helps a learner **practice spoken English, record practice sessions, collect language from everyday reading and listening, and revisit it until it sticks.**
+A web app that helps each signed-in learner **practice spoken English, record practice sessions, collect language from everyday reading and listening, and revisit it until it sticks.**
 
 The learner practices by chatting with an AI tutor and copies the results into the app instead of spreadsheets. They can also create **Notebooks** to save vocabulary, phrases, and grammar notes from books, videos, and other sources without inventing a conversation session. Both paths provide automatically saved material for review.
 
@@ -21,7 +21,7 @@ This is a product specification, including the planned [Notebook extension](feat
 
 ## 3. Who It Is For
 
-A learner who wants to improve spoken English and is comfortable practicing on their own, one person using the app for their own learning. (Sharing with others may come later.)
+Any learner who wants to improve spoken English and is comfortable practicing on their own. The app is hosted for multiple people: each learner signs in and sees only their own material. Sharing one learner's material with another person remains out of scope.
 
 ## 4. Goals
 
@@ -59,19 +59,21 @@ The explicit **Create review and practise** action creates a new saved custom re
 
 ## 6. Key Screens
 
-| Screen               | Purpose                                                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Home / Dashboard** | Today's review suggestion from eligible session and notebook items, session-based streak, current-month daily activity chart (conversations completed and reviews finished), quick "Start new session" button, recent sessions |
-| **New Session**      | Choose a topic and record questions, answers, and feedback                                                                                                                                                                     |
-| **Session Detail**   | Read back one full session in a clear, easy-to-scan layout                                                                                                                                                                     |
-| **Library**          | Browse and search past sessions only                                                                                                                                                                                           |
-| **Notebooks**        | Create, search, and filter named notebooks by their shared topics and content                                                                                                                                                  |
-| **Notebook**         | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning                                                                                                           |
-| **Collections**      | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels                                                                                                         |
-| **Review**           | Daily and Quick review exercises using eligible content from both sources                                                                                                                                                      |
-| **Custom reviews**   | Saved practice sets with fixed membership, repeatable attempts, and snapshot history                                                                                                                                           |
-| **Progress**         | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished                                                                                    |
-| **Settings**         | Preferences, import, and export                                                                                                                                                                                                |
+| Screen                 | Purpose                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Home / Dashboard**   | Today's review suggestion from eligible session and notebook items, session-based streak, current-month daily activity chart (conversations completed and reviews finished), quick "Start new session" button, recent sessions |
+| **New Session**        | Choose a topic and record questions, answers, and feedback                                                                                                                                                                     |
+| **Session Detail**     | Read back one full session in a clear, easy-to-scan layout                                                                                                                                                                     |
+| **Library**            | Browse and search past sessions only                                                                                                                                                                                           |
+| **Notebooks**          | Create, search, and filter named notebooks by their shared topics and content                                                                                                                                                  |
+| **Notebook**           | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning                                                                                                           |
+| **Collections**        | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels                                                                                                         |
+| **Review**             | Daily and Quick review exercises using eligible content from both sources                                                                                                                                                      |
+| **Custom reviews**     | Saved practice sets with fixed membership, repeatable attempts, and snapshot history                                                                                                                                           |
+| **Progress**           | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished                                                                                    |
+| **Settings**           | Account, security, preferences, import, and export (whole-database backup for admins only)                                                                                                                                     |
+| **Sign in / Join**     | Register, verify email, sign in with password or Google, and recover a password                                                                                                                                                |
+| **Account & security** | Profile and email, password, active sessions, connected accounts, two-factor authentication, and account deletion                                                                                                              |
 
 ## 7. Experience Principles
 
@@ -80,6 +82,7 @@ The explicit **Create review and practise** action creates a new saved custom re
 - **Quick to use on any device.** Phone, tablet, or computer, since practice can happen anywhere.
 - **Distraction-free.** Clean layout, readable text, no clutter.
 - **Rewarding.** Small wins such as streaks and progress summaries keep the learner coming back.
+- **Private by default.** Every account sees and changes only its own sessions, notebooks, reviews and progress.
 
 ## 8. Example User Journeys
 
@@ -116,7 +119,9 @@ The app is successful if the learner:
 ## 10. Decisions Made
 
 - Session feedback is entered by **manual copy and paste**; notebook content is written or pasted. No AI is built into the app.
-- The app is for **one learner** (personal use) in the first version.
+- The app supports **multiple learners**. Each account is private: every screen, list, export and write is scoped to the signed-in learner, and a guessed address never reaches another learner's data.
+- Accounts sign in with email and password or Google. Email verification is required, and password recovery, session management, connected accounts and optional TOTP two-factor authentication live in Settings.
+- The **whole-database backup remains an admin-only capability** because it contains every account. Learners use the per-learner export defined by [F7](features/feature-F7-Export%20and%20backup.md).
 - Longer text boxes, including notebook descriptions and grammar notes, use the shared **simple rich text editor** with server-side sanitisation and plain-text search projections.
 - **Notebooks** are named editable containers, distinct from **Collections**, the combined study index. The Library remains session-only.
 - Notebooks and sessions share topics. Renaming a topic affects all its references; deleting one requires no notebook or session references, including empty notebooks and unfinished/archived sessions. Source deletion does not automatically delete its topic.

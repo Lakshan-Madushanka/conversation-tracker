@@ -10,7 +10,7 @@ Collections fill themselves: finishing a non-archived session or successfully sa
 
 ### Assumptions
 
-- The app is for **one learner** (personal use). Everything in Collections belongs to that learner.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - The **Practice sessions** and **Library** features already exist. Sessions have a topic, a date, questions, and feedback entries, and a status of finished or unfinished. Sessions can be archived, restored, and deleted.
 - **Session sources must be finished and not archived.** This is the Library's "study sessions" rule. Unfinished sessions never appear; archived sessions are hidden and come back if restored; deleted sessions' content is gone. **Saved notebook entries also feed Collections**, with no finish or archive workflow. Notebooks use hard deletion.
 - Session collections use **vocabulary** (word, meaning, example), **phrases** (phrase, meaning or use, example), **grammar notes** (formatted notes), and **mistakes** (what I said, the correction, and the reason). Notebooks supply only the first three kinds: no notebook mistakes, questions, answers, natural versions, or session dates. The **more natural versions** and the tutor's questions and answers are **not** part of Collections.

@@ -12,7 +12,7 @@ This document specifies the new feature; it is not a claim that the feature has 
 
 ### Assumptions
 
-- The app is for **one learner** in this version, with the same access boundaries as the existing app.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - Entries are written or pasted by the learner. No AI generates meanings, separates word senses, or grades answers.
 - Each notebook has a required **name**, one required **topic**, and an optional **rich-text description**.
 - The category discussed for notebooks is the existing **topic** concept, not a second category system. The default is **General**.

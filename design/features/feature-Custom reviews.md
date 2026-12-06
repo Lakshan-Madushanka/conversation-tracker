@@ -12,7 +12,7 @@ This is different from the **Quick review** described in the Review feature. Qui
 
 ### Assumptions
 
-- The app is for **one learner**. Custom reviews belong to that learner.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - Practice sessions, Library, Collections, and Review supply the existing session grouping, study-session rule, and exercise kinds. [Notebooks](feature-Notebooks.md) adds saved vocabulary, phrases, and grammar notes without a session finish/archive lifecycle.
 - Items are added by the learner from Collections, the review's page, or the notebook shortcut. Nothing is added automatically, including later notebook rows.
 - A review the learner is still building is a real, saved custom review, created the moment they start one and named **"Custom Review N"** by default. It needs no separate storage, bar, or page.

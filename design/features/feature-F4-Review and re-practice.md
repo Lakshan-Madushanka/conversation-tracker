@@ -10,7 +10,7 @@ Every day the Home screen suggests a **short review of about five minutes** with
 
 ### Assumptions
 
-- The app is for **one learner** (personal use). All review material and history belong to that learner.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - Practice sessions, Library, and Collections supply existing saved content, session grouping, stars, and statuses. Notebook integration adds **source-scoped identities** without changing session grouping: notebook words/phrases use **notebook identity + kind + normalised main text**, and grammar notes use **individual saved-row identity with source checks**. Matching text in another notebook or a session is a separate item.
 - **Session sources must be finished and not archived** (the study sessions rule). Unfinished sessions never contribute; archive hides their items and restore returns them. **Saved notebook entries need no finish step** and can feed daily/Quick Review even when the learner has no sessions. Notebooks are hard-deleted, never archived.
 - **Vocabulary** (word, meaning, example), **phrases** (phrase, meaning/use, example), and **grammar notes** come from either source. **Mistakes** (what I said, correction, reason) and **past questions** (tutor's question plus natural version) remain session-only. Grammar uses the existing bold-key-part or quoted-example rules, not an invented notebook exercise.

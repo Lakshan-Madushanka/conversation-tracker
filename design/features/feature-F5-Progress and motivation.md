@@ -102,7 +102,7 @@ This document specifies F5 and does not claim that the feature is implemented or
 
 ### Assumptions
 
-- The app is for **one learner** in this version. All progress belongs to that learner.
+- The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - **Practice sessions** already provide sessions, questions, answers, feedback entries, a stored session date, finished state, archived state, and content counts.
 - Content totals and the finished-session count come only from **finished** sessions. Archived finished sessions still count toward totals, the finished-session count, the mistakes chart, and the weekly summary. Unfinished sessions never add totals or sessions, but a complete conversation inside one still counts for practice days and the streak.
 - Progress totals can be higher than the content shown in Collections and Review, because archived sessions count in Progress while those features hide them. This is by design.

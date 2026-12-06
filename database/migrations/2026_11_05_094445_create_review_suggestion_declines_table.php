@@ -21,15 +21,16 @@ return new class extends Migration
     {
         Schema::create('review_suggestion_declines', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('kind', 32);
             $table->string('item_identity', 191);
             $table->string('status', 32);
             $table->foreignId('run_started_id')->constrained('ratings')->cascadeOnDelete();
             $table->timestamps();
 
-            // One refusal per item and status; a later refusal of the same
-            // item names its newer run instead.
-            $table->unique(['kind', 'item_identity', 'status'], 'review_suggestion_declines_item_unique');
+            // One refusal per learner, item and status; a later refusal of the
+            // same item names its newer run instead.
+            $table->unique(['user_id', 'kind', 'item_identity', 'status'], 'review_suggestion_declines_item_unique');
         });
     }
 

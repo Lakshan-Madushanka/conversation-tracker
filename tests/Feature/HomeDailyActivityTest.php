@@ -12,7 +12,6 @@ use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Review;
-use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -172,17 +171,16 @@ it('keeps a completed conversation on the day it was first completed after an ed
 
     Carbon::setTestNow('2026-11-12 09:00:00');
 
-    $this->actingAs(User::factory()->create())
-        ->put(route('sessions.update', $session), [
-            'topic' => 'Travel',
-            'questions' => [[
-                'question_html' => '<p>Where did you go?</p>',
-                'answer_html' => '<p>I went to the market with my brother.</p>',
-                'feedback' => [
-                    'natural_version' => '<p>I ended up at the market with my brother.</p>',
-                ],
-            ]],
-        ])
+    $this->put(route('sessions.update', $session), [
+        'topic' => 'Travel',
+        'questions' => [[
+            'question_html' => '<p>Where did you go?</p>',
+            'answer_html' => '<p>I went to the market with my brother.</p>',
+            'feedback' => [
+                'natural_version' => '<p>I ended up at the market with my brother.</p>',
+            ],
+        ]],
+    ])
         ->assertRedirect(route('sessions.edit', $session));
 
     expect($question->fresh()?->completed_at?->toDateString())->toBe('2026-11-04');

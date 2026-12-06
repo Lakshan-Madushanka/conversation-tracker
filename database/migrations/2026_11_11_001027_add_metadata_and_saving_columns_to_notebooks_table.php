@@ -13,7 +13,8 @@ return new class extends Migration
      * a cleaned rich description with its plain-text and search projections,
      * a version for two-tab conflict detection, a client key so a repeated
      * creation returns the same notebook, and the last save key so a retried
-     * save changes nothing.
+     * save changes nothing. The client key is unique per learner, so two
+     * learners' editors never collide on the same key.
      */
     public function up(): void
     {
@@ -22,16 +23,18 @@ return new class extends Migration
             $table->text('description_text')->nullable();
             $table->text('search_text')->nullable();
             $table->unsignedInteger('version')->default(1);
-            $table->string('client_key', 64)->nullable()->unique();
+            $table->string('client_key', 64)->nullable();
             $table->string('last_save_key', 64)->nullable();
             $table->timestamp('last_changed_at')->nullable();
+
+            $table->unique(['user_id', 'client_key']);
         });
     }
 
     public function down(): void
     {
         Schema::table('notebooks', function (Blueprint $table): void {
-            $table->dropUnique(['client_key']);
+            $table->dropUnique(['user_id', 'client_key']);
             $table->dropColumn([
                 'description_html',
                 'description_text',

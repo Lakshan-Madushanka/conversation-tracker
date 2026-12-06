@@ -6,6 +6,7 @@ namespace Database\Factories;
 
 use App\Enums\CustomReviewStatus;
 use App\Models\CustomReview;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,6 +20,7 @@ class CustomReviewFactory extends Factory
     public function definition(): array
     {
         return [
+            'user_id' => CurrentLearner::requireId(...),
             'name' => 'Custom Review '.fake()->unique()->numberBetween(1, 50_000),
             'description' => null,
             'status' => CustomReviewStatus::Empty,

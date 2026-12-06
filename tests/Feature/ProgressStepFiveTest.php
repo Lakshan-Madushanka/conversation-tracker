@@ -12,7 +12,6 @@ use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Review;
-use App\Models\User;
 use App\Support\NotebookIdentity;
 use App\Support\SearchText;
 use Carbon\Carbon;
@@ -221,11 +220,9 @@ it('shows the Library warning’s promised numbers on Progress and Home after de
 it('shows refreshed Progress and Home values through a session lifecycle', function (): void {
     Carbon::setTestNow('2026-11-10 12:00:00');
 
-    $user = User::factory()->create();
     $session = progressStepFiveSessionAt('2026-11-10 09:00:00', finished: false);
 
-    $this->actingAs($user)
-        ->postJson(route('sessions.finish', $session))
+    $this->postJson(route('sessions.finish', $session))
         ->assertOk()
         ->assertJsonPath('empty', false);
 
@@ -239,21 +236,20 @@ it('shows refreshed Progress and Home values through a session lifecycle', funct
 
     Carbon::setTestNow('2026-11-11 12:00:00');
 
-    $this->actingAs($user)
-        ->put(route('sessions.update', $session), [
-            'topic' => 'Travel',
-            'questions' => [[
-                'question_html' => '<p>Where did you go?</p>',
-                'answer_html' => '<p>I went to the market with my brother.</p>',
-                'feedback' => [
-                    'natural_version' => '<p>I ended up at the market with my brother.</p>',
-                    'vocabulary' => [[
-                        'text' => 'market',
-                        'meaning' => 'a place to buy things',
-                    ]],
-                ],
-            ]],
-        ])
+    $this->put(route('sessions.update', $session), [
+        'topic' => 'Travel',
+        'questions' => [[
+            'question_html' => '<p>Where did you go?</p>',
+            'answer_html' => '<p>I went to the market with my brother.</p>',
+            'feedback' => [
+                'natural_version' => '<p>I ended up at the market with my brother.</p>',
+                'vocabulary' => [[
+                    'text' => 'market',
+                    'meaning' => 'a place to buy things',
+                ]],
+            ],
+        ]],
+    ])
         ->assertRedirect(route('sessions.edit', $session));
 
     expect($session->questions()->sole()->completed_at?->toDateString())->toBe('2026-11-10');

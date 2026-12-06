@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\CustomReviewStatus;
 use App\Enums\FeedbackType;
+use App\Models\Concerns\BelongsToLearner;
 use App\Support\SearchText;
 use Database\Factories\CustomReviewFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * ready to practise — and nothing else in the app reads it.
  *
  * @property int $id
+ * @property int $user_id
  * @property string $name
  * @property string|null $description
  * @property list<string>|null $allowed_kinds
@@ -38,7 +40,7 @@ use Illuminate\Support\Carbon;
 final class CustomReview extends Model
 {
     /** @use HasFactory<CustomReviewFactory> */
-    use HasFactory;
+    use BelongsToLearner, HasFactory;
 
     /**
      * Keep the searchable copy in step with the name and description, so a

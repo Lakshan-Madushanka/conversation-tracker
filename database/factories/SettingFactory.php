@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Models\Setting;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,6 +19,7 @@ class SettingFactory extends Factory
     public function definition(): array
     {
         return [
+            'user_id' => CurrentLearner::requireId(...),
             'key' => fake()->unique()->slug(2),
             'value' => fake()->word(),
         ];

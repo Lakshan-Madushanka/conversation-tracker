@@ -9,6 +9,7 @@ use App\Enums\FeedbackType;
 use App\Models\CollectionItemMark;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\Rating;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -59,20 +60,23 @@ final readonly class MoveMarkAfterEdit
             return;
         }
 
-        DB::transaction(function () use ($kind, $fromKey, $toKey, $fromIdentity, $toIdentity, $editedEntryId): void {
+        $learnerId = CurrentLearner::requireId();
+
+        DB::transaction(function () use ($learnerId, $kind, $fromKey, $toKey, $fromIdentity, $toIdentity, $editedEntryId): void {
             // The old item still appears in another finished session, so it
             // keeps the learner's marks and ratings for every place it shows.
-            if ($this->appearsElsewhere($kind, $fromIdentity, $editedEntryId)) {
+            if ($this->appearsElsewhere($learnerId, $kind, $fromIdentity, $editedEntryId)) {
                 return;
             }
 
-            $this->moveMark($kind, $fromKey, $toKey, $toIdentity);
-            $this->moveRatings($kind, $fromIdentity, $toIdentity);
+            $this->moveMark($learnerId, $kind, $fromKey, $toKey, $toIdentity);
+            $this->moveRatings($learnerId, $kind, $fromIdentity, $toIdentity);
         });
     }
 
     /** The star, status and notes follow the item when it has not been used. */
     private function moveMark(
+        int $learnerId,
         FeedbackType $kind,
         string $fromKey,
         string $toKey,
@@ -80,6 +84,7 @@ final readonly class MoveMarkAfterEdit
     ): void {
         /** @var CollectionItemMark|null $mark */
         $mark = CollectionItemMark::query()
+            ->ownedBy($learnerId)
             ->where('kind', $kind->value)
             ->where('item_key', $fromKey)
             ->lockForUpdate()
@@ -94,6 +99,7 @@ final readonly class MoveMarkAfterEdit
         // kept; nothing is overwritten, and the old marks stay stored under
         // the old identity, unused.
         $existing = CollectionItemMark::query()
+            ->ownedBy($learnerId)
             ->where('kind', $kind->value)
             ->where('item_key', $toKey)
             ->exists();
@@ -113,12 +119,14 @@ final readonly class MoveMarkAfterEdit
      * new item that already has a rating keeps it.
      */
     private function moveRatings(
+        int $learnerId,
         FeedbackType $kind,
         string $fromIdentity,
         string $toIdentity,
     ): void {
         /** @var Collection<int, Rating> $ratings */
         $ratings = Rating::query()
+            ->whereHas('review', fn (Builder $query): Builder => $query->ownedBy($learnerId))
             ->where('kind', $kind->value)
             ->where('item_identity', $fromIdentity)
             ->get();
@@ -128,6 +136,7 @@ final readonly class MoveMarkAfterEdit
         }
 
         $targetAlreadyRated = Rating::query()
+            ->whereHas('review', fn (Builder $query): Builder => $query->ownedBy($learnerId))
             ->where('kind', $kind->value)
             ->where('item_identity', $toIdentity)
             ->exists();
@@ -145,8 +154,8 @@ final readonly class MoveMarkAfterEdit
         // The moved history lands on a new identity, so both schedules are
         // rebuilt from the history: the old one may have nothing left, the
         // new one now carries the moved ratings.
-        $this->schedule->handle($kind, $fromIdentity);
-        $this->schedule->handle($kind, $toIdentity);
+        $this->schedule->handle($learnerId, $kind, $fromIdentity);
+        $this->schedule->handle($learnerId, $kind, $toIdentity);
     }
 
     /**
@@ -157,6 +166,7 @@ final readonly class MoveMarkAfterEdit
      * the type.
      */
     private function appearsElsewhere(
+        int $learnerId,
         FeedbackType $kind,
         string $fromIdentity,
         int $editedEntryId,
@@ -166,10 +176,10 @@ final readonly class MoveMarkAfterEdit
             ->where('collection_key', $fromIdentity)
             ->whereKeyNot($editedEntryId)
             ->where(fn (Builder $scope): Builder => $scope
-                ->whereNotNull('notebook_id')
+                ->whereHas('notebook', fn (Builder $query): Builder => $query->ownedBy($learnerId))
                 ->orWhereHas(
                     'practiceQuestion.practiceSession',
-                    fn (Builder $query): Builder => $query->study(),
+                    fn (Builder $query): Builder => $query->ownedBy($learnerId)->study(),
                 ))
             ->exists();
     }

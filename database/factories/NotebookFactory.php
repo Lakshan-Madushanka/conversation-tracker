@@ -6,6 +6,7 @@ namespace Database\Factories;
 
 use App\Models\Notebook;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,8 +22,13 @@ class NotebookFactory extends Factory
         $name = fake()->unique()->words(2, true);
 
         return [
+            'user_id' => CurrentLearner::requireId(...),
             'name' => ucfirst(is_array($name) ? implode(' ', $name) : $name),
-            'topic_id' => Topic::factory(),
+            // The topic belongs to the same learner as the notebook, even when
+            // a test names a different owner for the notebook.
+            'topic_id' => fn (array $attributes): int => Topic::factory()
+                ->create(['user_id' => $attributes['user_id']])
+                ->id,
             'description_html' => null,
             'description_text' => null,
             'client_key' => null,

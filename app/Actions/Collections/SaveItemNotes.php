@@ -7,6 +7,7 @@ namespace App\Actions\Collections;
 use App\Enums\FeedbackType;
 use App\Exceptions\CollectionNotesConflictException;
 use App\Models\CollectionItemMark;
+use App\Support\CurrentLearner;
 use App\Support\RichText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -48,10 +49,12 @@ final class SaveItemNotes
         }
 
         $storageKey = CollectionItemMark::keyFor($kind, $itemKey);
+        $learnerId = CurrentLearner::requireId();
 
-        return DB::transaction(function () use ($kind, $itemKey, $storageKey, $clean, $version): CollectionItemMark {
+        return DB::transaction(function () use ($kind, $itemKey, $storageKey, $learnerId, $clean, $version): CollectionItemMark {
             /** @var CollectionItemMark|null $mark */
             $mark = CollectionItemMark::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind->value)
                 ->where('item_key', $storageKey)
                 ->lockForUpdate()

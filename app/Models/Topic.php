@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToLearner;
 use App\Support\SearchText;
 use Database\Factories\TopicFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * A short label a session is about, reusable across sessions.
  *
  * @property int $id
+ * @property int $user_id
  * @property string $name
  * @property string $normalized_name
  * @property string|null $search_text
@@ -26,7 +28,7 @@ use Illuminate\Support\Carbon;
 class Topic extends Model
 {
     /** @use HasFactory<TopicFactory> */
-    use HasFactory;
+    use BelongsToLearner, HasFactory;
 
     /**
      * Keep the display name tidy and derive the key that spots duplicates, so

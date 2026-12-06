@@ -137,6 +137,7 @@ function exclusivityHistory(array $identity): Review
         ]);
 
         app(SyncReviewSchedule::class)->handle(
+            (int) $review->user_id,
             FeedbackType::Vocabulary,
             $identity['alpha'],
         );

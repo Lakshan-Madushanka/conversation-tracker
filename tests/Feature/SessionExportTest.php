@@ -295,7 +295,7 @@ it('continues a cell a spreadsheet cannot hold instead of refusing the file', fu
 it('records the shared backup date only once the file is ready', function (): void {
     CarbonImmutable::setTestNow('2026-12-01 09:00:00');
 
-    expect(DB::table('settings')->where('key', 'last_backup_at')->count())->toBe(0);
+    expect(DB::table('system_settings')->where('key', 'last_backup_at')->count())->toBe(0);
 
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
@@ -307,7 +307,7 @@ it('records the shared backup date only once the file is ready', function (): vo
         // The screen reads this marker itself, so an HttpOnly copy would leave
         // the learner waiting for a confirmation that already happened.
         ->not->toContain('HttpOnly')
-        ->and(DB::table('settings')->where('key', 'last_backup_at')->value('value'))
+        ->and(DB::table('system_settings')->where('key', 'last_backup_at')->value('value'))
         ->toBe('2026-12-01 09:00:00');
 
     $this->get(route('settings.export'))
@@ -338,9 +338,9 @@ it('leaves no workbook behind and keeps the last backup date when the export fai
     }
 
     expect(ExportFileReader::tempFiles())->toBe([])
-        ->and(DB::table('settings')->where('key', 'last_backup_at')->value('value'))
+        ->and(DB::table('system_settings')->where('key', 'last_backup_at')->value('value'))
         ->toBe('2026-11-30 08:00:00')
-        ->and(DB::table('settings')->count())->toBe(1);
+        ->and(DB::table('system_settings')->count())->toBe(1);
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page->where(
@@ -419,5 +419,5 @@ it('refuses a download that does not name a scope the app understands', function
     $this->post(route('settings.export.download'), ['scope' => 'everything'])->assertSessionHasErrors('scope');
 
     expect(ExportFileReader::tempFiles())->toBe([])
-        ->and(DB::table('settings')->count())->toBe(0);
+        ->and(DB::table('system_settings')->count())->toBe(0);
 });

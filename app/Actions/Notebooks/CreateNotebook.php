@@ -6,6 +6,7 @@ namespace App\Actions\Notebooks;
 
 use App\Actions\Topics\FindOrCreateTopic;
 use App\Models\Notebook;
+use App\Support\CurrentLearner;
 use App\Support\RichText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -28,16 +29,20 @@ final readonly class CreateNotebook
     public function handle(array $data): Notebook
     {
         $clientKey = $this->clientKey($data);
+        $learnerId = CurrentLearner::requireId();
 
         if ($clientKey !== null) {
-            $existing = Notebook::query()->where('client_key', $clientKey)->first();
+            $existing = Notebook::query()
+                ->ownedBy($learnerId)
+                ->where('client_key', $clientKey)
+                ->first();
 
             if ($existing instanceof Notebook) {
                 return $existing;
             }
         }
 
-        return DB::transaction(function () use ($data, $clientKey): Notebook {
+        return DB::transaction(function () use ($data, $clientKey, $learnerId): Notebook {
             $description = RichText::cleanWithText((string) ($data['description'] ?? ''));
             $topicName = trim((string) ($data['topic'] ?? ''));
 
@@ -52,7 +57,10 @@ final readonly class CreateNotebook
                 $notebook->forceFill(['last_changed_at' => CarbonImmutable::now()])->saveQuietly();
             } catch (UniqueConstraintViolationException) {
                 // Another request created it a moment ago; reuse that notebook.
-                return Notebook::query()->where('client_key', $clientKey)->firstOrFail();
+                return Notebook::query()
+                    ->ownedBy($learnerId)
+                    ->where('client_key', $clientKey)
+                    ->firstOrFail();
             }
 
             return $notebook;

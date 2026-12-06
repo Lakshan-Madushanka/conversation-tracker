@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Enums\BackupScheduleState;
-use App\Models\Setting;
+use App\Models\SystemSetting;
 use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
 
 /**
- * What the learner's daily backup switch is doing right now.
+ * What the installation's daily backup switch is doing right now.
  *
  * The expected moment is the latest time the schedule should have run: today's
  * 02:00 when that has passed, otherwise the next one. A run that was due but has
@@ -110,14 +110,14 @@ final readonly class BackupScheduleStatus
 
     private function moment(string $key): ?CarbonImmutable
     {
-        $value = Setting::query()->where('key', $key)->value('value');
+        $value = SystemSetting::query()->where('key', $key)->value('value');
 
         return $value === null ? null : CarbonImmutable::parse($value);
     }
 
     private function boolean(string $key): ?bool
     {
-        $value = Setting::query()->where('key', $key)->value('value');
+        $value = SystemSetting::query()->where('key', $key)->value('value');
 
         if ($value === null) {
             return null;

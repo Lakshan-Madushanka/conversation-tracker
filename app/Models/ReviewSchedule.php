@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\FeedbackType;
 use App\Enums\ReviewRating;
+use App\Models\Concerns\BelongsToLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * learner has never rated have no row and are due right away.
  *
  * @property int $id
+ * @property int $user_id
  * @property FeedbackType $kind
  * @property string $item_identity
  * @property CarbonImmutable $due_on
@@ -30,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['kind', 'item_identity', 'due_on', 'last_rated_on', 'last_rating', 'rated_count', 'easy_run'])]
 final class ReviewSchedule extends Model
 {
+    use BelongsToLearner;
+
     /** @return array<string, string> */
     protected function casts(): array
     {

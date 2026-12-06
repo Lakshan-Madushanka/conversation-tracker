@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
+use App\Models\Concerns\BelongsToLearner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * worked out from the ratings.
  *
  * @property int $id
+ * @property int $user_id
  * @property FeedbackType $kind
  * @property string $item_identity
  * @property CollectionItemStatus $status
@@ -27,6 +29,8 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['kind', 'item_identity', 'status', 'run_started_id'])]
 final class ReviewSuggestionDecline extends Model
 {
+    use BelongsToLearner;
+
     /** @return array<string, string> */
     protected function casts(): array
     {

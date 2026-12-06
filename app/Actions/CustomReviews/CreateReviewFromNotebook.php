@@ -14,6 +14,7 @@ use App\Models\CustomReviewItem;
 use App\Models\Notebook;
 use App\Queries\NextCustomReviewName;
 use App\Queries\NotebookReviewCandidates;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewKinds;
 use App\Support\CustomReviewRules;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -82,7 +83,10 @@ final readonly class CreateReviewFromNotebook
     ): array {
         // A repeated request belongs to the review the first one made, even if
         // the notebook has changed since. It never builds a second review.
+        $learnerId = CurrentLearner::requireId();
+
         $existing = CustomReview::query()
+            ->ownedBy($learnerId)
             ->where('creation_key', $creationKey)
             ->first();
 
@@ -170,6 +174,7 @@ final readonly class CreateReviewFromNotebook
             // A double press reached the database first; its review is this
             // request's review too.
             $review = CustomReview::query()
+                ->ownedBy($learnerId)
                 ->where('creation_key', $creationKey)
                 ->firstOrFail();
         }

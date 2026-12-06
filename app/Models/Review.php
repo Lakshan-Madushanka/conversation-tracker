@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * learner actually ended.
  *
  * @property int $id
+ * @property int $user_id
  * @property bool $is_daily_review
  * @property bool $is_custom_review
  * @property CarbonImmutable|null $completed_on
@@ -40,6 +42,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['is_daily_review', 'is_custom_review', 'completed_on', 'finished_at'])]
 final class Review extends Model
 {
+    use BelongsToLearner;
+
     /** @return array<string, string> */
     protected function casts(): array
     {

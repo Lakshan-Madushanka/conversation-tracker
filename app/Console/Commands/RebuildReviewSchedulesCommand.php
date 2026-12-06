@@ -24,7 +24,8 @@ class RebuildReviewSchedulesCommand extends Command
     public function handle(SyncReviewSchedule $sync): int
     {
         $items = Rating::query()
-            ->select('kind', 'item_identity')
+            ->join('reviews', 'reviews.id', '=', 'ratings.review_id')
+            ->select('reviews.user_id', 'ratings.kind', 'ratings.item_identity')
             ->distinct()
             ->get();
 
@@ -32,25 +33,26 @@ class RebuildReviewSchedulesCommand extends Command
 
         foreach ($items as $item) {
             $kind = $item->kind;
-            $key = $kind->value."\u{0}".$item->item_identity;
+            $learnerId = (int) $item->getAttribute('user_id');
+            $key = $learnerId."\u{0}".$kind->value."\u{0}".$item->item_identity;
 
             if (isset($seen[$key])) {
                 continue;
             }
 
             $seen[$key] = true;
-            $sync->handle($kind, (string) $item->item_identity);
+            $sync->handle($learnerId, $kind, (string) $item->item_identity);
         }
 
         // A stored schedule without any rating behind it can only linger
         // from a hand-made database; the history wins.
         $removed = 0;
 
-        $schedules = ReviewSchedule::query()->get(['id', 'kind', 'item_identity']);
+        $schedules = ReviewSchedule::query()->get(['id', 'user_id', 'kind', 'item_identity']);
 
         foreach ($schedules as $schedule) {
             $kind = $schedule->kind;
-            $key = $kind->value."\u{0}".$schedule->item_identity;
+            $key = $schedule->user_id."\u{0}".$kind->value."\u{0}".$schedule->item_identity;
 
             if (isset($seen[$key])) {
                 continue;

@@ -142,7 +142,7 @@ describe('entries keep their identity between saves', function (): void {
             ['id' => 'v-1', 'text' => 'affordable', 'meaning' => 'cheap', 'example_html' => ''],
         ]]);
 
-        $this->actingAs(User::factory()->create())->put(route('sessions.update', $session), [
+        $this->put(route('sessions.update', $session), [
             'topic' => 'Travel',
             'questions' => [
                 entryQuestionPayload('<p>Where did you go?</p>', [
@@ -172,8 +172,8 @@ describe('entries keep their identity between saves', function (): void {
             ],
         ];
 
-        $this->actingAs(User::factory()->create())->put(route('sessions.update', $session), $payload);
-        $this->actingAs(User::factory()->create())->put(route('sessions.update', $session), $payload);
+        $this->put(route('sessions.update', $session), $payload);
+        $this->put(route('sessions.update', $session), $payload);
 
         expect(PracticeFeedbackEntry::count())->toBe(2);
     });
@@ -181,7 +181,7 @@ describe('entries keep their identity between saves', function (): void {
     it('removes only the entry that was removed in the editor', function (): void {
         $session = saveEntrySession(['vocabulary' => textEntries(['first', 'second', 'third'])]);
 
-        $this->actingAs(User::factory()->create())->put(route('sessions.update', $session), [
+        $this->put(route('sessions.update', $session), [
             'topic' => 'Travel',
             'questions' => [
                 entryQuestionPayload('<p>Where did you go?</p>', [

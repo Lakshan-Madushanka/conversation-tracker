@@ -35,6 +35,7 @@ use App\Models\Topic;
 use App\Queries\CustomReviewAttemptList;
 use App\Queries\ReviewCandidates;
 use App\Queries\SessionDeletionPreview;
+use App\Support\CurrentLearner;
 use App\Support\DeletionToken;
 use App\Support\MistakeIdentity;
 use App\Support\ReviewExercises;
@@ -655,14 +656,22 @@ class LibrarySeeder extends Seeder
             return;
         }
 
+        // Every row this seeder writes belongs to one learner. The caller
+        // supplies the context (DatabaseSeeder runs it as the demo learner), so
+        // running it without one fails loudly instead of writing ownerless rows.
+        $learnerId = CurrentLearner::requireId();
+
         $topics = collect(self::TOPICS)
-            ->map(fn (string $name): Topic => Topic::firstOrCreate(['name' => $name]))
+            ->map(fn (string $name): Topic => Topic::query()->firstOrCreate([
+                'user_id' => $learnerId,
+                'name' => $name,
+            ]))
             ->values();
 
         // One transaction for the whole set. Sqlite otherwise pays a disk sync
         // for every single row, which costs far more time than the rows do.
-        DB::transaction(function () use ($topics): void {
-            $missing = self::TARGET_SESSIONS - PracticeSession::query()->count();
+        DB::transaction(function () use ($topics, $learnerId): void {
+            $missing = self::TARGET_SESSIONS - PracticeSession::query()->ownedBy($learnerId)->count();
 
             for ($index = 0; $index < $missing; $index++) {
                 $this->createSession($topics->random());
@@ -671,7 +680,7 @@ class LibrarySeeder extends Seeder
             // The extra cases are added once, together. An existing archived
             // session means an earlier run already added them, so running the
             // seeder again tops up in silence instead of duplicating the set.
-            if (! PracticeSession::query()->whereNotNull('archived_at')->exists()) {
+            if (! PracticeSession::query()->ownedBy($learnerId)->whereNotNull('archived_at')->exists()) {
                 $this->seedArchivedSessions($topics);
                 $this->seedLongStreak($topics);
                 $this->seedSameDaySessions($topics);
@@ -717,7 +726,9 @@ class LibrarySeeder extends Seeder
      */
     private function seedCustomReviewAttempts(): void
     {
-        if (CustomReviewAttempt::query()->exists()) {
+        if (CustomReviewAttempt::query()
+            ->whereHas('review', fn ($query) => $query->ownedBy(CurrentLearner::requireId()))
+            ->exists()) {
             return;
         }
 
@@ -1015,7 +1026,7 @@ class LibrarySeeder extends Seeder
      */
     private function seedStartingReviews(Collection $topics): void
     {
-        if (CustomReview::query()->exists()) {
+        if (CustomReview::query()->ownedBy(CurrentLearner::requireId())->exists()) {
             return;
         }
 
@@ -1086,7 +1097,7 @@ class LibrarySeeder extends Seeder
     {
         $names = ['Station small talk', 'Words that left'];
 
-        if (CustomReview::query()->whereIn('name', $names)->exists()) {
+        if (CustomReview::query()->ownedBy(CurrentLearner::requireId())->whereIn('name', $names)->exists()) {
             return;
         }
 
@@ -1247,7 +1258,8 @@ class LibrarySeeder extends Seeder
      */
     private function seedListingReviews(): void
     {
-        $missing = self::TARGET_CUSTOM_REVIEWS - CustomReview::query()->count();
+        $learnerId = CurrentLearner::requireId();
+        $missing = self::TARGET_CUSTOM_REVIEWS - CustomReview::query()->ownedBy($learnerId)->count();
 
         if ($missing <= 0) {
             return;
@@ -1264,6 +1276,7 @@ class LibrarySeeder extends Seeder
             $at = $now->subDays($index % 330)->subMinutes($index);
 
             $rows[] = [
+                'user_id' => $learnerId,
                 'name' => $name,
                 'description' => $description,
                 'search_text' => SearchText::normalize(
@@ -1281,6 +1294,7 @@ class LibrarySeeder extends Seeder
 
         /** @var Collection<string, CustomReview> $byName */
         $byName = CustomReview::query()
+            ->ownedBy($learnerId)
             ->whereIn('name', array_column($rows, 'name'))
             ->get()
             ->keyBy('name');
@@ -1609,7 +1623,7 @@ class LibrarySeeder extends Seeder
      */
     private function seedMarks(): void
     {
-        if (CollectionItemMark::query()->exists()) {
+        if (CollectionItemMark::query()->ownedBy(CurrentLearner::requireId())->exists()) {
             return;
         }
 
@@ -1768,7 +1782,9 @@ class LibrarySeeder extends Seeder
      */
     private function seedReviewRatings(): void
     {
-        if (Rating::query()->exists()) {
+        $learnerId = CurrentLearner::requireId();
+
+        if (Rating::query()->whereHas('review', fn ($query) => $query->ownedBy($learnerId))->exists()) {
             return;
         }
 
@@ -1784,7 +1800,7 @@ class LibrarySeeder extends Seeder
             ->whereRaw("TRIM(correction_text) <> ''")
             ->whereHas(
                 'practiceQuestion.practiceSession',
-                fn ($query) => $query->study(),
+                fn ($query) => $query->ownedBy($learnerId)->study(),
             )
             ->inRandomOrder()
             ->limit(1500)
@@ -1815,6 +1831,7 @@ class LibrarySeeder extends Seeder
             $moment = $now->subDays($day)->setTime(19, 0);
 
             $reviewIds[] = (int) DB::table('reviews')->insertGetId([
+                'user_id' => $learnerId,
                 'is_daily_review' => true,
                 'completed_on' => $moment->toDateString(),
                 'created_at' => $moment,
@@ -1878,7 +1895,7 @@ class LibrarySeeder extends Seeder
                 }
             }
 
-            $sync->handle($kind, $identity);
+            $sync->handle($learnerId, $kind, $identity);
         }
     }
 
@@ -1924,7 +1941,12 @@ class LibrarySeeder extends Seeder
      */
     private function seedQuestionRatings(): void
     {
-        if (Rating::query()->where('kind', FeedbackType::Question->value)->exists()) {
+        $learnerId = CurrentLearner::requireId();
+
+        if (Rating::query()
+            ->where('kind', FeedbackType::Question->value)
+            ->whereHas('review', fn ($query) => $query->ownedBy($learnerId))
+            ->exists()) {
             return;
         }
 
@@ -1932,7 +1954,7 @@ class LibrarySeeder extends Seeder
             ->whereRaw("TRIM(question_text) <> ''")
             ->whereHas(
                 'practiceSession',
-                fn ($query) => $query->study(),
+                fn ($query) => $query->ownedBy($learnerId)->study(),
             )
             ->whereHas(
                 'feedbackEntries',
@@ -1955,6 +1977,7 @@ class LibrarySeeder extends Seeder
             $moment = $now->subDays($day)->setTime(19, 0);
 
             $reviewIds[] = (int) DB::table('reviews')->insertGetId([
+                'user_id' => $learnerId,
                 'is_daily_review' => true,
                 'completed_on' => $moment->toDateString(),
                 'created_at' => $moment,
@@ -1996,7 +2019,7 @@ class LibrarySeeder extends Seeder
                 ]);
             }
 
-            $sync->handle(FeedbackType::Question, $identity);
+            $sync->handle($learnerId, FeedbackType::Question, $identity);
         }
     }
 
@@ -2013,7 +2036,9 @@ class LibrarySeeder extends Seeder
      */
     private function seedRecentSittings(): void
     {
-        if (Review::query()->whereNotNull('finished_at')->exists()) {
+        $learnerId = CurrentLearner::requireId();
+
+        if (Review::query()->ownedBy($learnerId)->whereNotNull('finished_at')->exists()) {
             return;
         }
 
@@ -2146,7 +2171,7 @@ class LibrarySeeder extends Seeder
         $sync = app(SyncReviewSchedule::class);
 
         foreach ($pool as $item) {
-            $sync->handle($item['kind'], $item['identity']);
+            $sync->handle($learnerId, $item['kind'], $item['identity']);
         }
     }
 
@@ -2335,6 +2360,7 @@ class LibrarySeeder extends Seeder
         foreach ($items as $item) {
             /** @var CollectionItemMark|null $mark */
             $mark = CollectionItemMark::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->where('kind', $item['kind']->value)
                 ->where('item_key', CollectionItemMark::keyFor($item['kind'], $item['identity']))
                 ->first();

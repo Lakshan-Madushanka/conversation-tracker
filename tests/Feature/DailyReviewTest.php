@@ -15,6 +15,7 @@ use App\Models\Rating;
 use App\Models\Review;
 use App\Models\Topic;
 use App\Queries\TodaysReview;
+use App\Support\CurrentLearner;
 use App\Support\MistakeIdentity;
 use App\Support\ReviewSettings;
 use App\Support\ReviewSuggestion;
@@ -110,7 +111,7 @@ function dailyRateOn(
         'updated_at' => $moment,
     ]);
 
-    app(SyncReviewSchedule::class)->handle($kind, $identity);
+    app(SyncReviewSchedule::class)->handle((int) $review->user_id, $kind, $identity);
 }
 
 /**
@@ -851,12 +852,14 @@ describe('the daily suggestion card', function (): void {
 function bulkDailyPool(int $words): void
 {
     $now = CarbonImmutable::now();
+    $learnerId = CurrentLearner::requireId();
     $topic = Topic::factory()->create(['name' => 'Bulk topics']);
 
     $sessionIds = [];
 
     for ($i = 0; $i < 5; $i += 1) {
         $sessionIds[] = (int) DB::table('practice_sessions')->insertGetId([
+            'user_id' => $learnerId,
             'topic_id' => $topic->id,
             'status' => 'finished',
             'session_date' => $now->toDateTimeString(),
@@ -953,6 +956,7 @@ function bulkDailyPool(int $words): void
 
     for ($r = 0; $r < 2; $r += 1) {
         $reviewIds[] = (int) DB::table('reviews')->insertGetId([
+            'user_id' => $learnerId,
             'is_daily_review' => true,
             'completed_on' => $now->subDays(40)->toDateString(),
             'created_at' => $now->subDays(40)->toDateTimeString(),
@@ -982,6 +986,7 @@ function bulkDailyPool(int $words): void
         $overdue = $i % 2 === 0;
 
         $scheduleRows[] = [
+            'user_id' => $learnerId,
             'kind' => 'vocabulary',
             'item_identity' => $identity,
             'due_on' => $overdue ? $now->subDays(($i % 60) + 1)->toDateString() : $now->addDays(30)->toDateString(),
@@ -995,6 +1000,7 @@ function bulkDailyPool(int $words): void
 
         if ($i <= 300) {
             $markRows[] = [
+                'user_id' => $learnerId,
                 'kind' => 'vocabulary',
                 'item_key' => CollectionItemMark::keyFor(FeedbackType::Vocabulary, $identity),
                 'group_key' => $identity,
@@ -1030,6 +1036,7 @@ function bulkDailyPool(int $words): void
         $overdue = $i % 2 === 0;
 
         $scheduleRows[] = [
+            'user_id' => $learnerId,
             'kind' => 'mistake',
             'item_identity' => $identity,
             'due_on' => $overdue ? $now->subDays(($i % 60) + 1)->toDateString() : $now->addDays(30)->toDateString(),

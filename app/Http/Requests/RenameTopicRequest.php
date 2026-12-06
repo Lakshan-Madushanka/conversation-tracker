@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,6 +44,7 @@ final class RenameTopicRequest extends FormRequest
             $normalized = mb_strtolower(Topic::normalizeName($this->string('name')->toString()));
 
             $taken = Topic::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->where('normalized_name', $normalized)
                 ->whereKeyNot($this->route('topic'))
                 ->exists();

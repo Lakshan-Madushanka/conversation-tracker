@@ -7,6 +7,7 @@ namespace App\Actions\PracticeSessions;
 use App\Actions\PracticeQuestions\SavePracticeQuestions;
 use App\Actions\Topics\FindOrCreateTopic;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -31,16 +32,20 @@ final readonly class CreatePracticeSession
     public function handle(array $data): PracticeSession
     {
         $clientKey = $this->clientKey($data);
+        $learnerId = CurrentLearner::requireId();
 
         if ($clientKey !== null) {
-            $existing = PracticeSession::query()->where('client_key', $clientKey)->first();
+            $existing = PracticeSession::query()
+                ->ownedBy($learnerId)
+                ->where('client_key', $clientKey)
+                ->first();
 
             if ($existing instanceof PracticeSession) {
                 return $existing;
             }
         }
 
-        return DB::transaction(function () use ($data, $clientKey): PracticeSession {
+        return DB::transaction(function () use ($data, $clientKey, $learnerId): PracticeSession {
             $moment = CarbonImmutable::now();
 
             try {
@@ -52,7 +57,10 @@ final readonly class CreatePracticeSession
                 $session->forceFill(['last_changed_at' => $moment])->saveQuietly();
             } catch (UniqueConstraintViolationException) {
                 // Another request created it a moment ago; reuse that session.
-                return PracticeSession::query()->where('client_key', $clientKey)->firstOrFail();
+                return PracticeSession::query()
+                    ->ownedBy($learnerId)
+                    ->where('client_key', $clientKey)
+                    ->firstOrFail();
             }
 
             /** @var array<int, array<string, mixed>> $questions */

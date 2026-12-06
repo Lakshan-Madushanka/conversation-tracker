@@ -136,7 +136,7 @@ function allDataRatings(FeedbackType $kind, string $identity, array $ratings): a
         ]);
     }
 
-    app(SyncReviewSchedule::class)->handle($kind, $identity);
+    app(SyncReviewSchedule::class)->handle((int) $review->user_id, $kind, $identity);
 
     return $created;
 }

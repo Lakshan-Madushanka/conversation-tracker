@@ -24,8 +24,14 @@ final class DeleteTopic
     public function handle(Topic $topic): void
     {
         DB::transaction(function () use ($topic): void {
-            $referenced = PracticeSession::query()->where('topic_id', $topic->id)->exists()
-                || Notebook::query()->where('topic_id', $topic->id)->exists();
+            $referenced = PracticeSession::query()
+                ->ownedBy((int) $topic->user_id)
+                ->where('topic_id', $topic->id)
+                ->exists()
+                || Notebook::query()
+                    ->ownedBy((int) $topic->user_id)
+                    ->where('topic_id', $topic->id)
+                    ->exists();
 
             if ($referenced) {
                 throw ValidationException::withMessages([

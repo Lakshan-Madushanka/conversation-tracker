@@ -12,6 +12,8 @@ return new class extends Migration
     {
         Schema::create('notebooks', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->index('user_id');
             $table->string('name', 191);
             // The topic outlives every notebook using it: deletion is refused
             // by the write that checks references, and the database keeps that

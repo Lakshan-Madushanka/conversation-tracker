@@ -10,9 +10,10 @@ use App\Models\ReviewSchedule;
 use App\Support\LearnerDay;
 use App\Support\ReviewSchedule as ReviewScheduleRules;
 use App\Support\ScheduleState;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Recompute one item's schedule from its rating history and store it.
+ * Recompute one learner's item schedule from its rating history and store it.
  *
  * The ratings are the source of truth, so this reads the whole history of
  * the item, applies the schedule rule and writes the one stored row (or
@@ -24,9 +25,10 @@ final readonly class SyncReviewSchedule
 {
     public function __construct(private LearnerDay $day) {}
 
-    public function handle(FeedbackType $kind, string $identity): void
+    public function handle(int $learnerId, FeedbackType $kind, string $identity): void
     {
         $ratings = Rating::query()
+            ->whereHas('review', fn (Builder $query): Builder => $query->ownedBy($learnerId))
             ->where('kind', $kind->value)
             ->where('item_identity', $identity)
             ->orderBy('created_at')
@@ -46,6 +48,7 @@ final readonly class SyncReviewSchedule
 
         if (! $state instanceof ScheduleState) {
             ReviewSchedule::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind->value)
                 ->where('item_identity', $identity)
                 ->delete();
@@ -56,6 +59,7 @@ final readonly class SyncReviewSchedule
         ReviewSchedule::query()->upsert(
             [
                 [
+                    'user_id' => $learnerId,
                     'kind' => $kind->value,
                     'item_identity' => $identity,
                     'due_on' => $state->dueOn->toDateString(),
@@ -67,7 +71,7 @@ final readonly class SyncReviewSchedule
                     'updated_at' => now(),
                 ],
             ],
-            ['kind', 'item_identity'],
+            ['user_id', 'kind', 'item_identity'],
             ['due_on', 'last_rated_on', 'last_rating', 'rated_count', 'easy_run', 'updated_at'],
         );
     }

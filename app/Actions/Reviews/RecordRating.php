@@ -46,7 +46,7 @@ final readonly class RecordRating
 
         $save = static fn (): Rating => Rating::query()->updateOrCreate(['unique_key' => $key], $attributes);
 
-        return DB::transaction(function () use ($kind, $itemIdentity, $save): Rating {
+        return DB::transaction(function () use ($review, $kind, $itemIdentity, $save): Rating {
             try {
                 $saved = $save();
             } catch (UniqueConstraintViolationException) {
@@ -55,7 +55,7 @@ final readonly class RecordRating
                 $saved = $save();
             }
 
-            $this->schedule->handle($kind, $itemIdentity);
+            $this->schedule->handle((int) $review->user_id, $kind, $itemIdentity);
 
             return $saved;
         });

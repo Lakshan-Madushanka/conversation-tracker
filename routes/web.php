@@ -1,5 +1,13 @@
 <?php
 
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\EmailVerificationNotificationController;
+use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
@@ -21,204 +29,254 @@ use App\Http\Controllers\StoredDatabaseBackupController;
 use App\Http\Controllers\TopicController;
 use Illuminate\Support\Facades\Route;
 
+// The landing page is the one app address a guest can open. It shows the
+// guest welcome, sends an unverified learner to the verification screen, and
+// shows Home only once the learner is signed in and confirmed.
 Route::get('/', HomeController::class)->name('home');
 
-Route::get('/sessions', LibraryController::class)->name('sessions.index');
+// Public auth screens. Submissions are throttled by named limiters, and the
+// screens themselves are only for guests.
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('login.store');
 
-// Selection routes sit before the parameterised session routes, so "selection"
-// and "bulk" are never mistaken for a session id.
-Route::get('/sessions/selection', [LibraryBulkController::class, 'selection'])->name('sessions.selection');
-Route::post('/sessions/bulk/archive', [LibraryBulkController::class, 'archive'])->name('sessions.bulkArchive');
-Route::post('/sessions/bulk/restore', [LibraryBulkController::class, 'restore'])->name('sessions.bulkRestore');
-Route::post('/sessions/bulk/delete-preview', [LibraryBulkController::class, 'deletePreview'])->name('sessions.bulkDeletePreview');
-Route::delete('/sessions/bulk/delete', [LibraryBulkController::class, 'delete'])->name('sessions.bulkDelete');
+    Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('/register', [RegisteredUserController::class, 'store'])
+        ->middleware('throttle:register')
+        ->name('register.store');
 
-Route::get('/sessions/create', [PracticeSessionController::class, 'create'])->name('sessions.create');
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:password-reset')
+        ->name('password.email');
 
-Route::post('/sessions/autosave', [PracticeSessionController::class, 'autosaveStore'])->name('sessions.autosave.store');
-Route::post('/sessions', [PracticeSessionController::class, 'store'])->name('sessions.store');
+    // The token segment comes after the fixed recovery addresses, so it can
+    // never hide them.
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:password-reset')
+        ->name('password.store');
+});
 
-Route::get('/sessions/{session}/edit', [PracticeSessionController::class, 'edit'])->name('sessions.edit');
-Route::get('/sessions/{session}/delete-preview', [PracticeSessionController::class, 'deletePreview'])->name('sessions.deletePreview');
-Route::delete('/sessions/{sessionId}/delete', [PracticeSessionController::class, 'deletePermanently'])->name('sessions.deletePermanently');
-Route::put('/sessions/{session}/autosave', [PracticeSessionController::class, 'autosaveUpdate'])->name('sessions.autosave.update');
-Route::post('/sessions/{session}/finish', [PracticeSessionController::class, 'finish'])->name('sessions.finish');
-Route::post('/sessions/{session}/archive', [PracticeSessionController::class, 'archive'])->name('sessions.archive');
-Route::post('/sessions/{session}/restore', [PracticeSessionController::class, 'restore'])->name('sessions.restore');
-Route::put('/sessions/{session}', [PracticeSessionController::class, 'update'])->name('sessions.update');
-Route::delete('/sessions/{session}', [PracticeSessionController::class, 'destroy'])->name('sessions.destroy');
+// Signed-in screens that do not yet need a verified address.
+Route::middleware('auth')->group(function (): void {
+    Route::get('/email/verify', EmailVerificationPromptController::class)->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', VerifyEmailController::class)
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+        ->middleware('throttle:verification-resend')
+        ->name('verification.send');
 
-Route::get('/sessions/{session}', [PracticeSessionController::class, 'show'])->name('sessions.show');
+    Route::get('/confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+    Route::post('/confirm-password', [ConfirmablePasswordController::class, 'store'])
+        ->middleware('throttle:password-confirm')
+        ->name('password.confirm.store');
 
-Route::get('/collections', [CollectionController::class, 'index'])->name('collections.index');
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+});
 
-// Every item matching the current collections view, for "Select all" before
-// adding to a review.
-Route::get('/collections/selection', [CollectionController::class, 'selection'])->name('collections.selection');
+// Every study screen belongs to a signed-in learner whose address is verified.
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('/sessions', LibraryController::class)->name('sessions.index');
 
-// Custom reviews: the saved sets the learner builds item by item. These are
-// distinct from /review/custom below, the Review feature's Quick review
-// chooser, which starts a sitting straight away and saves nothing.
-//
-// The listing comes before the parameterised routes, so /custom-reviews is
-// never mistaken for a review id. Search, statuses and the order travel in the
-// address, and a JSON request returns the next page for "Load more".
-Route::get('/custom-reviews', [CustomReviewsController::class, 'index'])->name('customReviews.index');
+    // Selection routes sit before the parameterised session routes, so "selection"
+    // and "bulk" are never mistaken for a session id.
+    Route::get('/sessions/selection', [LibraryBulkController::class, 'selection'])->name('sessions.selection');
+    Route::post('/sessions/bulk/archive', [LibraryBulkController::class, 'archive'])->name('sessions.bulkArchive');
+    Route::post('/sessions/bulk/restore', [LibraryBulkController::class, 'restore'])->name('sessions.bulkRestore');
+    Route::post('/sessions/bulk/delete-preview', [LibraryBulkController::class, 'deletePreview'])->name('sessions.bulkDeletePreview');
+    Route::delete('/sessions/bulk/delete', [LibraryBulkController::class, 'delete'])->name('sessions.bulkDelete');
 
-// The address names the review being added to, so a request never guesses it:
-// an add with no review asks the server, which answers with the review, the
-// picker, or the size warning.
-Route::post('/custom-reviews', [CustomReviewsController::class, 'store'])->name('customReviews.store');
-Route::post('/custom-reviews/items', [CustomReviewsController::class, 'storeItems'])->name('customReviews.items.store');
-Route::delete('/custom-reviews/{customReview}/items', [CustomReviewsController::class, 'destroyItems'])
-    ->whereNumber('customReview')
-    ->name('customReviews.items.destroy');
-Route::post('/custom-reviews/{customReview}/clear', [CustomReviewsController::class, 'clear'])
-    ->whereNumber('customReview')
-    ->name('customReviews.clear');
+    Route::get('/sessions/create', [PracticeSessionController::class, 'create'])->name('sessions.create');
 
-// The review's name, description and the learner's own Draft-or-Finished
-// choice. Each saves on its own, with no other field touched.
-Route::put('/custom-reviews/{customReview}', [CustomReviewsController::class, 'update'])
-    ->whereNumber('customReview')
-    ->name('customReviews.update');
-Route::put('/custom-reviews/{customReview}/status', [CustomReviewsController::class, 'updateStatus'])
-    ->whereNumber('customReview')
-    ->name('customReviews.status');
+    Route::post('/sessions/autosave', [PracticeSessionController::class, 'autosaveStore'])->name('sessions.autosave.store');
+    Route::post('/sessions', [PracticeSessionController::class, 'store'])->name('sessions.store');
 
-// The kinds a review is allowed to hold. Sending every kind clears the choice,
-// which means "all kinds"; narrowing away a kind still held is refused until
-// its items are removed.
-Route::put('/custom-reviews/{customReview}/kinds', [CustomReviewsController::class, 'updateKinds'])
-    ->whereNumber('customReview')
-    ->name('customReviews.kinds');
+    Route::get('/sessions/{session}/edit', [PracticeSessionController::class, 'edit'])->name('sessions.edit');
+    Route::get('/sessions/{session}/delete-preview', [PracticeSessionController::class, 'deletePreview'])->name('sessions.deletePreview');
+    Route::delete('/sessions/{sessionId}/delete', [PracticeSessionController::class, 'deletePermanently'])->name('sessions.deletePermanently');
+    Route::put('/sessions/{session}/autosave', [PracticeSessionController::class, 'autosaveUpdate'])->name('sessions.autosave.update');
+    Route::post('/sessions/{session}/finish', [PracticeSessionController::class, 'finish'])->name('sessions.finish');
+    Route::post('/sessions/{session}/archive', [PracticeSessionController::class, 'archive'])->name('sessions.archive');
+    Route::post('/sessions/{session}/restore', [PracticeSessionController::class, 'restore'])->name('sessions.restore');
+    Route::put('/sessions/{session}', [PracticeSessionController::class, 'update'])->name('sessions.update');
+    Route::delete('/sessions/{session}', [PracticeSessionController::class, 'destroy'])->name('sessions.destroy');
 
-// Deleting a review for good. The id travels unbound: the review may already be
-// gone by the time the request arrives, and then the answer is a calm line on
-// the listing rather than a missing record.
-Route::delete('/custom-reviews/{customReviewId}', [CustomReviewsController::class, 'destroy'])
-    ->whereNumber('customReviewId')
-    ->name('customReviews.destroy');
+    Route::get('/sessions/{session}', [PracticeSessionController::class, 'show'])->name('sessions.show');
 
-// Practising a review. An attempt is started from the review, walked through
-// on the same exercise screen Review uses, and can be left and resumed. The
-// attempt is always named under its review, so the two can never disagree.
-Route::post('/custom-reviews/{customReview}/attempts', [CustomReviewAttemptController::class, 'store'])
-    ->whereNumber('customReview')
-    ->name('customReviews.attempts.store');
-// One page of the history, newest first, for the page's Load more.
-Route::get('/custom-reviews/{customReview}/attempts', [CustomReviewsController::class, 'attempts'])
-    ->whereNumber('customReview')
-    ->name('customReviews.attempts.index');
-Route::post('/custom-reviews/{customReview}/attempts/{attempt}/rate', [CustomReviewAttemptController::class, 'rate'])
-    ->whereNumber('customReview')
-    ->whereNumber('attempt')
-    ->name('customReviews.attempts.rate');
-Route::post('/custom-reviews/{customReview}/attempts/{attempt}/finish-early', [CustomReviewAttemptController::class, 'finishEarly'])
-    ->whereNumber('customReview')
-    ->whereNumber('attempt')
-    ->name('customReviews.attempts.finishEarly');
-Route::delete('/custom-reviews/{customReview}/attempts/{attempt}/rating', [CustomReviewAttemptController::class, 'undo'])
-    ->whereNumber('customReview')
-    ->whereNumber('attempt')
-    ->name('customReviews.attempts.undo');
-Route::get('/custom-reviews/{customReview}/attempts/{attempt}', [CustomReviewAttemptController::class, 'show'])
-    ->whereNumber('customReview')
-    ->whereNumber('attempt')
-    ->name('customReviews.attempts.show');
+    Route::get('/collections', [CollectionController::class, 'index'])->name('collections.index');
 
-// A review is named by its id, so this never answers to a word like "items".
-Route::get('/custom-reviews/{customReview}', [CustomReviewsController::class, 'show'])
-    ->whereNumber('customReview')
-    ->name('customReviews.show');
+    // Every item matching the current collections view, for "Select all" before
+    // adding to a review.
+    Route::get('/collections/selection', [CollectionController::class, 'selection'])->name('collections.selection');
 
-// The learner's own marks on collection items: a star and status, and the
-// personal notes with the version marker that catches another tab's change.
-Route::put('/collections/marks', [CollectionMarkController::class, 'store'])->name('collections.marks.store');
-Route::put('/collections/notes', [CollectionMarkController::class, 'storeNotes'])->name('collections.notes.store');
+    // Custom reviews: the saved sets the learner builds item by item. These are
+    // distinct from /review/custom below, the Review feature's Quick review
+    // chooser, which starts a sitting straight away and saves nothing.
+    //
+    // The listing comes before the parameterised routes, so /custom-reviews is
+    // never mistaken for a review id. Search, statuses and the order travel in the
+    // address, and a JSON request returns the next page for "Load more".
+    Route::get('/custom-reviews', [CustomReviewsController::class, 'index'])->name('customReviews.index');
 
-// Topics are shared by sessions and notebooks, so a rename reaches both and a
-// delete is refused while either still names the topic.
-Route::put('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
-Route::delete('/topics/{topic}', [TopicController::class, 'destroy'])->name('topics.destroy');
+    // The address names the review being added to, so a request never guesses it:
+    // an add with no review asks the server, which answers with the review, the
+    // picker, or the size warning.
+    Route::post('/custom-reviews', [CustomReviewsController::class, 'store'])->name('customReviews.store');
+    Route::post('/custom-reviews/items', [CustomReviewsController::class, 'storeItems'])->name('customReviews.items.store');
+    Route::delete('/custom-reviews/{customReview}/items', [CustomReviewsController::class, 'destroyItems'])
+        ->whereNumber('customReview')
+        ->name('customReviews.items.destroy');
+    Route::post('/custom-reviews/{customReview}/clear', [CustomReviewsController::class, 'clear'])
+        ->whereNumber('customReview')
+        ->name('customReviews.clear');
 
-// Notebooks: the learner's own words and grammar notes, saved automatically.
-// The listing comes before the parameterised board route, so /notebooks is
-// never mistaken for a notebook id.
-Route::get('/notebooks', [NotebooksController::class, 'index'])->name('notebooks.index');
-Route::post('/notebooks', [NotebooksController::class, 'store'])->name('notebooks.store');
-Route::get('/notebooks/{notebook}', [NotebooksController::class, 'show'])
-    ->whereNumber('notebook')
-    ->name('notebooks.show');
-Route::put('/notebooks/{notebook}/autosave', [NotebooksController::class, 'autosaveUpdate'])
-    ->whereNumber('notebook')
-    ->name('notebooks.autosave.update');
-// Hard deletion reads its impact first and confirms with the signed state the
-// warning showed, so a notebook changed in another tab is never removed under
-// stale numbers.
-Route::get('/notebooks/{notebook}/delete-preview', [NotebooksController::class, 'deletePreview'])
-    ->whereNumber('notebook')
-    ->name('notebooks.deletePreview');
-Route::delete('/notebooks/{notebook}', [NotebooksController::class, 'destroy'])
-    ->whereNumber('notebook')
-    ->name('notebooks.destroy');
-// Create review and practise. The candidate list is read-only; the creation
-// revalidates it, marks only its new review Finished, and starts the attempt.
-Route::get('/notebooks/{notebook}/review-candidates', [NotebooksController::class, 'reviewCandidates'])
-    ->whereNumber('notebook')
-    ->name('notebooks.reviewCandidates');
-Route::post('/notebooks/{notebook}/review', [NotebooksController::class, 'storeReview'])
-    ->whereNumber('notebook')
-    ->name('notebooks.review.store');
+    // The review's name, description and the learner's own Draft-or-Finished
+    // choice. Each saves on its own, with no other field touched.
+    Route::put('/custom-reviews/{customReview}', [CustomReviewsController::class, 'update'])
+        ->whereNumber('customReview')
+        ->name('customReviews.update');
+    Route::put('/custom-reviews/{customReview}/status', [CustomReviewsController::class, 'updateStatus'])
+        ->whereNumber('customReview')
+        ->name('customReviews.status');
 
-// Review and re-practice. The sitting is named in the exercise page's address,
-// so a refresh returns to the next item not yet rated and a finished review
-// shows its summary.
-Route::get('/review', [ReviewController::class, 'index'])->name('review.index');
-Route::post('/review', [ReviewController::class, 'store'])->name('review.store');
+    // The kinds a review is allowed to hold. Sending every kind clears the choice,
+    // which means "all kinds"; narrowing away a kind still held is refused until
+    // its items are removed.
+    Route::put('/custom-reviews/{customReview}/kinds', [CustomReviewsController::class, 'updateKinds'])
+        ->whereNumber('customReview')
+        ->name('customReviews.kinds');
 
-// A custom review keeps its choices in the address and never saves them, so the
-// count shown is read the same way the started sitting is built.
-Route::get('/review/custom', [CustomReviewController::class, 'index'])->name('review.custom');
-Route::post('/review/custom', [CustomReviewController::class, 'store'])->name('review.customStore');
+    // Deleting a review for good. The id travels unbound: the review may already be
+    // gone by the time the request arrives, and then the answer is a calm line on
+    // the listing rather than a missing record.
+    Route::delete('/custom-reviews/{customReviewId}', [CustomReviewsController::class, 'destroy'])
+        ->whereNumber('customReviewId')
+        ->name('customReviews.destroy');
 
-Route::get('/review/session', [ReviewController::class, 'show'])->name('review.session');
-Route::post('/review/{review}/rate', [ReviewController::class, 'rate'])->name('review.rate');
-Route::post('/review/{review}/finish-early', [ReviewController::class, 'finishEarly'])->name('review.finishEarly');
+    // Practising a review. An attempt is started from the review, walked through
+    // on the same exercise screen Review uses, and can be left and resumed. The
+    // attempt is always named under its review, so the two can never disagree.
+    Route::post('/custom-reviews/{customReview}/attempts', [CustomReviewAttemptController::class, 'store'])
+        ->whereNumber('customReview')
+        ->name('customReviews.attempts.store');
+    // One page of the history, newest first, for the page's Load more.
+    Route::get('/custom-reviews/{customReview}/attempts', [CustomReviewsController::class, 'attempts'])
+        ->whereNumber('customReview')
+        ->name('customReviews.attempts.index');
+    Route::post('/custom-reviews/{customReview}/attempts/{attempt}/rate', [CustomReviewAttemptController::class, 'rate'])
+        ->whereNumber('customReview')
+        ->whereNumber('attempt')
+        ->name('customReviews.attempts.rate');
+    Route::post('/custom-reviews/{customReview}/attempts/{attempt}/finish-early', [CustomReviewAttemptController::class, 'finishEarly'])
+        ->whereNumber('customReview')
+        ->whereNumber('attempt')
+        ->name('customReviews.attempts.finishEarly');
+    Route::delete('/custom-reviews/{customReview}/attempts/{attempt}/rating', [CustomReviewAttemptController::class, 'undo'])
+        ->whereNumber('customReview')
+        ->whereNumber('attempt')
+        ->name('customReviews.attempts.undo');
+    Route::get('/custom-reviews/{customReview}/attempts/{attempt}', [CustomReviewAttemptController::class, 'show'])
+        ->whereNumber('customReview')
+        ->whereNumber('attempt')
+        ->name('customReviews.attempts.show');
 
-// The finish screen's status suggestions. Both answers name the item and the run
-// they were made from, and only ever change the item's own status.
-Route::post('/review/{review}/suggestion/confirm', [ReviewSuggestionController::class, 'confirm'])->name('review.suggestionConfirm');
-Route::post('/review/{review}/suggestion/decline', [ReviewSuggestionController::class, 'decline'])->name('review.suggestionDecline');
-Route::delete('/review/{review}/rating', [ReviewController::class, 'undo'])->name('review.undo');
+    // A review is named by its id, so this never answers to a word like "items".
+    Route::get('/custom-reviews/{customReview}', [CustomReviewsController::class, 'show'])
+        ->whereNumber('customReview')
+        ->name('customReviews.show');
 
-// A past sitting, read as a result: what it held and how it went, with nothing
-// to rate.
-Route::get('/review/{review}/results', [ReviewController::class, 'results'])->name('review.results');
+    // The learner's own marks on collection items: a star and status, and the
+    // personal notes with the version marker that catches another tab's change.
+    Route::put('/collections/marks', [CollectionMarkController::class, 'store'])->name('collections.marks.store');
+    Route::put('/collections/notes', [CollectionMarkController::class, 'storeNotes'])->name('collections.notes.store');
 
-Route::get('/progress', ProgressController::class)->name('progress.index');
+    // Topics are shared by sessions and notebooks, so a rename reaches both and a
+    // delete is refused while either still names the topic.
+    Route::put('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
+    Route::delete('/topics/{topic}', [TopicController::class, 'destroy'])->name('topics.destroy');
 
-Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
-Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
-    ->name('settings.readAloud.update');
-Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
+    // Notebooks: the learner's own words and grammar notes, saved automatically.
+    // The listing comes before the parameterised board route, so /notebooks is
+    // never mistaken for a notebook id.
+    Route::get('/notebooks', [NotebooksController::class, 'index'])->name('notebooks.index');
+    Route::post('/notebooks', [NotebooksController::class, 'store'])->name('notebooks.store');
+    Route::get('/notebooks/{notebook}', [NotebooksController::class, 'show'])
+        ->whereNumber('notebook')
+        ->name('notebooks.show');
+    Route::put('/notebooks/{notebook}/autosave', [NotebooksController::class, 'autosaveUpdate'])
+        ->whereNumber('notebook')
+        ->name('notebooks.autosave.update');
+    // Hard deletion reads its impact first and confirms with the signed state the
+    // warning showed, so a notebook changed in another tab is never removed under
+    // stale numbers.
+    Route::get('/notebooks/{notebook}/delete-preview', [NotebooksController::class, 'deletePreview'])
+        ->whereNumber('notebook')
+        ->name('notebooks.deletePreview');
+    Route::delete('/notebooks/{notebook}', [NotebooksController::class, 'destroy'])
+        ->whereNumber('notebook')
+        ->name('notebooks.destroy');
+    // Create review and practise. The candidate list is read-only; the creation
+    // revalidates it, marks only its new review Finished, and starts the attempt.
+    Route::get('/notebooks/{notebook}/review-candidates', [NotebooksController::class, 'reviewCandidates'])
+        ->whereNumber('notebook')
+        ->name('notebooks.reviewCandidates');
+    Route::post('/notebooks/{notebook}/review', [NotebooksController::class, 'storeReview'])
+        ->whereNumber('notebook')
+        ->name('notebooks.review.store');
 
-// The export screen and the workbook it hands over. A download is posted, not
-// link-clicked, because a successful one is remembered as the last backup.
-Route::get('/settings/export', ExportController::class)->name('settings.export');
-Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');
+    // Review and re-practice. The sitting is named in the exercise page's address,
+    // so a refresh returns to the next item not yet rated and a finished review
+    // shows its summary.
+    Route::get('/review', [ReviewController::class, 'index'])->name('review.index');
+    Route::post('/review', [ReviewController::class, 'store'])->name('review.store');
 
-// A database backup is its own action, not a scope of the export: it dumps the
-// whole database, stores the copy privately, and downloads that same file.
-Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
+    // A custom review keeps its choices in the address and never saves them, so the
+    // count shown is read the same way the started sitting is built.
+    Route::get('/review/custom', [CustomReviewController::class, 'index'])->name('review.custom');
+    Route::post('/review/custom', [CustomReviewController::class, 'store'])->name('review.customStore');
 
-// A stored copy is reached by its own UUID, never by its file path. The row is
-// bound by that public id so a guessed id finds nothing to download.
-Route::get('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'download'])
-    ->name('settings.backups.download');
-Route::delete('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'destroy'])
-    ->name('settings.backups.destroy');
+    Route::get('/review/session', [ReviewController::class, 'show'])->name('review.session');
+    Route::post('/review/{review}/rate', [ReviewController::class, 'rate'])->name('review.rate');
+    Route::post('/review/{review}/finish-early', [ReviewController::class, 'finishEarly'])->name('review.finishEarly');
 
-// The learner's on/off choice for automatic daily backups.
-Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
-    ->name('settings.backup.schedule.update');
+    // The finish screen's status suggestions. Both answers name the item and the run
+    // they were made from, and only ever change the item's own status.
+    Route::post('/review/{review}/suggestion/confirm', [ReviewSuggestionController::class, 'confirm'])->name('review.suggestionConfirm');
+    Route::post('/review/{review}/suggestion/decline', [ReviewSuggestionController::class, 'decline'])->name('review.suggestionDecline');
+    Route::delete('/review/{review}/rating', [ReviewController::class, 'undo'])->name('review.undo');
+
+    // A past sitting, read as a result: what it held and how it went, with nothing
+    // to rate.
+    Route::get('/review/{review}/results', [ReviewController::class, 'results'])->name('review.results');
+
+    Route::get('/progress', ProgressController::class)->name('progress.index');
+
+    Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
+    Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
+        ->name('settings.readAloud.update');
+    Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
+
+    // The export screen and the workbook it hands over. A download is posted, not
+    // link-clicked, because a successful one is remembered as the last backup.
+    Route::get('/settings/export', ExportController::class)->name('settings.export');
+    Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');
+
+    // A database backup is its own action, not a scope of the export: it dumps the
+    // whole database, stores the copy privately, and downloads that same file.
+    Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
+
+    // A stored copy is reached by its own UUID, never by its file path. The row is
+    // bound by that public id so a guessed id finds nothing to download.
+    Route::get('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'download'])
+        ->name('settings.backups.download');
+    Route::delete('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'destroy'])
+        ->name('settings.backups.destroy');
+
+    // The learner's on/off choice for automatic daily backups.
+    Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
+        ->name('settings.backup.schedule.update');
+});

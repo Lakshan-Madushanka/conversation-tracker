@@ -9,10 +9,12 @@ use App\Http\Resources\ProgressNumbersResource;
 use App\Http\Resources\SessionCardResource;
 use App\Http\Resources\SessionContinueCardResource;
 use App\Models\PracticeSession;
+use App\Models\User;
 use App\Queries\HomeDailyActivity;
 use App\Queries\HomeSessions;
 use App\Queries\LearnerProgress;
 use App\Queries\TodaysReview;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +27,18 @@ class HomeController extends Controller
         TodaysReview $todaysReview,
         LearnerProgress $progress,
         HomeDailyActivity $dailyActivity,
-    ): Response {
+    ): Response|RedirectResponse {
+        $user = $request->user();
+
+        // A guest gets the welcome page and no study queries at all.
+        if (! $user instanceof User) {
+            return Inertia::render('Welcome');
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
+
         $continue = $sessions->continueCard();
 
         return Inertia::render('Home', [

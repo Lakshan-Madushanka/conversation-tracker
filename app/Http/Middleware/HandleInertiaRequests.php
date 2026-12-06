@@ -40,13 +40,24 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
-            'read_aloud' => $this->readAloudPreference->current(...),
+            // Only the public site key is shared; the secret never leaves the
+            // server. Auth forms show the widget only when it is present.
+            'turnstile' => [
+                'site_key' => config('services.turnstile.site_key'),
+            ],
+            // A guest has no read-aloud preference, and asking for one would
+            // be a query on the welcome and auth pages.
+            'read_aloud' => $user === null
+                ? null
+                : $this->readAloudPreference->current(...),
         ];
     }
 }

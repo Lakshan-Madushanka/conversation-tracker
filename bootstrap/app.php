@@ -23,6 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Guests are sent to sign in and returned to the address they asked
+        // for; a signed-in learner who opens a guest screen goes Home.
+        $middleware->redirectGuestsTo(fn (): string => route('login'));
+        $middleware->redirectUsersTo('/');
+
         // The export screen reads these markers itself to learn that a file
         // really arrived, so they must reach the browser unencrypted.
         $middleware->encryptCookies(except: [

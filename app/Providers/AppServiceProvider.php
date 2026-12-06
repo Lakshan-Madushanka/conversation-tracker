@@ -4,9 +4,13 @@ namespace App\Providers;
 
 use App\Support\LearnerDay;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -29,7 +33,62 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureRateLimiting();
         $this->configureInertiaExceptions();
+    }
+
+    /**
+     * Named limiters for every public auth submission. Keys combine the
+     * account and the address so neither one alone can be hammered, and the
+     * responses stay generic about whether an account exists.
+     */
+    protected function configureRateLimiting(): void
+    {
+        RateLimiter::for(
+            'login',
+            fn (Request $request): Limit => Limit::perMinute(5)
+                ->by($this->normalisedEmail($request).'|'.$request->ip()),
+        );
+
+        RateLimiter::for(
+            'register',
+            fn (Request $request): Limit => Limit::perMinute(10)->by($request->ip()),
+        );
+
+        RateLimiter::for('password-reset', function (Request $request): Limit {
+            $token = $request->input('token');
+            $subject = is_string($token) && $token !== ''
+                ? 'reset|'.$token
+                : 'request|'.$this->normalisedEmail($request);
+
+            return Limit::perMinute(5)->by($subject.'|'.$request->ip());
+        });
+
+        RateLimiter::for(
+            'verification-resend',
+            fn (Request $request): Limit => Limit::perMinute(2)
+                ->by($this->accountOrIp($request)),
+        );
+
+        RateLimiter::for(
+            'password-confirm',
+            fn (Request $request): Limit => Limit::perMinute(5)
+                ->by($this->accountOrIp($request)),
+        );
+    }
+
+    protected function normalisedEmail(Request $request): string
+    {
+        return Str::lower((string) $request->input('email'));
+    }
+
+    protected function accountOrIp(Request $request): string
+    {
+        $user = $request->user();
+
+        return $user === null
+            ? 'guest|'.$request->ip()
+            : 'user|'.$user->getAuthIdentifier();
     }
 
     /**
@@ -71,14 +130,14 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
+        Password::defaults(fn (): Password => app()->isProduction()
             ? Password::min(12)
                 ->mixedCase()
                 ->letters()
                 ->numbers()
                 ->symbols()
                 ->uncompromised()
-            : null,
+            : Password::min(8),
         );
     }
 }

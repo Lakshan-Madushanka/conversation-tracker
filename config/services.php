@@ -37,4 +37,12 @@ return [
         ],
     ],
 
+    // Cloudflare Turnstile guards the public auth forms. Both keys are empty
+    // by default: local/testing skip the challenge, while any other
+    // environment fails closed rather than letting submissions through.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
 ];

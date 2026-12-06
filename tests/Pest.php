@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 /*
@@ -19,6 +21,21 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Defaults
+|--------------------------------------------------------------------------
+|
+| Every feature test starts signed in as a verified learner, because the
+| learning screens require one. Auth tests call asGuest() (or sign in as
+| someone else) to test the boundary itself.
+|
+*/
+
+pest()->beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+})->in('Feature');
 
 /*
 |--------------------------------------------------------------------------
@@ -47,4 +64,15 @@ expect()->extend('toBeOne', fn () => $this->toBe(1));
 function something(): void
 {
     // ..
+}
+
+/**
+ * Drop the default signed-in learner and any login left in the session, so
+ * the next request is made as a guest.
+ */
+function asGuest(): void
+{
+    Auth::forgetGuards();
+
+    app('session.store')->flush();
 }

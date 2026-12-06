@@ -19,11 +19,14 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            turnstile: {
+                site_key: string | null;
+            };
             sidebarOpen: boolean;
             read_aloud: {
                 voice_id: string | null;
                 rate: number;
-            };
+            } | null;
             [key: string]: unknown;
         };
     }

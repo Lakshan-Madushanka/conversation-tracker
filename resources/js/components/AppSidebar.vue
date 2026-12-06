@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from '@lucide/vue';
 import { cn } from 'cn';
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
+import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/composables/useSidebar';
 import { sidebarNav, useActiveHref } from '@/lib/navigation';
+import { logout } from '@/routes';
 
 const { collapsed, toggleSidebar } = useSidebar();
+
+const learnerName = usePage().props.auth.user?.name ?? '';
+const signOut = useForm({});
+
+function signOutLearner(): void {
+    signOut.post(logout.url());
+}
 
 const { activeWithin } = useActiveHref();
 
@@ -87,16 +96,37 @@ const sidebarClass = computed(() => {
             class="shrink-0 border-t p-3"
             :class="collapsed ? 'flex justify-center' : ''"
         >
-            <div
-                v-if="!collapsed"
-                class="flex items-center justify-between gap-2"
-            >
-                <p class="text-xs text-muted-foreground">
-                    Personal practice log
+            <div v-if="!collapsed" class="min-w-0 space-y-2">
+                <p class="truncate text-sm font-medium" :title="learnerName">
+                    {{ learnerName }}
                 </p>
+                <div class="flex items-center justify-between gap-2">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="-ml-2 px-2 text-muted-foreground"
+                        :disabled="signOut.processing"
+                        @click="signOutLearner"
+                    >
+                        <LogOutIcon aria-hidden="true" />
+                        Sign out
+                    </Button>
+                    <ThemeToggle />
+                </div>
+            </div>
+            <div v-else class="flex flex-col items-center gap-1">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Sign out"
+                    title="Sign out"
+                    :disabled="signOut.processing"
+                    @click="signOutLearner"
+                >
+                    <LogOutIcon aria-hidden="true" />
+                </Button>
                 <ThemeToggle />
             </div>
-            <ThemeToggle v-else />
         </div>
     </aside>
 </template>

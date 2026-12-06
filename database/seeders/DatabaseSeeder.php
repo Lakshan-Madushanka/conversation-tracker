@@ -19,6 +19,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // The local demo learner: sign in as test@example.com with the
+        // password "password". The account is verified, so the study screens
+        // open straight away.
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',

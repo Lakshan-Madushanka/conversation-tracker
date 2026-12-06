@@ -72,7 +72,7 @@ final readonly class DeleteNotebook
             $notebook->delete();
 
             $this->pruneCustomReviewItems->handleFor($effect->items);
-            $this->deleteScopedRecords($effect->items);
+            $this->deleteScopedRecords((int) $notebook->user_id, $effect->items);
 
             return new NotebookDeletionResult(
                 notebookId: (int) $notebook->id,
@@ -86,18 +86,19 @@ final readonly class DeleteNotebook
     /**
      * The records kept for items that stop existing go with them: marks,
      * review schedules and suggestion declines. All three are keyed by the
-     * item's identity, and no other scope can hold a notebook's identities, so
-     * nothing else matches. Rating history stays, because it belongs to the
-     * review it was given in, not to the item.
+     * item's identity, so they are narrowed to the notebook's owner: another
+     * learner's same-spelled item keeps its own rows. Rating history stays,
+     * because it belongs to the review it was given in, not to the item.
      *
      * @param  array<string, list<string>>  $items
      */
-    private function deleteScopedRecords(array $items): void
+    private function deleteScopedRecords(int $learnerId, array $items): void
     {
         foreach ($items as $kind => $identities) {
             $type = FeedbackType::from($kind);
 
             CollectionItemMark::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind)
                 ->whereIn('item_key', array_map(
                     fn (string $identity): string => CollectionItemMark::keyFor($type, $identity),
@@ -106,11 +107,13 @@ final readonly class DeleteNotebook
                 ->delete();
 
             ReviewSchedule::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind)
                 ->whereIn('item_identity', $identities)
                 ->delete();
 
             ReviewSuggestionDecline::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind)
                 ->whereIn('item_identity', $identities)
                 ->delete();

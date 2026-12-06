@@ -25,6 +25,8 @@ return new class extends Migration
     {
         Schema::create('custom_reviews', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->index('user_id');
             $table->string('name', 120);
             $table->string('status', 20)->default('empty');
             $table->timestamps();

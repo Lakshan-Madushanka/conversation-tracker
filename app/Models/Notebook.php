@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FeedbackType;
+use App\Models\Concerns\BelongsToLearner;
 use App\Support\SearchText;
 use Carbon\CarbonImmutable;
 use Database\Factories\NotebookFactory;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * archives, or counts as a finished practice.
  *
  * @property int $id
+ * @property int $user_id
  * @property string $name
  * @property int $topic_id
  * @property string|null $description_html
@@ -39,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 final class Notebook extends Model
 {
     /** @use HasFactory<NotebookFactory> */
-    use HasFactory;
+    use BelongsToLearner, HasFactory;
 
     /**
      * Mirror the database default so a newly created notebook already reports

@@ -6,6 +6,7 @@ use App\Enums\FeedbackType;
 use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ afterEach(function (): void {
  */
 function progressScaleHistory(int $count): void
 {
+    $learnerId = CurrentLearner::requireId();
     $topicId = Topic::factory()->create()->id;
     $sessionId = (int) (DB::table('practice_sessions')->max('id') ?? 0) + 1;
     $questionId = (int) (DB::table('practice_questions')->max('id') ?? 0) + 1;
@@ -41,6 +43,7 @@ function progressScaleHistory(int $count): void
 
         $sessions[] = [
             'id' => $sessionId,
+            'user_id' => $learnerId,
             'topic_id' => $topicId,
             'status' => PracticeSession::STATUS_FINISHED,
             'version' => 1,
@@ -65,6 +68,7 @@ function progressScaleHistory(int $count): void
 
         $reviews[] = [
             'id' => $reviewId,
+            'user_id' => $learnerId,
             'is_daily_review' => $index % 2,
             'created_at' => $moment,
             'updated_at' => $moment,

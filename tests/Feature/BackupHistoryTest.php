@@ -7,7 +7,7 @@ use App\Actions\Backups\PruneStoredBackups;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\BackupSource;
 use App\Models\DatabaseBackup;
-use App\Models\Setting;
+use App\Models\SystemSetting;
 use App\Queries\LastBackupAt;
 use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
@@ -124,7 +124,7 @@ it('removes only the chosen copy after the learner confirms', function (): void 
         ->and(Storage::disk('backups')->exists($backup->path))->toBeFalse()
         ->and(DatabaseBackup::query()->find($other->id))->not->toBeNull()
         ->and(Storage::disk('backups')->exists($other->path))->toBeTrue()
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00');
 });
 
@@ -177,7 +177,7 @@ it('switches automatic daily backups on and off and shows the choice straight aw
         ->assertRedirect(route('settings.export'))
         ->assertSessionHas('backup_notice');
 
-    expect(Setting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('1');
+    expect(SystemSetting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('1');
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
@@ -190,7 +190,7 @@ it('switches automatic daily backups on and off and shows the choice straight aw
     $this->put(route('settings.backup.schedule.update'), ['enabled' => false])
         ->assertRedirect(route('settings.export'));
 
-    expect(Setting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('0');
+    expect(SystemSetting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('0');
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
@@ -209,8 +209,8 @@ it('shows a missed daily run with its expected date and leaves the shared date a
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
 
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
@@ -225,10 +225,10 @@ it('shows a failed daily run honestly and leaves the shared date alone', functio
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
 
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
-    Setting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_AT_KEY, 'value' => '2026-12-02 02:01:00']);
-    Setting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY, 'value' => '0']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+    SystemSetting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_AT_KEY, 'value' => '2026-12-02 02:01:00']);
+    SystemSetting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY, 'value' => '0']);
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
@@ -243,8 +243,8 @@ it('records a daily run that found a backup already being made', function (): vo
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
 
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
 
     $lock = Cache::lock(CreateDatabaseBackup::LOCK_KEY, 60);
     expect($lock->get())->toBeTrue();
@@ -258,8 +258,8 @@ it('records a daily run that found a backup already being made', function (): vo
     }
 
     expect(DatabaseBackup::query()->count())->toBe(0)
-        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
         ->toBe('0')
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00');
 });

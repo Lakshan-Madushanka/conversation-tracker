@@ -134,7 +134,7 @@ function suggestionRateOn(
         'updated_at' => $moment,
     ]);
 
-    app(SyncReviewSchedule::class)->handle($kind, $identity);
+    app(SyncReviewSchedule::class)->handle((int) $review->user_id, $kind, $identity);
 
     return $review;
 }

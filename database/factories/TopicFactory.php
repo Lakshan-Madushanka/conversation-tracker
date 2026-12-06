@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,6 +21,7 @@ class TopicFactory extends Factory
         $name = fake()->unique()->words(3, true);
 
         return [
+            'user_id' => CurrentLearner::requireId(...),
             'name' => ucfirst(is_array($name) ? implode(' ', $name) : $name),
         ];
     }

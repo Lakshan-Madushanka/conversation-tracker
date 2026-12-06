@@ -6,6 +6,7 @@ namespace Database\Factories;
 
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,7 +20,12 @@ class PracticeSessionFactory extends Factory
     public function definition(): array
     {
         return [
-            'topic_id' => Topic::factory(),
+            'user_id' => CurrentLearner::requireId(...),
+            // The topic belongs to the same learner as the session, even when a
+            // test names a different owner for the session.
+            'topic_id' => fn (array $attributes): int => Topic::factory()
+                ->create(['user_id' => $attributes['user_id']])
+                ->id,
         ];
     }
 

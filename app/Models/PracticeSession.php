@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FeedbackType;
+use App\Models\Concerns\BelongsToLearner;
 use Carbon\CarbonImmutable;
 use Database\Factories\PracticeSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,6 +21,7 @@ use Illuminate\Support\Collection;
  * One recorded practice conversation, stored unfinished until it is completed.
  *
  * @property int $id
+ * @property int $user_id
  * @property int $topic_id
  * @property string $status
  * @property CarbonImmutable $session_date
@@ -38,7 +40,7 @@ use Illuminate\Support\Collection;
 class PracticeSession extends Model
 {
     /** @use HasFactory<PracticeSessionFactory> */
-    use HasFactory;
+    use BelongsToLearner, HasFactory;
 
     public const STATUS_UNFINISHED = 'unfinished';
 

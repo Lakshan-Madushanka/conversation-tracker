@@ -34,6 +34,8 @@ return new class extends Migration
 
             $table->id();
 
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+
             // The kind of item (word, phrase, mistake or grammar note), named
             // with the feedback type it comes from.
             $table->string('kind', 30);
@@ -60,11 +62,11 @@ return new class extends Migration
             $table->timestamps();
 
             // At most one record per learner and item.
-            $table->unique(['kind', 'item_key']);
+            $table->unique(['user_id', 'kind', 'item_key']);
 
             // Whatever Step 5 needs to filter starred-only and by status.
-            $table->index(['kind', 'starred']);
-            $table->index(['kind', 'status']);
+            $table->index(['user_id', 'kind', 'starred']);
+            $table->index(['user_id', 'kind', 'status']);
         });
     }
 

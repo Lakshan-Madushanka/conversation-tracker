@@ -45,7 +45,7 @@ return new class extends Migration
             // The learner's note in the same normalised form search reads.
             $table->text('notes_search_text')->nullable()->after('notes_text');
 
-            $table->index(['kind', 'group_key']);
+            $table->index(['user_id', 'kind', 'group_key']);
         });
     }
 
@@ -58,7 +58,7 @@ return new class extends Migration
         });
 
         Schema::table('collection_item_marks', function (Blueprint $table): void {
-            $table->dropIndex(['kind', 'group_key']);
+            $table->dropIndex(['user_id', 'kind', 'group_key']);
             $table->dropColumn(['group_key', 'notes_search_text']);
         });
     }

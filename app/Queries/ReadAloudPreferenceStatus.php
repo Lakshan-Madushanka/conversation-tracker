@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\SpeechRate;
 use App\Models\Setting;
+use App\Support\CurrentLearner;
 use App\Support\ReadAloudPreference;
 
 /**
@@ -23,9 +24,14 @@ final readonly class ReadAloudPreferenceStatus
      */
     public function current(): array
     {
-        $values = Setting::query()
-            ->whereIn('key', [ReadAloudPreference::VOICE_KEY, ReadAloudPreference::RATE_KEY])
-            ->pluck('value', 'key');
+        $learnerId = CurrentLearner::id();
+
+        $values = $learnerId === null
+            ? collect()
+            : Setting::query()
+                ->ownedBy($learnerId)
+                ->whereIn('key', [ReadAloudPreference::VOICE_KEY, ReadAloudPreference::RATE_KEY])
+                ->pluck('value', 'key');
 
         $voiceId = $values->get(ReadAloudPreference::VOICE_KEY);
         $rate = $values->get(ReadAloudPreference::RATE_KEY);

@@ -6,6 +6,7 @@ namespace App\Actions\Settings;
 
 use App\Enums\SpeechRate;
 use App\Models\Setting;
+use App\Support\CurrentLearner;
 use App\Support\ReadAloudPreference;
 
 /**
@@ -19,13 +20,15 @@ final readonly class UpdateReadAloudPreference
 {
     public function handle(?string $voiceId, SpeechRate $rate): void
     {
+        $learnerId = CurrentLearner::requireId();
+
         Setting::query()->updateOrCreate(
-            ['key' => ReadAloudPreference::VOICE_KEY],
+            ['user_id' => $learnerId, 'key' => ReadAloudPreference::VOICE_KEY],
             ['value' => $voiceId],
         );
 
         Setting::query()->updateOrCreate(
-            ['key' => ReadAloudPreference::RATE_KEY],
+            ['user_id' => $learnerId, 'key' => ReadAloudPreference::RATE_KEY],
             ['value' => $rate->value],
         );
     }

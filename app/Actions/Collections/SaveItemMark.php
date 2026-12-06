@@ -7,6 +7,7 @@ namespace App\Actions\Collections;
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
 use App\Models\CollectionItemMark;
+use App\Support\CurrentLearner;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -28,17 +29,19 @@ final class SaveItemMark
         ?CollectionItemStatus $status,
     ): CollectionItemMark {
         $storageKey = CollectionItemMark::keyFor($kind, $itemKey);
+        $learnerId = CurrentLearner::requireId();
 
-        return DB::transaction(function () use ($kind, $itemKey, $storageKey, $starred, $status): CollectionItemMark {
+        return DB::transaction(function () use ($kind, $itemKey, $storageKey, $learnerId, $starred, $status): CollectionItemMark {
             /** @var CollectionItemMark|null $mark */
             $mark = CollectionItemMark::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind->value)
                 ->where('item_key', $storageKey)
                 ->lockForUpdate()
                 ->first();
 
             if ($mark === null) {
-                return $this->create($kind, $itemKey, $storageKey, $starred, $status);
+                return $this->create($learnerId, $kind, $itemKey, $storageKey, $starred, $status);
             }
 
             // Older marks can have been saved before the public key was kept
@@ -72,6 +75,7 @@ final class SaveItemMark
      * record per learner and item.
      */
     private function create(
+        int $learnerId,
         FeedbackType $kind,
         string $itemKey,
         string $storageKey,
@@ -96,6 +100,7 @@ final class SaveItemMark
             return $mark;
         } catch (UniqueConstraintViolationException) {
             $mark = CollectionItemMark::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind->value)
                 ->where('item_key', $storageKey)
                 ->firstOrFail();

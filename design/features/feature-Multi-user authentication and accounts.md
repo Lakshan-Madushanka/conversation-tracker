@@ -179,6 +179,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `practice_sessions`                                                            | `user_id`                 | root; all child rows joined from an owned session    |
 | `practice_questions`                                                           | via session               | never read without an owned session                  |
 | `practice_feedback_entries`                                                    | via question or notebook  | never read without an owned parent                   |
+| `notebooks`                                                                    | `user_id`                 | root; child entries via notebook                     |
 | `collection_item_marks`                                                        | `user_id`                 | unique per learner, kind and item key                |
 | `reviews`                                                                      | `user_id`                 | root for review items and ratings                    |
 | `review_items`, `ratings`                                                      | via review                | joined from an owned review                          |

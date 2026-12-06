@@ -11,6 +11,7 @@ use App\Models\Rating;
 use App\Models\Review;
 use App\Models\ReviewSchedule;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use App\Support\ReviewSettings;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -501,6 +502,7 @@ describe('say-it-again at scale', function (): void {
 
         $topic = Topic::factory()->create(['name' => 'Question pool']);
         $sessionId = (int) DB::table('practice_sessions')->insertGetId([
+            'user_id' => CurrentLearner::requireId(),
             'topic_id' => $topic->id,
             'status' => 'finished',
             'session_date' => now(),

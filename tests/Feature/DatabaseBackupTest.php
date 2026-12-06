@@ -9,6 +9,8 @@ use App\Http\Controllers\DatabaseBackupController;
 use App\Models\DatabaseBackup;
 use App\Models\PracticeSession;
 use App\Models\Setting;
+use App\Models\SystemSetting;
+use App\Models\User;
 use App\Queries\LastBackupAt;
 use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
@@ -84,6 +86,11 @@ function seedTheLearnersWholeLife(): void
     // never reach the backup.
     app()['env'] = 'local';
 
+    // The migrated file database starts empty, so the learner the suite signed
+    // in as before it moved is gone. Sign in as one this database holds, so
+    // the seeded rows have their owner beside them.
+    test()->actingAs(User::factory()->create());
+
     test()->seed(ExportShowcaseSeeder::class);
 
     app()['env'] = 'testing';
@@ -129,13 +136,11 @@ function learningData(): array
     $snapshot = [];
 
     foreach (DatabaseBackupReader::tables(DB::connection()->getPdo()) as $table) {
-        if ($table === 'database_backups') {
+        if ($table === 'database_backups' || $table === 'system_settings') {
             continue;
         }
 
-        $snapshot[$table] = $table === 'settings'
-            ? DB::select('select * from "settings" where "key" <> ? order by rowid', [LastBackupAt::KEY])
-            : DB::select('select * from "'.$table.'" order by rowid');
+        $snapshot[$table] = DB::select('select * from "'.$table.'" order by rowid');
     }
 
     return $snapshot;
@@ -238,7 +243,7 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
         ->assertSessionHas('backup_error');
 
     expect(Storage::disk('backups')->files('spoken-english'))->toBe([])
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00');
 });
 
@@ -248,8 +253,8 @@ it('runs the daily backup through the same stored path and updates the shared da
     useBackupDatabase();
     seedTheLearnersWholeLife();
 
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
 
     $exitCode = Artisan::call('backup:database-daily');
 
@@ -258,9 +263,9 @@ it('runs the daily backup through the same stored path and updates the shared da
     expect($exitCode)->toBe(0)
         ->and($stored->source)->toBe(BackupSource::Scheduled)
         ->and(Storage::disk('backups')->exists($stored->path))->toBeTrue()
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-12-02 02:00:00')
-        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
         ->toBe('1');
 });
 
@@ -275,9 +280,9 @@ it('does nothing on a schedule the learner has switched off', function (): void 
     expect($exitCode)->toBe(0)
         ->and(DatabaseBackup::query()->count())->toBe(0)
         ->and(Storage::disk('backups')->files('spoken-english'))->toBe([])
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00')
-        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_AT_KEY)->exists())->toBeFalse();
+        ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_AT_KEY)->exists())->toBeFalse();
 });
 
 it('records a failed daily run without moving the shared date or deleting good copies', function (): void {
@@ -286,7 +291,7 @@ it('records a failed daily run without moving the shared date or deleting good c
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
 
-    Setting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
+    SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
 
     $goodCopies = [];
 
@@ -305,9 +310,9 @@ it('records a failed daily run without moving the shared date or deleting good c
     expect($exitCode)->toBe(1)
         ->and(DatabaseBackup::query()->count())->toBe(5)
         ->and(Storage::disk('backups')->exists($goodCopies[0]))->toBeTrue()
-        ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-11-20 08:00:00')
-        ->and(Setting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
+        ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY)->value('value'))
         ->toBe('0');
 });
 
@@ -350,7 +355,7 @@ it('says a backup is already running instead of racing a second copy', function 
 
         expect(DatabaseBackup::query()->count())->toBe(0)
             ->and(Storage::disk('backups')->files('spoken-english'))->toBe([])
-            ->and(Setting::query()->where('key', LastBackupAt::KEY)->value('value'))
+            ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
             ->toBe('2026-11-20 08:00:00');
     } finally {
         $lock->release();

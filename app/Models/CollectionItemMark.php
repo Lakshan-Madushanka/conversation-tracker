@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
+use App\Models\Concerns\BelongsToLearner;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * same normalised form search reads.
  *
  * @property int $id
+ * @property int $user_id
  * @property FeedbackType $kind
  * @property string $item_key
  * @property string|null $group_key
@@ -55,6 +57,8 @@ use Illuminate\Support\Carbon;
 ])]
 final class CollectionItemMark extends Model
 {
+    use BelongsToLearner;
+
     /** @return array<string, string> */
     protected function casts(): array
     {

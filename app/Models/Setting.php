@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToLearner;
 use Database\Factories\SettingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
  * key and value so a new setting never needs a migration of its own.
  *
  * @property int $id
+ * @property int $user_id
  * @property string $key
  * @property string|null $value
  * @property Carbon|null $created_at
@@ -24,5 +26,5 @@ use Illuminate\Support\Carbon;
 class Setting extends Model
 {
     /** @use HasFactory<SettingFactory> */
-    use HasFactory;
+    use BelongsToLearner, HasFactory;
 }

@@ -12,6 +12,8 @@ return new class extends Migration
     {
         Schema::create('practice_sessions', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->index('user_id');
             $table->foreignId('topic_id')->constrained()->cascadeOnDelete();
             $table->string('status', 20)->default('unfinished');
             $table->timestamps();

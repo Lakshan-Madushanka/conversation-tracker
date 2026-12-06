@@ -14,13 +14,14 @@ return new class extends Migration
      * The schedule is derived from the ratings, so this table is a stored
      * copy kept for speed, never a second source of truth — the rebuild rule
      * in `App\Support\ReviewSchedule` decides, this table remembers. At most
-     * one row per kind and identity; a never-rated item has no row and is
-     * due right away.
+     * one row per learner, kind and identity; a never-rated item has no row
+     * and is due right away.
      */
     public function up(): void
     {
         Schema::create('review_schedules', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
 
             // The item's kind (the feedback type it comes from) and identity,
             // the same pairing the ratings use.
@@ -41,10 +42,10 @@ return new class extends Migration
             $table->timestamps();
 
             // One schedule per learner and item.
-            $table->unique(['kind', 'item_identity']);
+            $table->unique(['user_id', 'kind', 'item_identity']);
 
-            // Finding what is due, most overdue first.
-            $table->index(['kind', 'due_on']);
+            // Finding what is due for one learner, per kind.
+            $table->index(['user_id', 'kind', 'due_on']);
             $table->index('last_rating');
         });
     }

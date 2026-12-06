@@ -9,7 +9,6 @@ use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
-use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -420,11 +419,10 @@ describe('recording when a conversation was completed', function (): void {
 
         $session = PracticeSession::factory()->create();
 
-        $this->actingAs(User::factory()->create())
-            ->put(route('sessions.update', $session), progressConversationPayload(
-                '<p>I went to the market.</p>',
-                '<p>I ended up at the market.</p>',
-            ))
+        $this->put(route('sessions.update', $session), progressConversationPayload(
+            '<p>I went to the market.</p>',
+            '<p>I ended up at the market.</p>',
+        ))
             ->assertRedirect(route('sessions.edit', $session));
 
         expect($session->questions()->firstOrFail()->completed_at?->toDateTimeString())
@@ -441,22 +439,19 @@ describe('recording when a conversation was completed', function (): void {
         Carbon::setTestNow('2026-10-24 15:00:00');
 
         $session = PracticeSession::factory()->create();
-        $user = User::factory()->create();
 
-        $this->actingAs($user)
-            ->put(route('sessions.update', $session), progressConversationPayload(
-                '<p>I went to the market.</p>',
-                '<p>I ended up at the market.</p>',
-            ))
+        $this->put(route('sessions.update', $session), progressConversationPayload(
+            '<p>I went to the market.</p>',
+            '<p>I ended up at the market.</p>',
+        ))
             ->assertRedirect();
 
         Carbon::setTestNow('2026-10-26 09:00:00');
 
-        $this->actingAs($user)
-            ->put(route('sessions.update', $session), progressConversationPayload(
-                '<p>I went to the market with my brother.</p>',
-                '<p>I ended up at the market with my brother.</p>',
-            ))
+        $this->put(route('sessions.update', $session), progressConversationPayload(
+            '<p>I went to the market with my brother.</p>',
+            '<p>I ended up at the market with my brother.</p>',
+        ))
             ->assertRedirect();
 
         expect($session->questions()->firstOrFail()->completed_at?->toDateTimeString())
@@ -473,8 +468,7 @@ describe('recording when a conversation was completed', function (): void {
 
         $session = PracticeSession::factory()->create();
 
-        $this->actingAs(User::factory()->create())
-            ->put(route('sessions.update', $session), progressConversationPayload('<p>I went to the market.</p>'))
+        $this->put(route('sessions.update', $session), progressConversationPayload('<p>I went to the market.</p>'))
             ->assertRedirect();
 
         expect($session->questions()->firstOrFail()->completed_at)->toBeNull();
@@ -490,8 +484,7 @@ describe('recording when a conversation was completed', function (): void {
 
         $session = PracticeSession::factory()->create();
 
-        $this->actingAs(User::factory()->create())
-            ->put(route('sessions.update', $session), progressConversationPayload('', '<p>I ended up at the market.</p>'))
+        $this->put(route('sessions.update', $session), progressConversationPayload('', '<p>I ended up at the market.</p>'))
             ->assertRedirect();
 
         expect($session->questions()->firstOrFail()->completed_at)->toBeNull();
@@ -506,19 +499,16 @@ describe('recording when a conversation was completed', function (): void {
         Carbon::setTestNow('2026-10-24 15:00:00');
 
         $session = PracticeSession::factory()->create();
-        $user = User::factory()->create();
 
-        $this->actingAs($user)
-            ->put(route('sessions.update', $session), progressConversationPayload('<p>I went to the market.</p>'))
+        $this->put(route('sessions.update', $session), progressConversationPayload('<p>I went to the market.</p>'))
             ->assertRedirect();
 
         Carbon::setTestNow('2026-10-26 09:00:00');
 
-        $this->actingAs($user)
-            ->put(route('sessions.update', $session), progressConversationPayload(
-                '<p>I went to the market.</p>',
-                '<p>I ended up at the market.</p>',
-            ))
+        $this->put(route('sessions.update', $session), progressConversationPayload(
+            '<p>I went to the market.</p>',
+            '<p>I ended up at the market.</p>',
+        ))
             ->assertRedirect();
 
         expect($session->questions()->firstOrFail()->completed_at?->toDateTimeString())

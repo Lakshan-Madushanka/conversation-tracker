@@ -9,14 +9,14 @@ use App\Actions\Settings\RecordScheduledBackupAttempt;
 use App\Enums\BackupSource;
 use App\Exceptions\DatabaseBackupBusyException;
 use App\Models\DatabaseBackup;
-use App\Models\Setting;
+use App\Models\SystemSetting;
 use App\Support\BackupSchedule;
 
 /**
  * One automatic daily run, using the same stored-copy path as a manual backup.
  *
  * A switched-off schedule does nothing at all: it is not a missed run, because
- * the learner asked for no run. When the switch is on, the result is recorded on
+ * the schedule was turned off. When the switch is on, the result is recorded on
  * the schedule's own attempt, and only a real stored copy moves the shared
  * last-backup date.
  */
@@ -55,7 +55,7 @@ final readonly class RunScheduledDatabaseBackup
 
     public function enabled(): bool
     {
-        return Setting::query()
+        return SystemSetting::query()
             ->where('key', BackupSchedule::ENABLED_KEY)
             ->value('value') === '1';
     }

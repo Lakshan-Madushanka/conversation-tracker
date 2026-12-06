@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +25,8 @@ it('creates an account, signs the learner in and sends a verification email', fu
     expect($learner->name)->toBe('New Learner')
         ->and($learner->password)->not->toBe('secret-password')
         ->and(Hash::check('secret-password', $learner->password))->toBeTrue()
-        ->and($learner->hasVerifiedEmail())->toBeFalse();
+        ->and($learner->hasVerifiedEmail())->toBeFalse()
+        ->and($learner->role)->toBe(UserRole::Learner);
 
     $this->assertAuthenticatedAs($learner);
     Notification::assertSentTo($learner, VerifyEmail::class);

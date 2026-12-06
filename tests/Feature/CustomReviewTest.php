@@ -134,7 +134,7 @@ function customRateOn(
         'updated_at' => $moment,
     ]);
 
-    app(SyncReviewSchedule::class)->handle($kind, $identity);
+    app(SyncReviewSchedule::class)->handle((int) $review->user_id, $kind, $identity);
 }
 
 /** Open the page with these choices, exactly as the address carries them. */

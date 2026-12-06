@@ -24,6 +24,7 @@ use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Review;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use App\Support\ExportWorkbook;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -78,7 +79,10 @@ class ExportShowcaseSeeder extends Seeder
             return;
         }
 
-        $topic = Topic::query()->where('name', self::TOPIC)->first()
+        $topic = Topic::query()
+            ->ownedBy(CurrentLearner::requireId())
+            ->where('name', self::TOPIC)
+            ->first()
             ?? Topic::query()->create(['name' => self::TOPIC]);
 
         $session = $this->seedSession($topic);
@@ -270,6 +274,7 @@ class ExportShowcaseSeeder extends Seeder
             $identity,
             '<p>Mind the river meaning; the money one is a different day.</p>',
             CollectionItemMark::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->where('kind', FeedbackType::Vocabulary->value)
                 ->where('item_key', CollectionItemMark::keyFor(FeedbackType::Vocabulary, $identity))
                 ->value('notes_version') ?? 0,
@@ -342,7 +347,7 @@ class ExportShowcaseSeeder extends Seeder
      */
     private function seedPracticeHistory(Notebook $paths): void
     {
-        if (Review::query()->where('is_custom_review', true)->exists()) {
+        if (Review::query()->ownedBy(CurrentLearner::requireId())->where('is_custom_review', true)->exists()) {
             return;
         }
 
@@ -368,7 +373,7 @@ class ExportShowcaseSeeder extends Seeder
      */
     private function seedCustomReviews(Notebook $paths): void
     {
-        if (CustomReview::query()->where('name', self::SET_ATTEMPT)->exists()) {
+        if (CustomReview::query()->ownedBy(CurrentLearner::requireId())->where('name', self::SET_ATTEMPT)->exists()) {
             return;
         }
 
@@ -382,6 +387,7 @@ class ExportShowcaseSeeder extends Seeder
         $pathKey = $this->wordKey($paths, 'bank');
         $mistake = PracticeFeedbackEntry::query()
             ->where('type', FeedbackType::Mistake->value)
+            ->whereHas('practiceQuestion.practiceSession', fn ($query) => $query->ownedBy(CurrentLearner::requireId()))
             ->first();
 
         if ($pathKey === null || ! $mistake instanceof PracticeFeedbackEntry) {

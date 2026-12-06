@@ -7,6 +7,7 @@ namespace App\Actions\Reviews;
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
 use App\Models\ReviewSuggestionDecline;
+use App\Support\CurrentLearner;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -28,9 +29,12 @@ final class DeclineStatusSuggestion
         CollectionItemStatus $status,
         int $runStartedId,
     ): ReviewSuggestionDecline {
-        return DB::transaction(function () use ($kind, $itemIdentity, $status, $runStartedId): ReviewSuggestionDecline {
+        $learnerId = CurrentLearner::requireId();
+
+        return DB::transaction(function () use ($learnerId, $kind, $itemIdentity, $status, $runStartedId): ReviewSuggestionDecline {
             /** @var ReviewSuggestionDecline|null $decline */
             $decline = ReviewSuggestionDecline::query()
+                ->ownedBy($learnerId)
                 ->where('kind', $kind->value)
                 ->where('item_identity', $itemIdentity)
                 ->where('status', $status->value)
@@ -55,6 +59,7 @@ final class DeclineStatusSuggestion
                 // The same refusal arrived twice at once; the row that won is
                 // the answer, so nothing more is written.
                 return ReviewSuggestionDecline::query()
+                    ->ownedBy($learnerId)
                     ->where('kind', $kind->value)
                     ->where('item_identity', $itemIdentity)
                     ->where('status', $status->value)

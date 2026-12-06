@@ -12,10 +12,15 @@ return new class extends Migration
     {
         Schema::create('topics', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name', 120);
-            // Lower-cased, space-collapsed name used to spot duplicates.
-            $table->string('normalized_name', 120)->unique();
+            // Lower-cased, space-collapsed name used to spot duplicates within
+            // one learner's topics; two learners may name a topic the same.
+            $table->string('normalized_name', 120);
             $table->timestamps();
+
+            $table->unique(['user_id', 'normalized_name']);
+            $table->index(['user_id', 'name']);
         });
     }
 

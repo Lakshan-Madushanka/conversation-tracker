@@ -30,7 +30,7 @@ final readonly class UndoRating
                 ->where('item_identity', $itemIdentity)
                 ->delete();
 
-            $this->schedule->handle($kind, $itemIdentity);
+            $this->schedule->handle((int) $review->user_id, $kind, $itemIdentity);
         });
     }
 }

@@ -2,7 +2,7 @@
 
 ## Summary
 
-The app becomes a hosted service with real accounts while keeping the one-person study experience unchanged. Each learner creates an account, verifies their email, signs in with email and password or Google, and manages their profile, password, connected accounts, two-factor authentication, active sessions, data export, and account deletion from Settings. Every existing feature — practice sessions, Library, Collections, Notebooks, Review, Progress and export — reads and writes only the signed-in learner's rows. A guessed address returns "not found", never another learner's data.
+The app becomes a hosted service with real accounts while keeping the one-person study experience unchanged. Each learner creates an account, verifies their email, signs in with email and password or Google, and manages their profile, password, connected accounts, two-factor authentication, active sessions, data export, and account deletion — with a 7-day window to undo a deletion before it is permanent — from Settings. Every existing feature — practice sessions, Library, Collections, Notebooks, Review, Progress and export — reads and writes only the signed-in learner's rows. A guessed address returns "not found", never another learner's data.
 
 This is an extension, not a rewrite. The existing screens, study rules, scoped identities and export layout stay as they are; they gain an owner. The "one learner" assumption in the older feature documents is superseded: each account now has that same private experience in isolation.
 
@@ -17,7 +17,9 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 - **Optional TOTP two-factor authentication** with one-time recovery codes. No mandatory enrolment.
 - **Cloudflare Turnstile** on public auth forms when configured. It fails closed in production and is explicitly bypassed in local/testing.
 - **Email verification is required** before learning data is available.
-- **Account deletion is permanent and immediate** after re-authentication. The learner is offered a final export first, and is told honestly that stored admin database copies are point-in-time files and are not retroactively scrubbed.
+- **Account deletion has a 7-day reversible window.** After re-authentication and typed confirmation the account locks at once and its sessions are revoked; signing in with the correct credentials before the window closes restores everything. A scheduled purge then permanently removes all owned rows after 7 days and frees the email. The learner is offered a final export first and is told that stored admin database copies are point-in-time files and are not retroactively scrubbed.
+- **Security notices cover both sensitive changes and new-device sign-ins.** A sign-in from a device new to the account sends a notice; a known device sends none.
+- **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only cross-account capability.
 - **Minimum role model:** Learner and Admin. Admin exists only for the whole-database backup and its schedule; admins do not browse another learner's study data.
 - **Dev stage, no backfill:** ownership columns land in a fresh schema; the local database is reset and reseeded. Historical quality reports that describe a single-user app remain historical records.
 
@@ -27,6 +29,7 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 - The existing "one learner" feature specifications describe one learner's experience. Their privacy assumption is replaced here: every learner now has that experience in isolation. The study rules themselves do not change.
 - Database sessions are already enabled, so listing and revoking devices needs no new storage.
 - Email is delivered by the deployment's mail provider. Locally the `log` mailer is enough to complete verification and reset flows.
+- The deployment's scheduler runs the account purge. If it is off, a due account stays locked and is purged on the next run; it is never deleted early.
 - A Google account is trusted only for the email address Google reports as verified. A missing or unverified address cannot take over an existing account.
 - The admin account is bootstrapped out of band (seeder or console command), never by self-registration.
 - Session word/phrase and mistake identities stay text-derived. Isolation comes from an owner on every identity-keyed lookup and unique index, not from changing the identity strings.
@@ -56,14 +59,15 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 - **A password reset is used while signed in elsewhere.** The other sessions are revoked and the remember token rotates.
 - **An email change is requested.** The new address must verify; the old address is notified; the account keeps its old email until confirmation, so a typo cannot lock the learner out.
 - **The same email is confirmed for two accounts at once.** The database's unique constraint decides; the second confirmation fails calmly.
-- **An account is deleted.** All owned rows are removed, sessions revoked and social links removed, and the email becomes reusable. Stored admin database copies keep their point-in-time copy until retention removes them.
+- **An account is deleted.** The account locks at once, every session is revoked, and the learner is emailed the date the purge will run. Signing in with the correct credentials before then restores the account and all its data. After the 7-day window the purge removes all owned rows and social links and frees the email. Stored admin database copies keep their point-in-time copy until retention removes them.
+- **A learner registers an address whose account awaits deletion.** No new account is created and the pending account is not disclosed; the learner can restore it by signing in.
 - **The last admin tries to delete or demote itself.** It is refused so backups stay manageable.
 - **Turnstile's secret is missing in production.** Auth submissions fail closed with a calm retry message. In local/testing the bypass is explicit and covered by a test.
 - **A rate limit is hit.** The learner sees a calm retry message; the response never reveals whether an account exists.
 - **A non-admin or a guessed public id reaches a stored database copy.** The answer is 404/403, never a file.
 - **A learner deletes a topic, notebook or session.** Only their own references are checked; another learner's same-named topic or same text is untouched.
 - **An account is deleted while an export is being produced.** The export fails calmly with no partial success.
-- **A learner signs in on a new device, or a sensitive change is made.** A security notice is sent to the account email (new-device notices are optional hardening, not a launch blocker).
+- **A learner signs in from a new device, or a sensitive change is made.** A security notice is sent to the account email; a known device or a repeat sign-in sends none.
 
 ### Goals
 
@@ -85,7 +89,7 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 6. The learner can change their name and email. Changing email requires the current password, sends verification to the new address, notifies the old address, and keeps the account on the old address until the new one is confirmed. The new address must be unique across accounts.
 7. The learner can change their password with the current password. A successful change signs out other sessions.
 8. The learner can see active sessions with device/browser, IP address, last activity and a "this device" marker, and can revoke one session or all other sessions.
-9. The learner can delete their account permanently after re-authentication and an explicit typed confirmation. They are offered a final export first. All owned data is removed and every session is revoked.
+9. The learner can request deletion after re-authentication and an explicit typed confirmation. The account locks immediately, every session is revoked, and they are offered a final export and told the purge date. Signing in with the correct credentials within 7 days restores the account and all its data; a scheduled purge then permanently removes every owned row and frees the email after the window. A stored admin database copy is not retroactively scrubbed.
 10. Settings exposes a clear Account area and a clear Security area, and the primary navigation has a user menu with Account, Security and Sign out.
 
 #### Sign-in security
@@ -95,7 +99,7 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 13. Public auth forms use Cloudflare Turnstile when configured. The server verifies the token with the remote IP, fails closed in production, and bypasses explicitly in local/testing.
 14. Every state-changing auth request is CSRF-protected. The session id is regenerated on sign-in and privilege changes. Session cookies are httpOnly, sameSite and secure according to configuration.
 15. Sign-in returns only to an internal intended address; an external return address is refused.
-16. Security notices are sent for password, email, two-factor and connected-account changes.
+16. Security notices are sent for password, email, two-factor and connected-account changes, and for a sign-in from a device new to the account.
 17. Passwords, two-factor secrets and recovery codes never appear in shared props, logs, exports or backups in readable form.
 
 #### Social sign-in
@@ -155,10 +159,10 @@ This is a high-level implementation sequence, not a final file or schema design.
 
 1. **Approve and configure dependencies.** Add Socialite and the TOTP/QR libraries. Configure Google and Turnstile credentials and document the environment keys. Confirm each package supports Laravel 13 before installing.
 2. **Add the auth foundation.** Register, sign-in, sign-out, verify, resend, forgot/reset and password-confirmation routes; the matching Actions, Requests and notifications; named rate limiters; Inertia auth pages and a guest layout; `auth`, `verified` and `guest` middleware groups; protection for every existing app route.
-3. **Add ownership at the schema level.** Add `user_id` to root and identity-keyed tables; add `social_accounts`; split per-learner `settings` from system settings; replace global unique indexes with per-owner ones; add `role` and the optional two-factor columns to `users`; add the pending-email column.
+3. **Add ownership at the schema level.** Add `user_id` to root and identity-keyed tables; add `social_accounts` and per-account device records for new-device notices; split per-learner `settings` from system settings; replace global unique indexes with per-owner ones; add `role`, the optional two-factor columns, the pending-email column and the deletion-request timestamp to `users`.
 4. **Add one current-learner boundary.** A request-scoped resolver supplies the signed-in learner. Root and identity models gain an owner relation, a creating hook, an owner scope and owner-scoped route binding. A missing learner fails closed on web reads.
 5. **Scope each module.** Sessions and topics; Library and bulk actions; Collections and marks; review candidates, sittings, ratings, schedules and declines; custom reviews and attempts; Notebooks and their candidates; Home and Progress; export. Every raw read joins from an owned root or filters by owner; owner indexes are added where reads need them.
-6. **Build account management.** Account (name, email), Security (password, 2FA, sessions, connected accounts) and the danger zone (deletion), with re-authentication and security notices.
+6. **Build account management.** Account (name, email), Security (password, 2FA, sessions, connected accounts) and the danger zone (deletion with the 7-day lock, restore and purge window), with re-authentication and security notices, including a notice for a sign-in from a new device. Add the scheduled purge command and register it with the scheduler.
 7. **Add Google sign-in.** Redirect/callback, state validation, verified-email rules, linking and unlinking, and tests that never auto-merge a guest.
 8. **Add two-factor authentication.** Setup, confirmation, disable, recovery codes and the challenge screen, with throttling and session handling that withholds authentication until the challenge succeeds.
 9. **Move the whole-database backup behind the admin role.** Keep F7's dump, storage, retention and schedule behaviour; hide the routes and navigation from learners; keep the export per learner. Add an out-of-band admin command.
@@ -263,8 +267,9 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 - Name changes save. Email changes require the password, stay unverified until the new address confirms, notify the old address, and reject an email used by another account.
 - Password change requires the current password, enforces the policy and revokes other sessions.
 - The session list shows this device and other sessions; revoking others signs them out; revoking this device signs out.
-- Account deletion requires re-authentication and typed confirmation, removes every owned row, revokes sessions and blocks future sign-in. The last admin cannot be deleted.
-- Security notices are sent for sensitive changes.
+- Account deletion requires re-authentication and typed confirmation, locks the account at once, revokes sessions and emails the purge date. Signing in within 7 days restores the account and all data; the purge then removes every owned row and frees the email. The last admin cannot be deleted.
+- Registering an address whose account awaits deletion creates no new account and discloses nothing.
+- Security notices are sent for sensitive changes and for a sign-in from a new device; a known device sends none.
 
 ### Step 7: Google sign-in
 
@@ -316,9 +321,11 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 - Private pages send noindex; auth pages include no private props.
 - Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass.
 
-## Open questions
+## Closed questions
 
-1. **Account deletion grace period.** Immediate deletion is proposed because the app has no queue-driven purge today. A reversible 7-day window would need a scheduled purge and a recovery policy.
-2. **New-device sign-in notices.** Sensitive-change notices are required; new-device notices are proposed as optional hardening rather than a launch blocker.
-3. **Admin support exports.** Proposed: no. An admin can produce the whole-database copy but cannot browse another learner's study data or generate an export for them.
-4. **More providers.** GitHub and Microsoft remain configuration-ready; only Google ships in this iteration.
+These were settled on 6 December 2026 and are reflected in the Decisions, Requirements and Implementation Steps above.
+
+1. **Account deletion** uses a **7-day reversible window**: the account locks at once, signing in restores it, and a scheduled purge removes it permanently after the window.
+2. **New-device sign-in notices are included** beside sensitive-change notices. A known device does not notify.
+3. **Admins do not generate per-learner support exports.** The whole-database copy remains their only cross-account capability.
+4. **Only Google ships** in this iteration; GitHub and Microsoft remain configuration-ready, with no schema change needed to add them.

@@ -120,7 +120,7 @@ The app is successful if the learner:
 
 - Session feedback is entered by **manual copy and paste**; notebook content is written or pasted. No AI is built into the app.
 - The app supports **multiple learners**. Each account is private: every screen, list, export and write is scoped to the signed-in learner, and a guessed address never reaches another learner's data.
-- Accounts sign in with email and password or Google. Email verification is required, and password recovery, session management, connected accounts and optional TOTP two-factor authentication live in Settings.
+- Accounts sign in with email and password or Google. Email verification is required, and password recovery, session management, connected accounts and optional TOTP two-factor authentication live in Settings. A requested deletion locks the account at once and gives 7 days to restore it before a scheduled purge. Security notices cover sensitive changes and sign-ins from new devices.
 - The **whole-database backup remains an admin-only capability** because it contains every account. Learners use the per-learner export defined by [F7](features/feature-F7-Export%20and%20backup.md).
 - Longer text boxes, including notebook descriptions and grammar notes, use the shared **simple rich text editor** with server-side sanitisation and plain-text search projections.
 - **Notebooks** are named editable containers, distinct from **Collections**, the combined study index. The Library remains session-only.

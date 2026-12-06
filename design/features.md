@@ -491,14 +491,14 @@ Notebooks are named containers for language found outside conversations. They re
 
 **Status:** planned. [The multi-user specification](features/feature-Multi-user%20authentication%20and%20accounts.md) records the agreed behaviour, stages, and acceptance criteria; this section does not claim it is implemented.
 
-Every learner now signs in and sees only their own data. Accounts support email/password and Google sign-in, email verification, password recovery, optional TOTP two-factor authentication, active-session management, connected accounts, and permanent deletion. Existing features keep their study rules; they gain an owner, so sessions, notebooks, collections, reviews, progress and exports are private to the signed-in learner. The whole-database backup is an admin-only capability because it contains every account.
+Every learner now signs in and sees only their own data. Accounts support email/password and Google sign-in, email verification, password recovery, optional TOTP two-factor authentication, active-session management, connected accounts, and deletion with a 7-day recovery window. Existing features keep their study rules; they gain an owner, so sessions, notebooks, collections, reviews, progress and exports are private to the signed-in learner. The whole-database backup is an admin-only capability because it contains every account.
 
 **What the learner can do**
 
 - Register, verify their email, sign in with a password or Google, choose **Remember me**, and sign out.
 - Recover a forgotten password, change their password, and change their name or email with re-verification.
 - See active sessions, revoke another device, connect or disconnect Google, and turn optional two-factor authentication on or off with recovery codes.
-- Export their own data and permanently delete their account after re-authentication and confirmation.
+- Export their own data and request account deletion after re-authentication and confirmation. The account locks at once, can be restored by signing in within 7 days, and is purged afterwards. Security notices cover sensitive changes and sign-ins from new devices.
 - Use every existing screen exactly as before, with only their own sessions, notebooks, collections, reviews and progress visible.
 
 **Admin:** an out-of-band admin account can create, download and schedule whole-database backups. Admins cannot browse another learner's study data, and the last admin cannot be deleted or demoted.

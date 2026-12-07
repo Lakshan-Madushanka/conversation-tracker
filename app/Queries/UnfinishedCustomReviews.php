@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\CustomReview;
+use App\Support\CurrentLearner;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +33,7 @@ final readonly class UnfinishedCustomReviews
     public function list(): array
     {
         /** @var Collection<int, CustomReview> $reviews */
-        $reviews = CustomReview::query()->beingBuilt()->newestFirst()->get();
+        $reviews = CustomReview::query()->ownedBy(CurrentLearner::requireId())->beingBuilt()->newestFirst()->get();
 
         if ($reviews->isEmpty()) {
             return [];
@@ -65,13 +66,13 @@ final readonly class UnfinishedCustomReviews
     {
         if ($reviewId !== null) {
             /** @var CustomReview|null $review */
-            $review = CustomReview::query()->find($reviewId);
+            $review = CustomReview::query()->ownedBy(CurrentLearner::requireId())->find($reviewId);
 
             return $review;
         }
 
         /** @var Collection<int, CustomReview> $beingBuilt */
-        $beingBuilt = CustomReview::query()->beingBuilt()->get();
+        $beingBuilt = CustomReview::query()->ownedBy(CurrentLearner::requireId())->beingBuilt()->get();
 
         return $beingBuilt->count() === 1
             ? $beingBuilt->first()

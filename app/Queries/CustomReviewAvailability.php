@@ -7,8 +7,10 @@ namespace App\Queries;
 use App\Enums\FeedbackType;
 use App\Enums\ItemAvailability;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewIdentity;
 use App\Support\MistakeIdentity;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -94,6 +96,8 @@ final readonly class CustomReviewAvailability
             return [];
         }
 
+        $learnerId = CurrentLearner::requireId();
+
         // Notebook rows have no question and no session state to wait on, so
         // they are joined loosely and count as study rows the moment they
         // exist. A matching session row never rescues a deleted notebook one:
@@ -101,8 +105,12 @@ final readonly class CustomReviewAvailability
         $rows = DB::table('practice_feedback_entries as e')
             ->leftJoin('practice_questions as q', 'q.id', '=', 'e.practice_question_id')
             ->leftJoin('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
+            ->leftJoin('notebooks as n', 'n.id', '=', 'e.notebook_id')
             ->where('e.type', $kind->value)
             ->whereIn('e.collection_key', $keys)
+            ->where(fn (Builder $owner): Builder => $owner
+                ->where('s.user_id', $learnerId)
+                ->orWhere('n.user_id', $learnerId))
             ->groupBy('e.collection_key')
             ->select('e.collection_key')
             ->selectRaw(
@@ -141,14 +149,20 @@ final readonly class CustomReviewAvailability
             return [];
         }
 
+        $learnerId = CurrentLearner::requireId();
+
         /** @var array<string, ItemAvailability> $states */
         $states = [];
 
         $rows = DB::table('practice_feedback_entries as e')
             ->leftJoin('practice_questions as q', 'q.id', '=', 'e.practice_question_id')
             ->leftJoin('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
+            ->leftJoin('notebooks as n', 'n.id', '=', 'e.notebook_id')
             ->where('e.type', FeedbackType::GrammarNote->value)
             ->whereIn('e.id', $noteIds)
+            ->where(fn (Builder $owner): Builder => $owner
+                ->where('s.user_id', $learnerId)
+                ->orWhere('n.user_id', $learnerId))
             ->select(['e.id', 'e.notebook_id', 's.status', 's.archived_at'])
             ->get();
 
@@ -176,11 +190,13 @@ final readonly class CustomReviewAvailability
     private function mistakeStates(array $identities): array
     {
         $wanted = array_fill_keys($identities, true);
+        $learnerId = CurrentLearner::requireId();
 
         $rows = DB::table('practice_feedback_entries as e')
             ->join('practice_questions as q', 'q.id', '=', 'e.practice_question_id')
             ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
             ->where('e.type', FeedbackType::Mistake->value)
+            ->where('s.user_id', $learnerId)
             ->select(['e.content_text', 'e.correction_text', 's.status', 's.archived_at'])
             ->get();
 
@@ -232,11 +248,14 @@ final readonly class CustomReviewAvailability
             return [];
         }
 
+        $learnerId = CurrentLearner::requireId();
+
         /** @var array<string, ItemAvailability> $states */
         $states = [];
 
         $rows = DB::table('practice_questions as q')
             ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
+            ->where('s.user_id', $learnerId)
             ->whereIn('q.id', $ids)
             ->select(['q.id', 's.status', 's.archived_at'])
             ->get();

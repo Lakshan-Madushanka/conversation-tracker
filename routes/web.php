@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
@@ -50,6 +51,13 @@ Route::middleware('guest')->group(function (): void {
         ->middleware('throttle:register')
         ->name('register.store');
 
+    // A provider sign-in starts here. The callback below deliberately sits
+    // outside this group, because it is the provider returning, not a guest
+    // opening a screen.
+    Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])
+        ->middleware('throttle:social')
+        ->name('social.redirect');
+
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
         ->middleware('throttle:password-reset')
@@ -62,6 +70,13 @@ Route::middleware('guest')->group(function (): void {
         ->middleware('throttle:password-reset')
         ->name('password.store');
 });
+
+// The provider returning to the app. The intent remembered in the session
+// decides whether this is a sign-in or a link, so the address needs neither
+// guest nor auth middleware of its own.
+Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])
+    ->middleware('throttle:social')
+    ->name('social.callback');
 
 // Signed-in screens that do not yet need a verified address.
 Route::middleware('auth')->group(function (): void {

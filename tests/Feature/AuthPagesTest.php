@@ -18,6 +18,9 @@ it('renders the guest auth pages without any learning props', function (string $
             ->component($component)
             ->where('auth.user', null)
             ->where('read_aloud', null)
+            ->where('social.providers', [
+                ['key' => 'google', 'label' => 'Google'],
+            ])
             ->missing('progress')
             ->missing('sessions')
             ->missing('recentSessions')

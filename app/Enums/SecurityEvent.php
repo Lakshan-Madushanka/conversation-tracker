@@ -8,8 +8,7 @@ namespace App\Enums;
  * The sensitive account changes that deserve a security notice. Each case is
  * the event's stored value and knows the calm subject its email carries.
  *
- * Connected-account and two-factor events will join this set without a schema
- * change.
+ * Two-factor events will join this set without a schema change.
  */
 enum SecurityEvent: string
 {
@@ -27,6 +26,10 @@ enum SecurityEvent: string
 
     case NewDeviceSignIn = 'new_device_sign_in';
 
+    case SocialAccountConnected = 'social_account_connected';
+
+    case SocialAccountDisconnected = 'social_account_disconnected';
+
     /** The subject line of the notice email. */
     public function subject(): string
     {
@@ -38,6 +41,8 @@ enum SecurityEvent: string
             self::AccountDeletionRequested => 'Your account is scheduled for deletion',
             self::AccountRestored => 'Your account was restored',
             self::NewDeviceSignIn => 'New sign-in to your account',
+            self::SocialAccountConnected => 'A sign-in method was connected',
+            self::SocialAccountDisconnected => 'A sign-in method was disconnected',
         };
     }
 }

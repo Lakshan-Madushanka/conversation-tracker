@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import SocialSignInButtons from '@/components/SocialSignInButtons.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -129,6 +130,8 @@ function submit(): void {
             Sign in
         </Button>
     </form>
+
+    <SocialSignInButtons class="mt-6" />
 
     <p class="mt-6 text-center text-sm text-muted-foreground">
         New here?

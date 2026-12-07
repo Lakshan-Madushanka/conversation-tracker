@@ -26,6 +26,7 @@ final class SecurityNotice extends Notification
         public readonly ?CarbonImmutable $purgeAt = null,
         public readonly ?string $pendingEmail = null,
         public readonly ?string $recipientName = null,
+        public readonly ?string $provider = null,
     ) {}
 
     /**
@@ -93,6 +94,13 @@ final class SecurityNotice extends Notification
                 $this->device === null ? null : 'Device: '.$this->device.'.',
                 $this->ip === null ? null : 'IP address: '.$this->ip.'.',
             ])),
+            SecurityEvent::SocialAccountConnected => [
+                ($this->provider ?? 'A sign-in provider').' was connected to your account on '.$when.'.',
+                'You can disconnect it from Settings → Security.',
+            ],
+            SecurityEvent::SocialAccountDisconnected => [
+                ($this->provider ?? 'A sign-in provider').' was disconnected from your account on '.$when.'.',
+            ],
         };
     }
 

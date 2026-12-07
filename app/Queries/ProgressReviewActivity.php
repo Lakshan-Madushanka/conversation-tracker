@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\Review;
+use App\Support\CurrentLearner;
 use App\Support\LearnerCalendar;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,13 +35,21 @@ final readonly class ProgressReviewActivity
      */
     public function read(string $timezone): array
     {
+        $learnerId = CurrentLearner::requireId();
+
         $finishedReviews = Review::query()
+            ->ownedBy($learnerId)
             ->finishedWithRatings()
             ->selectRaw('count(*)');
 
         /** @var array<string, mixed> $facts */
         $facts = (array) (DB::query()
             ->from('ratings')
+            ->whereExists(fn (Builder $review): Builder => $review
+                ->selectRaw('1')
+                ->from('reviews')
+                ->whereColumn('reviews.id', 'ratings.review_id')
+                ->where('reviews.user_id', $learnerId))
             ->selectRaw('COUNT(*) as items_practised')
             ->selectRaw('MIN(created_at) as first_rating_at')
             ->selectRaw('MAX(created_at) as last_rating_at')
@@ -57,6 +67,11 @@ final readonly class ProgressReviewActivity
 
             $reviewDays = (int) DB::query()
                 ->from('ratings as r')
+                ->whereExists(fn (Builder $review): Builder => $review
+                    ->selectRaw('1')
+                    ->from('reviews')
+                    ->whereColumn('reviews.id', 'r.review_id')
+                    ->where('reviews.user_id', $learnerId))
                 ->selectRaw('COUNT(DISTINCT '.$case['sql'].') as review_days', $case['bindings'])
                 ->value('review_days');
         }

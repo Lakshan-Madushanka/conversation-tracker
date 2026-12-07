@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\Review;
+use App\Support\CurrentLearner;
 use App\Support\LearnerDay;
 use App\Support\LearnerMonth;
 use Carbon\CarbonImmutable;
@@ -122,6 +123,8 @@ final readonly class HomeDailyActivity
         $case = $this->dayCase('completed_at', $days);
 
         $inner = DB::table('practice_questions')
+            ->join('practice_sessions', 'practice_sessions.id', '=', 'practice_questions.practice_session_id')
+            ->where('practice_sessions.user_id', CurrentLearner::requireId())
             ->whereNotNull('completed_at')
             ->where('completed_at', '>=', $month->start->format('Y-m-d H:i:s'))
             ->where('completed_at', '<', $month->end->format('Y-m-d H:i:s'))
@@ -145,6 +148,7 @@ final readonly class HomeDailyActivity
         $case = $this->dayCase('finished_at', $days);
 
         $inner = Review::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->finishedWithRatings()
             ->where('finished_at', '>=', $month->start->format('Y-m-d H:i:s'))
             ->where('finished_at', '<', $month->end->format('Y-m-d H:i:s'))

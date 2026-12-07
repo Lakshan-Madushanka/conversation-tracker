@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\CustomReviewSort;
 use App\Models\CustomReview;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewFilters;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,7 +57,7 @@ final readonly class CustomReviewsListing
     /** How many reviews exist, whatever the listing is narrowed to. */
     public function allTotal(): int
     {
-        return CustomReview::query()->count();
+        return CustomReview::query()->ownedBy(CurrentLearner::requireId())->count();
     }
 
     /**
@@ -64,7 +65,7 @@ final readonly class CustomReviewsListing
      */
     private function query(CustomReviewFilters $filters): Builder
     {
-        $query = CustomReview::query();
+        $query = CustomReview::query()->ownedBy(CurrentLearner::requireId());
         $terms = $filters->searchTerms();
 
         if ($terms !== []) {
@@ -104,6 +105,7 @@ final readonly class CustomReviewsListing
                             '=',
                             'review_clock.id',
                         )
+                        ->where('review_clock.user_id', CurrentLearner::requireId())
                         ->selectRaw("review_clock.id as custom_review_id, coalesce(max(attempt_clock.started_at), '1970-01-01 00:00:00') as last_attempted_at")
                         ->groupBy('review_clock.id'),
                     'latest_attempts',

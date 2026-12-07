@@ -8,6 +8,8 @@ use App\Enums\CustomReviewAttemptStatus;
 use App\Enums\FeedbackType;
 use App\Models\CustomReviewAttempt;
 use App\Models\CustomReviewAttemptItem;
+use App\Support\CurrentLearner;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +29,10 @@ final class UndoAttemptRating
     ): CustomReviewAttempt {
         return DB::transaction(function () use ($attempt, $kind, $itemIdentity): CustomReviewAttempt {
             /** @var CustomReviewAttempt $locked */
-            $locked = CustomReviewAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            $locked = CustomReviewAttempt::query()
+                ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy(CurrentLearner::requireId()))
+                ->lockForUpdate()
+                ->findOrFail($attempt->id);
 
             /** @var CustomReviewAttemptItem|null $item */
             $item = CustomReviewAttemptItem::query()

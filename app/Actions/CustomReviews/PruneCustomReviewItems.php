@@ -51,6 +51,7 @@ final readonly class PruneCustomReviewItems
     {
         /** @var array<string, list<string>> $grouped */
         $grouped = CustomReviewItem::query()
+            ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy(CurrentLearner::requireId()))
             ->get(['kind', 'item_identity'])
             ->groupBy(fn (CustomReviewItem $item): string => $item->kind->value)
             ->map(fn (Collection $rows): array => $rows

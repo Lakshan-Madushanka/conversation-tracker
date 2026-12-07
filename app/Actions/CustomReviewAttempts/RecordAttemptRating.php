@@ -9,7 +9,9 @@ use App\Enums\FeedbackType;
 use App\Enums\ReviewRating;
 use App\Models\CustomReviewAttempt;
 use App\Models\CustomReviewAttemptItem;
+use App\Support\CurrentLearner;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,7 +38,10 @@ final readonly class RecordAttemptRating
     ): CustomReviewAttempt {
         return DB::transaction(function () use ($attempt, $kind, $itemIdentity, $rating): CustomReviewAttempt {
             /** @var CustomReviewAttempt $locked */
-            $locked = CustomReviewAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            $locked = CustomReviewAttempt::query()
+                ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy(CurrentLearner::requireId()))
+                ->lockForUpdate()
+                ->findOrFail($attempt->id);
 
             // A shell that was created but never begun takes its number and
             // place in the count the moment the learner rates something in it.

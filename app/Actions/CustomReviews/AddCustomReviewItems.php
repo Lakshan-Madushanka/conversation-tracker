@@ -8,6 +8,7 @@ use App\Enums\FeedbackType;
 use App\Models\CustomReview;
 use App\Models\CustomReviewItem;
 use App\Queries\CustomReviewItems;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewRules;
 use App\Support\CustomReviewStatusRules;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,10 @@ final readonly class AddCustomReviewItems
             // The lock makes the count, the kinds and the existing rows below
             // the ones the next add waits for.
             /** @var CustomReview $locked */
-            $locked = CustomReview::query()->lockForUpdate()->findOrFail($review->id);
+            $locked = CustomReview::query()
+                ->ownedBy(CurrentLearner::requireId())
+                ->lockForUpdate()
+                ->findOrFail($review->id);
 
             if (! $locked->allowsKind($kind)) {
                 return [

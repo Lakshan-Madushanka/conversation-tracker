@@ -37,6 +37,20 @@ return [
         ],
     ],
 
+    // Google sign-in. The redirect address must match the one registered with
+    // Google; no token or provider payload is ever stored.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
+    // Providers the app offers. Adding another provider is a configuration
+    // change, not a schema change; the credentials stay under its own key.
+    'social' => [
+        'providers' => ['google'],
+    ],
+
     // Cloudflare Turnstile guards the public auth forms. Both keys are empty
     // by default: local/testing skip the challenge, while any other
     // environment fails closed rather than letting submissions through.

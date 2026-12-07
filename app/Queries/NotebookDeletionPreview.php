@@ -9,6 +9,7 @@ use App\Models\CustomReview;
 use App\Models\CustomReviewItem;
 use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewDeletedIdentities;
 use App\Support\NotebookDeletionEffect;
 use Illuminate\Database\Eloquent\Builder;
@@ -121,6 +122,7 @@ final readonly class NotebookDeletionPreview
 
         /** @var Collection<int, CustomReview> $reviews */
         $reviews = CustomReview::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->whereIn('id', $reviewIds)
             ->orderBy('name')
             ->orderBy('id')
@@ -162,16 +164,18 @@ final readonly class NotebookDeletionPreview
             return null;
         }
 
-        return CustomReviewItem::query()->where(
-            function (Builder $group) use ($groups): void {
-                foreach ($groups as $kind => $identities) {
-                    $group->orWhere(
-                        fn (Builder $pair): Builder => $pair
-                            ->where('kind', $kind)
-                            ->whereIn('item_identity', $identities),
-                    );
-                }
-            },
-        );
+        return CustomReviewItem::query()
+            ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy(CurrentLearner::requireId()))
+            ->where(
+                function (Builder $group) use ($groups): void {
+                    foreach ($groups as $kind => $identities) {
+                        $group->orWhere(
+                            fn (Builder $pair): Builder => $pair
+                                ->where('kind', $kind)
+                                ->whereIn('item_identity', $identities),
+                        );
+                    }
+                },
+            );
     }
 }

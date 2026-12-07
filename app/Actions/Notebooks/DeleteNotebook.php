@@ -13,6 +13,7 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\ReviewSchedule;
 use App\Models\ReviewSuggestionDecline;
 use App\Queries\NotebookDeletionPreview;
+use App\Support\CurrentLearner;
 use App\Support\DeletionToken;
 use Illuminate\Support\Facades\DB;
 
@@ -47,6 +48,7 @@ final readonly class DeleteNotebook
             /** @var Notebook|null $notebook */
             $notebook = Notebook::query()
                 ->whereKey($notebookId)
+                ->ownedBy(CurrentLearner::requireId())
                 ->lockForUpdate()
                 ->first();
 

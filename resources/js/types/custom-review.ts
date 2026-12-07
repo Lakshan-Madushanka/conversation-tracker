@@ -270,6 +270,13 @@ export type AddReviewAnswer =
           review: CustomReviewSummary | null;
           /** The refusal in the server's words, naming the kinds allowed. */
           message: string;
+      }
+    | {
+          /** The items are not in this learner's collections; nothing was written. */
+          outcome: 'refused_missing';
+          review: CustomReviewSummary | null;
+          /** The refusal in the server's words. */
+          message: string;
       };
 
 /** What the learner's add came to once any question was answered. */

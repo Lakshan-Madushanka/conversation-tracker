@@ -7,6 +7,7 @@ namespace App\Actions\CustomReviews;
 use App\Enums\CustomReviewAddOutcome;
 use App\Enums\FeedbackType;
 use App\Models\CustomReview;
+use App\Queries\CustomReviewAvailability;
 use App\Queries\CustomReviewItems;
 use App\Queries\UnfinishedCustomReviews;
 use App\Support\CustomReviewKinds;
@@ -37,6 +38,7 @@ final readonly class AddItemsToReview
         private CustomReviewItems $items,
         private CreateCustomReview $createCustomReview,
         private AddCustomReviewItems $addCustomReviewItems,
+        private CustomReviewAvailability $availability,
     ) {}
 
     /**
@@ -83,6 +85,10 @@ final readonly class AddItemsToReview
         // all. A review with no kinds chosen allows every kind.
         if ($target instanceof CustomReview && ! $target->allowsKind($kind)) {
             return $this->refusedKind($target, $plan['held']);
+        }
+
+        if ($this->hasUnsourced($kind, $identities, $target)) {
+            return $this->refusedMissing($target, $plan['held']);
         }
 
         // The maximum refuses the whole add, confirmed or not, before a
@@ -201,6 +207,52 @@ final readonly class AddItemsToReview
             $held,
             CustomReviewKinds::addRefusalMessage($review?->allowed_kinds),
         );
+    }
+
+    /**
+     * The refusal for identities that are not in this learner's collections.
+     *
+     * @return array{
+     *     outcome: CustomReviewAddOutcome,
+     *     review: CustomReview|null,
+     *     choices: list<array{review: CustomReview, item_count: int}>,
+     *     added: list<string>,
+     *     already: list<string>,
+     *     resulting_count: int,
+     *     message: string|null
+     * }
+     */
+    private function refusedMissing(?CustomReview $review, int $held): array
+    {
+        return $this->refused(
+            CustomReviewAddOutcome::RefusedMissing,
+            $review,
+            $held,
+            CustomReviewRules::missingMessage(),
+        );
+    }
+
+    /**
+     * @param  list<string>  $identities
+     */
+    private function hasUnsourced(FeedbackType $kind, array $identities, ?CustomReview $target): bool
+    {
+        $held = $target instanceof CustomReview
+            ? $this->items->among($target, $kind, $identities)
+            : [];
+
+        $new = array_values(array_filter(
+            $identities,
+            fn (string $identity): bool => ! isset($held[$identity]),
+        ));
+
+        foreach ($new === [] ? [] : $this->availability->states($kind, $new) as $state) {
+            if ($state->isMissing()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

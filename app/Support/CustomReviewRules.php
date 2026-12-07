@@ -66,4 +66,10 @@ final readonly class CustomReviewRules
 
         return 'This review has room for '.$room.' more '.($room === 1 ? 'item' : 'items').'.';
     }
+
+    /** What a refused add says when the items are not in this learner's collections. */
+    public static function missingMessage(): string
+    {
+        return 'Some of those items are no longer in your collections.';
+    }
 }

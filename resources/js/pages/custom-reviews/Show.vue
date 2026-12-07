@@ -737,7 +737,11 @@ async function undoRemoval(removed: CustomReviewItemData[]): Promise<void> {
                 { review: props.review.id, confirmed: true },
             );
 
-            if (answer.outcome === 'refused_maximum') {
+            if (
+                answer.outcome === 'refused_maximum' ||
+                answer.outcome === 'refused_missing' ||
+                answer.outcome === 'refused_kind'
+            ) {
                 toast.error(answer.message);
 
                 return;

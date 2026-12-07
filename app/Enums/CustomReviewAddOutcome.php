@@ -15,6 +15,7 @@ namespace App\Enums;
  * the review past the most it may hold; nothing is written, and no answer
  * changes that. `RefusedKind` means the review has narrowed its kinds and the
  * items are not among them; nothing is written, and no answer changes that.
+ * `RefusedMissing` means the items are not in this learner's collections.
  */
 enum CustomReviewAddOutcome: string
 {
@@ -27,6 +28,8 @@ enum CustomReviewAddOutcome: string
     case RefusedMaximum = 'refused_maximum';
 
     case RefusedKind = 'refused_kind';
+
+    case RefusedMissing = 'refused_missing';
 
     /**
      * @return list<string>

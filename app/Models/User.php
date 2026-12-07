@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Support\AccountDeletionRules;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,7 +20,9 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $pending_email
  * @property Carbon|null $email_verified_at
+ * @property CarbonImmutable|null $deletion_requested_at
  * @property string $password
  * @property UserRole $role
  * @property string|null $remember_token
@@ -41,8 +45,29 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'deletion_requested_at' => 'immutable_datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
+    }
+
+    /** Whether the account is locked while its deletion window runs. */
+    public function isPendingDeletion(): bool
+    {
+        return $this->deletion_requested_at !== null;
+    }
+
+    /** The moment the scheduled purge may remove the account, if it is locked. */
+    public function purgeScheduledFor(): ?CarbonImmutable
+    {
+        return $this->deletion_requested_at?->addDays(
+            AccountDeletionRules::GRACE_DAYS,
+        );
+    }
+
+    /** Whether a new address is waiting for its confirmation link. */
+    public function hasPendingEmailChange(): bool
+    {
+        return $this->pending_email !== null;
     }
 }

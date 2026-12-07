@@ -22,6 +22,12 @@ declare module '@inertiajs/core' {
             turnstile: {
                 site_key: string | null;
             };
+            social: {
+                providers: Array<{
+                    key: string;
+                    label: string;
+                }>;
+            };
             sidebarOpen: boolean;
             read_aloud: {
                 voice_id: string | null;

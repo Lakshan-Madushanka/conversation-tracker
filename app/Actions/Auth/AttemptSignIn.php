@@ -39,7 +39,11 @@ final readonly class AttemptSignIn
         if ($user !== null && $user->isPendingDeletion()) {
             $requestedAt = $user->deletion_requested_at;
 
-            if ($requestedAt === null || ! Hash::check($password, $user->password)) {
+            if (
+                $requestedAt === null
+                || ! $user->hasPassword()
+                || ! Hash::check($password, (string) $user->password)
+            ) {
                 throw $this->genericFailure();
             }
 
@@ -51,6 +55,12 @@ final readonly class AttemptSignIn
             Auth::guard('web')->login($user, $remember);
 
             return ['user' => $user, 'restored' => true];
+        }
+
+        // A social-only account has no hash to compare against; the answer is
+        // the same generic failure as a wrong password.
+        if ($user !== null && ! $user->hasPassword()) {
+            throw $this->genericFailure();
         }
 
         if (! Auth::guard('web')->attempt(['email' => $email, 'password' => $password], $remember)) {

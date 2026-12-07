@@ -75,6 +75,19 @@ class AppServiceProvider extends ServiceProvider
             fn (Request $request): Limit => Limit::perMinute(5)
                 ->by($this->accountOrIp($request)),
         );
+
+        // The provider redirect and its callback share one budget per address
+        // and provider, so neither leg can be hammered on its own.
+        RateLimiter::for('social', function (Request $request): Limit {
+            $provider = $request->route('provider');
+
+            return Limit::perMinute(10)
+                ->by('social|'.(is_string($provider) ? $provider : 'unknown').'|'.$request->ip())
+                ->response(fn () => back()->with(
+                    'status',
+                    'Too many sign-in attempts. Please wait a minute and try again.',
+                ));
+        });
     }
 
     protected function normalisedEmail(Request $request): string

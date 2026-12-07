@@ -45,6 +45,16 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that the account signs in through a provider only.
+     */
+    public function socialOnly(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'password' => null,
+        ]);
+    }
+
+    /**
      * Give the account the admin role. Role is assigned out of band, so it is
      * forced here rather than being made mass-assignable.
      */

@@ -10,6 +10,7 @@ use App\Models\Notebook;
 use App\Models\PracticeSession;
 use App\Models\Review;
 use App\Models\Setting;
+use App\Models\SocialAccount;
 use App\Models\Topic;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ final class PurgeAccount
             DB::table('review_suggestion_declines')->where('user_id', $userId)->delete();
             Setting::query()->where('user_id', $userId)->delete();
             KnownDevice::query()->where('user_id', $userId)->delete();
+            SocialAccount::query()->where('user_id', $userId)->delete();
 
             DB::table('sessions')->where('user_id', $userId)->delete();
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();

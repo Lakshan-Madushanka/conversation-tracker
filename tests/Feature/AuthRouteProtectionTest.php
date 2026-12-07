@@ -37,6 +37,13 @@ it('protects a route that binds a model from a guest', function (): void {
     $this->get(route('notebooks.show', $notebook))->assertRedirect(route('login'));
 });
 
+it('refuses a guest from starting a social connection', function (): void {
+    asGuest();
+
+    $this->get(route('settings.security.social.connect', ['provider' => 'google']))
+        ->assertRedirect(route('login'));
+});
+
 it('refuses a guest write from every method', function (): void {
     $session = PracticeSession::factory()->create();
     $notebook = Notebook::factory()->create();

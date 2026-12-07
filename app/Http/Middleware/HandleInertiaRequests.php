@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Queries\ReadAloudPreferenceStatus;
+use App\Support\SocialProviders;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -52,6 +53,17 @@ class HandleInertiaRequests extends Middleware
             // server. Auth forms show the widget only when it is present.
             'turnstile' => [
                 'site_key' => config('services.turnstile.site_key'),
+            ],
+            // The providers offered for social sign-in, in configuration
+            // order. A provider that is not listed is never shown.
+            'social' => [
+                'providers' => collect(SocialProviders::enabled())
+                    ->map(fn (string $label, string $key): array => [
+                        'key' => $key,
+                        'label' => $label,
+                    ])
+                    ->values()
+                    ->all(),
             ],
             // A guest has no read-aloud preference, and asking for one would
             // be a query on the welcome and auth pages.

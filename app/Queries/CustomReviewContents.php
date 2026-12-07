@@ -11,6 +11,7 @@ use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeSession;
 use App\Support\BlankExercise;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewEligibility;
 use App\Support\CustomReviewIdentity;
 use App\Support\MistakeIdentity;
@@ -19,6 +20,7 @@ use App\Support\NotebookItemContent;
 use App\Support\NotePreview;
 use App\Support\RichText;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -356,6 +358,7 @@ final readonly class CustomReviewContents
             ->whereNotNull('notebook_id')
             ->where('type', $kind->value)
             ->whereIn('collection_key', $identities)
+            ->whereHas('notebook', fn (Builder $notebook): Builder => $notebook->ownedBy(CurrentLearner::requireId()))
             ->with('notebook.topic')
             ->orderBy('notebook_id')
             ->orderBy('position')
@@ -423,6 +426,7 @@ final readonly class CustomReviewContents
             ->whereIn('id', $noteIds)
             ->where('type', FeedbackType::GrammarNote)
             ->whereNotNull('notebook_id')
+            ->whereHas('notebook', fn (Builder $notebook): Builder => $notebook->ownedBy(CurrentLearner::requireId()))
             ->with('notebook.topic')
             ->get();
 
@@ -612,6 +616,7 @@ final readonly class CustomReviewContents
         $rows = DB::table('practice_questions as q')
             ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
             ->join('topics as t', 't.id', '=', 's.topic_id')
+            ->where('s.user_id', CurrentLearner::requireId())
             ->whereIn('q.id', array_map(intval(...), $identities))
             ->select([
                 'q.id',
@@ -801,7 +806,8 @@ final readonly class CustomReviewContents
             ->join('practice_questions as q', 'q.id', '=', 'e.practice_question_id')
             ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
             ->join('topics as t', 't.id', '=', 's.topic_id')
-            ->where('e.type', $kind->value);
+            ->where('e.type', $kind->value)
+            ->where('s.user_id', CurrentLearner::requireId());
     }
 
     /**

@@ -394,6 +394,11 @@ final class CustomReviewsController extends Controller
                 'review' => $this->summary($result['review'], $result['resulting_count']),
                 'message' => $result['message'],
             ]),
+            CustomReviewAddOutcome::RefusedMissing => response()->json([
+                'outcome' => CustomReviewAddOutcome::RefusedMissing->value,
+                'review' => $this->summary($result['review'], $result['resulting_count']),
+                'message' => $result['message'],
+            ]),
             CustomReviewAddOutcome::Added => response()->json([
                 'outcome' => CustomReviewAddOutcome::Added->value,
                 'review' => $this->summary($result['review'], $result['resulting_count']),

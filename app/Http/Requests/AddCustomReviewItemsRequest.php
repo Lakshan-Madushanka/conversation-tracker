@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\FeedbackType;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewIdentity;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -42,7 +43,11 @@ class AddCustomReviewItemsRequest extends FormRequest
             'kind' => ['required', 'string', Rule::in(FeedbackType::customReviewValues())],
             'identities' => ['required', 'array', 'min:1'],
             'identities.*' => $identityRules,
-            'review' => ['nullable', 'integer', Rule::exists('custom_reviews', 'id')],
+            'review' => [
+                'nullable',
+                'integer',
+                Rule::exists('custom_reviews', 'id')->where('user_id', CurrentLearner::requireId()),
+            ],
             'confirmed' => ['boolean'],
         ];
     }

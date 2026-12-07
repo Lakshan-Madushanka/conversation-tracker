@@ -7,6 +7,7 @@ namespace App\Actions\CustomReviews;
 use App\Enums\FeedbackType;
 use App\Models\CustomReviewItem;
 use App\Models\PracticeFeedbackEntry;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -35,7 +36,9 @@ final class MoveCustomReviewItemsAfterEdit
         }
 
         DB::transaction(function () use ($kind, $fromIdentity, $toIdentity, $editedEntryId): void {
-            if ($this->appearsElsewhere($kind, $fromIdentity, $editedEntryId)) {
+            $learnerId = CurrentLearner::requireId();
+
+            if ($this->appearsElsewhere($kind, $fromIdentity, $editedEntryId, $learnerId)) {
                 return;
             }
 
@@ -43,6 +46,7 @@ final class MoveCustomReviewItemsAfterEdit
             $rows = CustomReviewItem::query()
                 ->where('kind', $kind->value)
                 ->where('item_identity', $fromIdentity)
+                ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy($learnerId))
                 ->lockForUpdate()
                 ->get()
                 ->all();
@@ -57,6 +61,7 @@ final class MoveCustomReviewItemsAfterEdit
             $alreadyMoved = CustomReviewItem::query()
                 ->where('kind', $kind->value)
                 ->where('item_identity', $toIdentity)
+                ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy($learnerId))
                 ->pluck('custom_review_id')
                 ->flip();
 
@@ -81,16 +86,17 @@ final class MoveCustomReviewItemsAfterEdit
         FeedbackType $kind,
         string $identity,
         int $editedEntryId,
+        int $learnerId,
     ): bool {
         return PracticeFeedbackEntry::query()
             ->where('type', $kind->value)
             ->where('collection_key', $identity)
             ->whereKeyNot($editedEntryId)
             ->where(fn (Builder $scope): Builder => $scope
-                ->whereNotNull('notebook_id')
+                ->whereHas('notebook', fn (Builder $query): Builder => $query->ownedBy($learnerId))
                 ->orWhereHas(
                     'practiceQuestion.practiceSession',
-                    fn (Builder $query): Builder => $query->study(),
+                    fn (Builder $query): Builder => $query->study()->ownedBy($learnerId),
                 ))
             ->exists();
     }

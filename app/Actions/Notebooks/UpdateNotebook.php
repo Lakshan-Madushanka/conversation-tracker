@@ -7,6 +7,7 @@ namespace App\Actions\Notebooks;
 use App\Actions\Topics\FindOrCreateTopic;
 use App\Exceptions\NotebookConflictException;
 use App\Models\Notebook;
+use App\Support\CurrentLearner;
 use App\Support\RichText;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ final readonly class UpdateNotebook
             /** @var Notebook $locked */
             $locked = Notebook::query()
                 ->whereKey($notebook->getKey())
+                ->ownedBy(CurrentLearner::requireId())
                 ->lockForUpdate()
                 ->firstOrFail();
 

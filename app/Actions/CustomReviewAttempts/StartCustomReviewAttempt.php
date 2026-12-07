@@ -10,6 +10,7 @@ use App\Models\CustomReview;
 use App\Models\CustomReviewAttempt;
 use App\Models\CustomReviewAttemptItem;
 use App\Queries\CustomReviewAttemptList;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewPractice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,10 @@ final readonly class StartCustomReviewAttempt
     {
         return DB::transaction(function () use ($review): array {
             /** @var CustomReview $locked */
-            $locked = CustomReview::query()->lockForUpdate()->findOrFail($review->id);
+            $locked = CustomReview::query()
+                ->ownedBy(CurrentLearner::requireId())
+                ->lockForUpdate()
+                ->findOrFail($review->id);
 
             $running = CustomReviewAttempt::query()
                 ->where('custom_review_id', $locked->id)

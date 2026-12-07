@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\CustomReviews;
 
 use App\Models\CustomReview;
+use App\Support\CurrentLearner;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,7 +29,9 @@ final readonly class DeleteCustomReview
      */
     public function handle(int $customReviewId): ?array
     {
-        $review = CustomReview::query()->find($customReviewId);
+        $review = CustomReview::query()
+            ->ownedBy(CurrentLearner::requireId())
+            ->find($customReviewId);
 
         if (! $review instanceof CustomReview) {
             return null;

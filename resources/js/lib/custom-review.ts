@@ -732,7 +732,8 @@ async function send(
     // the caller is told nothing changed without waiting for an answer.
     if (
         answer.outcome === 'refused_maximum' ||
-        answer.outcome === 'refused_kind'
+        answer.outcome === 'refused_kind' ||
+        answer.outcome === 'refused_missing'
     ) {
         refusalMessage.value = answer.message;
         finish(add);

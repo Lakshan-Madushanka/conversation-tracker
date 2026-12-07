@@ -7,6 +7,7 @@ namespace App\Queries;
 use App\Enums\FeedbackType;
 use App\Models\Notebook;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\CursorPaginator;
@@ -53,6 +54,7 @@ final class NotebooksListing
         /** @var list<array{id: int, name: string}> $topics */
         $topics = Topic::query()
             ->join('notebooks', 'notebooks.topic_id', '=', 'topics.id')
+            ->where('notebooks.user_id', CurrentLearner::requireId())
             ->distinct()
             ->orderBy('topics.name')
             ->get(['topics.id', 'topics.name'])
@@ -71,7 +73,7 @@ final class NotebooksListing
      */
     private function query(string $search, ?int $topic): Builder
     {
-        $query = Notebook::query();
+        $query = Notebook::query()->ownedBy(CurrentLearner::requireId());
 
         if ($topic !== null) {
             $query->where('topic_id', $topic);

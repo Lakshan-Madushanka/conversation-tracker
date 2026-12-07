@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\CustomReview;
+use App\Support\CurrentLearner;
 
 /**
  * The name a review the learner has not named yet would carry.
@@ -26,7 +27,7 @@ final readonly class NextCustomReviewName
         /** @var array<int, true> $used */
         $used = [];
 
-        foreach (CustomReview::query()->pluck('name') as $name) {
+        foreach (CustomReview::query()->ownedBy(CurrentLearner::requireId())->pluck('name') as $name) {
             if (preg_match('/^'.preg_quote(self::NAME_PREFIX, '/').'([1-9][0-9]*)$/', (string) $name, $matches) === 1) {
                 $used[(int) $matches[1]] = true;
             }

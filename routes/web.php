@@ -315,6 +315,18 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::get('/settings/security', [SecurityController::class, 'show'])->name('settings.security');
     Route::patch('/settings/security/password', [SecurityController::class, 'updatePassword'])->name('settings.security.password');
+    // The first password for a social-only account has no current password to
+    // confirm, so it has its own guard and its own action.
+    Route::patch('/settings/security/password/set', [SecurityController::class, 'setPassword'])
+        ->name('settings.security.password.set');
+
+    // Connecting leaves the app and returns through the callback, so it also
+    // asks for the password the existing account was created with.
+    Route::get('/settings/security/social/{provider}/connect', [SocialAuthController::class, 'connect'])
+        ->middleware(['password.confirm', 'throttle:social'])
+        ->name('settings.security.social.connect');
+    Route::delete('/settings/security/social/{provider}', [SecurityController::class, 'disconnectSocial'])
+        ->name('settings.security.social.disconnect');
     Route::delete('/settings/security/sessions', [SecurityController::class, 'destroyOtherSessions'])
         ->name('settings.security.sessions.destroyOthers');
     Route::delete('/settings/security/sessions/{sessionToken}', [SecurityController::class, 'destroySession'])

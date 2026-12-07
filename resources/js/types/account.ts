@@ -10,6 +10,12 @@ export interface AccountDeletionRules {
     confirmation_word: string;
 }
 
+export interface ConnectedSocialAccount {
+    provider: string;
+    label: string;
+    email: string | null;
+}
+
 export interface ActiveSession {
     id: string;
     device: string;

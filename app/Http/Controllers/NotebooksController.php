@@ -26,6 +26,7 @@ use App\Queries\NotebookDeletionPreview;
 use App\Queries\NotebookReviewCandidates;
 use App\Queries\NotebookSearchMatches;
 use App\Queries\NotebooksListing;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewRules;
 use App\Support\SearchText;
 use Illuminate\Http\JsonResponse;
@@ -72,7 +73,7 @@ class NotebooksController extends Controller
             'next_cursor' => $paginator->nextCursor()?->encode(),
             'has_more' => $paginator->hasMorePages(),
             'total' => $listing->total($search, $topic),
-            'topics' => Topic::pickerOptions(),
+            'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
             'filter_topics' => $filterTopics,
             'topic' => $topic,
             'search' => $search,
@@ -97,7 +98,7 @@ class NotebooksController extends Controller
     {
         return Inertia::render('notebooks/Board', [
             'notebook' => NotebookEditorResource::make($notebook)->resolve(),
-            'topics' => Topic::pickerOptions(),
+            'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
         ]);
     }
 

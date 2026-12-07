@@ -29,6 +29,7 @@ use App\Models\Topic;
 use App\Queries\CustomReviewItems;
 use App\Queries\SessionDeletionPreview;
 use App\Queries\UnfinishedCustomReviews;
+use App\Support\CurrentLearner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -75,7 +76,7 @@ class PracticeSessionController extends Controller
     public function create(): Response
     {
         return Inertia::render('sessions/Create', [
-            'topics' => Topic::pickerOptions(),
+            'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
             'session' => null,
         ]);
     }
@@ -98,7 +99,7 @@ class PracticeSessionController extends Controller
         }
 
         return Inertia::render('sessions/Create', [
-            'topics' => Topic::pickerOptions(),
+            'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
             'session' => $this->payload($session),
         ]);
     }

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\AttemptSignIn;
-use App\Actions\Auth\RecordKnownDevice;
+use App\Actions\Auth\BeginTwoFactorChallenge;
+use App\Actions\Auth\CompleteSignIn;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Support\KnownDeviceCookie;
@@ -38,32 +39,42 @@ class AuthenticatedSessionController extends Controller
     public function store(
         LoginRequest $request,
         AttemptSignIn $attemptSignIn,
-        RecordKnownDevice $recordKnownDevice,
+        BeginTwoFactorChallenge $beginTwoFactorChallenge,
+        CompleteSignIn $completeSignIn,
     ): RedirectResponse {
         $result = $attemptSignIn->handle(
             $request->string('email')->toString(),
             $request->string('password')->toString(),
-            $request->boolean('remember'),
         );
 
-        $request->session()->regenerate();
+        $user = $result['user'];
+        $remember = $request->boolean('remember');
 
-        $deviceToken = $request->cookie(KnownDeviceCookie::NAME);
-        $newToken = $recordKnownDevice->handle(
-            $result['user'],
-            is_string($deviceToken) ? $deviceToken : null,
+        // The password is right, but it is not enough on its own. Nothing is
+        // authenticated until the challenge passes.
+        if ($user->hasTwoFactorEnabled()) {
+            $beginTwoFactorChallenge->handle($user, $remember, $result['restore']);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        $completed = $completeSignIn->handle(
+            $user,
+            $remember,
+            $result['restore'],
+            $this->deviceToken($request),
             $request->userAgent(),
             $request->ip(),
         );
 
         $response = redirect()->intended(route('home'));
 
-        if ($result['restored']) {
+        if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');
         }
 
-        if ($newToken !== null) {
-            $response->withCookie(KnownDeviceCookie::make($newToken));
+        if ($completed['device_token'] !== null) {
+            $response->withCookie(KnownDeviceCookie::make($completed['device_token']));
         }
 
         return $response;
@@ -77,5 +88,12 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/');
+    }
+
+    private function deviceToken(Request $request): ?string
+    {
+        $token = $request->cookie(KnownDeviceCookie::NAME);
+
+        return is_string($token) ? $token : null;
     }
 }

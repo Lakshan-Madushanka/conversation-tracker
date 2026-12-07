@@ -101,6 +101,18 @@ final class SecurityNotice extends Notification
             SecurityEvent::SocialAccountDisconnected => [
                 ($this->provider ?? 'A sign-in provider').' was disconnected from your account on '.$when.'.',
             ],
+            SecurityEvent::TwoFactorEnabled => [
+                'Two-factor authentication was turned on on '.$when.'.',
+                'You will now need your authenticator app or a recovery code to sign in.',
+            ],
+            SecurityEvent::TwoFactorDisabled => [
+                'Two-factor authentication was turned off on '.$when.'.',
+                'Your password alone now signs you in.',
+            ],
+            SecurityEvent::TwoFactorRecoveryCodesRegenerated => [
+                'Your two-factor recovery codes were regenerated on '.$when.'.',
+                'The previous codes no longer work.',
+            ],
         };
     }
 
@@ -122,6 +134,8 @@ final class SecurityNotice extends Notification
             SecurityEvent::EmailChanged,
             SecurityEvent::AccountDeletionRequested,
             SecurityEvent::NewDeviceSignIn,
+            SecurityEvent::TwoFactorDisabled,
+            SecurityEvent::TwoFactorRecoveryCodesRegenerated,
         ], true);
     }
 }

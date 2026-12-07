@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 /*
@@ -75,4 +76,16 @@ function asGuest(): void
     Auth::forgetGuards();
 
     app('session.store')->flush();
+}
+
+/**
+ * The six-digit code a base32 secret produces at a moment, so tests can pin the
+ * clock instead of waiting for a real TOTP window.
+ */
+function totpCode(string $secret, ?int $unixSeconds = null): string
+{
+    return (new Google2FA)->oathTotp(
+        $secret,
+        intdiv($unixSeconds ?? now()->getTimestamp(), 30),
+    );
 }

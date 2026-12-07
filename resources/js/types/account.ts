@@ -23,3 +23,10 @@ export interface ActiveSession {
     last_active_at: string;
     is_current: boolean;
 }
+
+/** Whether two-factor is on or still waiting for its first code. */
+export interface TwoFactorStatus {
+    enabled: boolean;
+    pending: boolean;
+    recovery_codes_remaining: number;
+}

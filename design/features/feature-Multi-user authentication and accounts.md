@@ -120,6 +120,17 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 28. 2FA can be disabled only after re-authentication and a valid current code. A lost device uses recovery codes; there is no weaker bypass.
 29. The challenge screen accepts both an authenticator code and a recovery code, with accessible errors and no secret in the page.
 
+#### Two-factor implementation decisions
+
+- The secret is stored with the model's encrypted cast; the recovery hashes are encrypted too. Only the pending setup screen ever receives the secret, grouped in fours, alongside a server-rendered QR code. No later page, shared prop, log or model serialisation carries it.
+- Setup issues exactly eight recovery codes in an `XXXXX-XXXXX` format from an unambiguous alphabet (no `0/O`, `1/I/L`). Each is normalised before hashing, shown once in a flash, and consumed on first use. Regenerating replaces the whole set immediately.
+- TOTP verification accepts one step either side of now and stores the accepted counter, not the wall-clock second, as the replay guard. The code that confirmed setup therefore cannot be reused at the first sign-in.
+- The pending challenge lives in the session for ten minutes with a regenerated session id, and holds only the learner id, the remember flag and the restore flag. A wrong code leaves it in place for a retry; only success or expiry clears it. Remember-me and a locked account's restoration are applied at completion, never at the password step.
+- Password sign-in, social sign-in and a completed password reset all park at the same challenge. Social callbacks never bypass it, and a locked account reached through a provider is restored only after the code passes.
+- Confirming setup ends every other session, because they were opened without the factor; the current session stays.
+- Disabling requires the password when the account has one and always a current authenticator or recovery code. Regeneration requires the password, or a current code for a social-only account. Both routes return 404 when two-factor is already off.
+- The challenge and management writes share a named limiter of five attempts per minute, keyed by the waiting account and the address. Every failure answers generically, so it never discloses whether an account, secret or code exists.
+
 #### Data ownership and isolation
 
 30. Every app route requires a signed-in, verified learner. Guests are redirected to sign-in; unverified learners are sent to verification.

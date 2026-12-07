@@ -12,7 +12,11 @@ import {
     connect as connectSocial,
     disconnect as disconnectSocial,
 } from '@/routes/settings/security/social';
-import type { ActiveSession, ConnectedSocialAccount } from '@/types';
+import type {
+    ActiveSession,
+    ConnectedSocialAccount,
+    TwoFactorStatus,
+} from '@/types';
 
 const inertia = vi.hoisted(() => ({
     providers: [] as Array<{ key: string; label: string }>,
@@ -52,11 +56,19 @@ const GOOGLE: ConnectedSocialAccount = {
     email: 'aiko@example.com',
 };
 
+const TWO_FACTOR_OFF: TwoFactorStatus = {
+    enabled: false,
+    pending: false,
+    recovery_codes_remaining: 0,
+};
+
 let mounted: ReturnType<typeof mount> | undefined;
 
 function mountSecurity(
     overrides: Partial<{
         has_password: boolean;
+        two_factor: TwoFactorStatus;
+        recovery_codes: string[] | null;
         social_accounts: ConnectedSocialAccount[];
         sessions: ActiveSession[];
     }> = {},
@@ -65,6 +77,8 @@ function mountSecurity(
         attachTo: document.body,
         props: {
             has_password: true,
+            two_factor: TWO_FACTOR_OFF,
+            recovery_codes: null,
             social_accounts: [],
             sessions: [SESSION],
             ...overrides,
@@ -169,5 +183,59 @@ describe('the password card', () => {
         expect(wrapper.find('#first-password-confirmation').exists()).toBe(
             true,
         );
+    });
+});
+
+describe('the two-factor card', () => {
+    it('offers setup while two-factor is off', () => {
+        const wrapper = mountSecurity();
+
+        expect(wrapper.text()).toContain('Two-factor authentication');
+        expect(wrapper.text()).toContain('Set up two-factor');
+        expect(wrapper.text()).toContain('Off');
+    });
+
+    it('shows the enabled state and its management actions', () => {
+        const wrapper = mountSecurity({
+            two_factor: {
+                enabled: true,
+                pending: false,
+                recovery_codes_remaining: 8,
+            },
+        });
+
+        expect(wrapper.text()).toContain('On');
+        expect(wrapper.text()).toContain('8 recovery codes left.');
+        expect(wrapper.text()).toContain('Regenerate recovery codes');
+        expect(wrapper.text()).toContain('Turn off');
+        expect(wrapper.text()).not.toContain('Set up two-factor');
+    });
+
+    it('lists the one-time recovery codes once they are flashed', () => {
+        const wrapper = mountSecurity({
+            two_factor: {
+                enabled: true,
+                pending: false,
+                recovery_codes_remaining: 8,
+            },
+            recovery_codes: ['AAAAA-AAAAA', 'BBBBB-BBBBB'],
+        });
+
+        expect(wrapper.text()).toContain('Save your recovery codes now');
+        expect(wrapper.text()).toContain('AAAAA-AAAAA');
+        expect(wrapper.text()).toContain('BBBBB-BBBBB');
+    });
+
+    it('offers to continue a pending setup', () => {
+        const wrapper = mountSecurity({
+            two_factor: {
+                enabled: false,
+                pending: true,
+                recovery_codes_remaining: 0,
+            },
+        });
+
+        expect(wrapper.text()).toContain('Setup in progress');
+        expect(wrapper.text()).toContain('Continue setup');
     });
 });

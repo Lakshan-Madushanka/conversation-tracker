@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Account\ConnectSocialAccount;
-use App\Actions\Auth\RecordKnownDevice;
+use App\Actions\Auth\BeginTwoFactorChallenge;
+use App\Actions\Auth\CompleteSignIn;
 use App\Actions\Auth\SignInWithSocialAccount;
 use App\Enums\SocialSignInOutcome;
 use App\Http\Controllers\Controller;
@@ -14,7 +15,6 @@ use App\Support\KnownDeviceCookie;
 use App\Support\SocialProviders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -60,7 +60,8 @@ final class SocialAuthController extends Controller
         string $provider,
         SignInWithSocialAccount $signInWithSocialAccount,
         ConnectSocialAccount $connectSocialAccount,
-        RecordKnownDevice $recordKnownDevice,
+        BeginTwoFactorChallenge $beginTwoFactorChallenge,
+        CompleteSignIn $completeSignIn,
     ): RedirectResponse {
         abort_unless(SocialProviders::isEnabled($provider), 404);
 
@@ -134,7 +135,8 @@ final class SocialAuthController extends Controller
             $provider,
             $socialiteUser,
             $signInWithSocialAccount,
-            $recordKnownDevice,
+            $beginTwoFactorChallenge,
+            $completeSignIn,
         );
     }
 
@@ -173,7 +175,8 @@ final class SocialAuthController extends Controller
         string $provider,
         SocialiteUser $socialiteUser,
         SignInWithSocialAccount $signInWithSocialAccount,
-        RecordKnownDevice $recordKnownDevice,
+        BeginTwoFactorChallenge $beginTwoFactorChallenge,
+        CompleteSignIn $completeSignIn,
     ): RedirectResponse {
         if ($request->user() !== null) {
             return redirect()->route('home')->with(
@@ -193,17 +196,26 @@ final class SocialAuthController extends Controller
             );
         }
 
-        $request->session()->regenerate();
-        Auth::guard('web')->login($user, false);
+        $restore = $outcome === SocialSignInOutcome::Restored;
+
+        // A linked account with a second factor owes it before the provider
+        // sign-in counts. Remember-me never applies to a social sign-in.
+        if ($user->hasTwoFactorEnabled()) {
+            $beginTwoFactorChallenge->handle($user, false, $restore);
+
+            return redirect()->route('two-factor.challenge');
+        }
 
         $deviceToken = $request->cookie(KnownDeviceCookie::NAME);
 
-        $newToken = $recordKnownDevice->handle(
+        $completed = $completeSignIn->handle(
             $user,
+            false,
+            $restore,
             is_string($deviceToken) ? $deviceToken : null,
             $request->userAgent(),
             $request->ip(),
-            notify: ! in_array($outcome, [
+            notifyDevice: ! in_array($outcome, [
                 SocialSignInOutcome::Created,
                 SocialSignInOutcome::CreatedUnverified,
             ], true),
@@ -213,12 +225,12 @@ final class SocialAuthController extends Controller
             ? redirect()->route('verification.notice')
             : redirect()->intended(route('home'));
 
-        if ($outcome === SocialSignInOutcome::Restored) {
+        if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');
         }
 
-        if ($newToken !== null) {
-            $response->withCookie(KnownDeviceCookie::make($newToken));
+        if ($completed['device_token'] !== null) {
+            $response->withCookie(KnownDeviceCookie::make($completed['device_token']));
         }
 
         return $response;

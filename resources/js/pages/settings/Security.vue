@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { LaptopIcon, LogOutIcon } from '@lucide/vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +29,11 @@ import { relativeTime } from '@/lib/format';
 import { password as passwordRoute } from '@/routes/settings/security';
 import { set as setPasswordRoute } from '@/routes/settings/security/password';
 import {
+    destroy as destroyTwoFactor,
+    recoveryCodes as regenerateRecoveryCodesRoute,
+    setup as setupTwoFactorRoute,
+} from '@/routes/settings/security/two-factor';
+import {
     connect as connectSocial,
     disconnect as disconnectSocial,
 } from '@/routes/settings/security/social';
@@ -36,12 +41,18 @@ import {
     destroy as destroySession,
     destroyOthers as destroyOtherSessions,
 } from '@/routes/settings/security/sessions';
-import type { ActiveSession, ConnectedSocialAccount } from '@/types';
+import type {
+    ActiveSession,
+    ConnectedSocialAccount,
+    TwoFactorStatus,
+} from '@/types';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
 
 const props = defineProps<{
     has_password: boolean;
+    two_factor: TwoFactorStatus;
+    recovery_codes?: string[] | null;
     social_accounts: ConnectedSocialAccount[];
     sessions: ActiveSession[];
     status?: string | null;
@@ -70,6 +81,40 @@ const passwordForm = useForm({
 const firstPasswordForm = useForm({
     password: '',
     password_confirmation: '',
+});
+
+const disableTwoFactorForm = useForm({
+    current_password: '',
+    code: '',
+    recovery_code: '',
+});
+
+const regenerateCodesForm = useForm({
+    current_password: '',
+    code: '',
+    recovery_code: '',
+});
+
+const disableTwoFactorOpen = ref(false);
+
+const regenerateCodesOpen = ref(false);
+
+const recoveryCodesLabel = computed(() => {
+    const count = props.two_factor.recovery_codes_remaining;
+
+    return count === 1
+        ? '1 recovery code left.'
+        : `${count} recovery codes left.`;
+});
+
+const recoveryCodes = computed(() => props.recovery_codes ?? []);
+
+const twoFactorStatusLabel = computed(() => {
+    if (props.two_factor.enabled) {
+        return 'On';
+    }
+
+    return props.two_factor.pending ? 'Setup in progress' : 'Off';
 });
 
 const otherSessions = computed(() =>
@@ -106,6 +151,26 @@ function addPassword(): void {
     firstPasswordForm.patch(setPasswordRoute.url(), {
         preserveScroll: true,
         onSuccess: () => firstPasswordForm.reset(),
+    });
+}
+
+function disableTwoFactor(): void {
+    disableTwoFactorForm.delete(destroyTwoFactor.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            disableTwoFactorOpen.value = false;
+            disableTwoFactorForm.reset();
+        },
+    });
+}
+
+function regenerateCodes(): void {
+    regenerateCodesForm.post(regenerateRecoveryCodesRoute.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            regenerateCodesOpen.value = false;
+            regenerateCodesForm.reset();
+        },
     });
 }
 
@@ -336,6 +401,391 @@ function signOutOthers(): void {
                         Add password
                     </Button>
                 </form>
+            </CardContent>
+        </Card>
+
+        <!-- Two-factor authentication -->
+        <Card>
+            <CardHeader>
+                <CardTitle class="text-base">
+                    Two-factor authentication
+                </CardTitle>
+                <CardDescription>
+                    Add a second step to sign-in so a stolen password alone
+                    cannot open your account.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+                <div
+                    v-if="recoveryCodes.length > 0"
+                    class="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4"
+                >
+                    <p class="text-sm font-medium">
+                        Save your recovery codes now
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        Each code works once if you lose your authenticator app.
+                        They will not be shown again.
+                    </p>
+                    <ul
+                        class="grid grid-cols-1 gap-1 font-mono text-sm sm:grid-cols-2"
+                        aria-label="Recovery codes"
+                    >
+                        <li
+                            v-for="code in recoveryCodes"
+                            :key="code"
+                            class="break-words"
+                        >
+                            {{ code }}
+                        </li>
+                    </ul>
+                </div>
+
+                <div
+                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div class="min-w-0 space-y-1">
+                        <p
+                            class="flex flex-wrap items-center gap-2 text-sm font-medium"
+                        >
+                            Status
+                            <Badge variant="secondary">
+                                {{ twoFactorStatusLabel }}
+                            </Badge>
+                        </p>
+                        <p
+                            v-if="props.two_factor.enabled"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ recoveryCodesLabel }}
+                        </p>
+                        <p
+                            v-else-if="props.two_factor.pending"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Finish setup by confirming a code from your
+                            authenticator app.
+                        </p>
+                        <p v-else class="text-xs text-muted-foreground">
+                            Your password is the only step when you sign in.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <template v-if="props.two_factor.enabled">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="regenerateCodesOpen = true"
+                            >
+                                Regenerate recovery codes
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="disableTwoFactorOpen = true"
+                            >
+                                Turn off
+                            </Button>
+                        </template>
+                        <Button v-else variant="outline" size="sm" as-child>
+                            <Link :href="setupTwoFactorRoute.url()">
+                                {{
+                                    props.two_factor.pending
+                                        ? 'Continue setup'
+                                        : 'Set up two-factor'
+                                }}
+                            </Link>
+                        </Button>
+                    </div>
+                </div>
+
+                <Dialog v-model:open="disableTwoFactorOpen">
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Turn off two-factor authentication?
+                            </DialogTitle>
+                            <DialogDescription>
+                                Your password alone will sign you in again, and
+                                your recovery codes will stop working.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            class="space-y-3"
+                            @submit.prevent="disableTwoFactor"
+                        >
+                            <div v-if="props.has_password" class="space-y-1.5">
+                                <Label for="disable-password">
+                                    Current password
+                                </Label>
+                                <Input
+                                    id="disable-password"
+                                    v-model="
+                                        disableTwoFactorForm.current_password
+                                    "
+                                    type="password"
+                                    autocomplete="current-password"
+                                    required
+                                    :aria-invalid="
+                                        Boolean(
+                                            disableTwoFactorForm.errors
+                                                .current_password,
+                                        )
+                                    "
+                                    :aria-describedby="
+                                        disableTwoFactorForm.errors
+                                            .current_password
+                                            ? 'disable-password-error'
+                                            : undefined
+                                    "
+                                />
+                                <AuthFieldError
+                                    id="disable-password-error"
+                                    :message="
+                                        disableTwoFactorForm.errors
+                                            .current_password
+                                    "
+                                />
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <Label for="disable-code">
+                                    Authenticator code
+                                </Label>
+                                <Input
+                                    id="disable-code"
+                                    v-model="disableTwoFactorForm.code"
+                                    type="text"
+                                    inputmode="numeric"
+                                    autocomplete="one-time-code"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                    maxlength="6"
+                                    :aria-invalid="
+                                        Boolean(
+                                            disableTwoFactorForm.errors.code,
+                                        )
+                                    "
+                                    :aria-describedby="
+                                        disableTwoFactorForm.errors.code
+                                            ? 'disable-code-error'
+                                            : 'disable-code-hint'
+                                    "
+                                />
+                                <p
+                                    id="disable-code-hint"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Enter a code from your app, or use a
+                                    recovery code below.
+                                </p>
+                                <AuthFieldError
+                                    id="disable-code-error"
+                                    :message="disableTwoFactorForm.errors.code"
+                                />
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <Label for="disable-recovery-code">
+                                    Recovery code
+                                </Label>
+                                <Input
+                                    id="disable-recovery-code"
+                                    v-model="disableTwoFactorForm.recovery_code"
+                                    type="text"
+                                    autocomplete="off"
+                                    autocapitalize="characters"
+                                    spellcheck="false"
+                                    :aria-invalid="
+                                        Boolean(
+                                            disableTwoFactorForm.errors
+                                                .recovery_code,
+                                        )
+                                    "
+                                    :aria-describedby="
+                                        disableTwoFactorForm.errors
+                                            .recovery_code
+                                            ? 'disable-recovery-code-error'
+                                            : undefined
+                                    "
+                                />
+                                <AuthFieldError
+                                    id="disable-recovery-code-error"
+                                    :message="
+                                        disableTwoFactorForm.errors
+                                            .recovery_code
+                                    "
+                                />
+                            </div>
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    @click="disableTwoFactorOpen = false"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    variant="destructive"
+                                    :disabled="disableTwoFactorForm.processing"
+                                >
+                                    Turn off two-factor
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog v-model:open="regenerateCodesOpen">
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Replace your recovery codes?
+                            </DialogTitle>
+                            <DialogDescription>
+                                Your current codes stop working immediately. The
+                                new set is shown once after you confirm.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            class="space-y-3"
+                            @submit.prevent="regenerateCodes"
+                        >
+                            <div v-if="props.has_password" class="space-y-1.5">
+                                <Label for="regenerate-password">
+                                    Current password
+                                </Label>
+                                <Input
+                                    id="regenerate-password"
+                                    v-model="
+                                        regenerateCodesForm.current_password
+                                    "
+                                    type="password"
+                                    autocomplete="current-password"
+                                    required
+                                    :aria-invalid="
+                                        Boolean(
+                                            regenerateCodesForm.errors
+                                                .current_password,
+                                        )
+                                    "
+                                    :aria-describedby="
+                                        regenerateCodesForm.errors
+                                            .current_password
+                                            ? 'regenerate-password-error'
+                                            : undefined
+                                    "
+                                />
+                                <AuthFieldError
+                                    id="regenerate-password-error"
+                                    :message="
+                                        regenerateCodesForm.errors
+                                            .current_password
+                                    "
+                                />
+                            </div>
+
+                            <template v-else>
+                                <div class="space-y-1.5">
+                                    <Label for="regenerate-code">
+                                        Authenticator code
+                                    </Label>
+                                    <Input
+                                        id="regenerate-code"
+                                        v-model="regenerateCodesForm.code"
+                                        type="text"
+                                        inputmode="numeric"
+                                        autocomplete="one-time-code"
+                                        autocapitalize="off"
+                                        spellcheck="false"
+                                        maxlength="6"
+                                        :aria-invalid="
+                                            Boolean(
+                                                regenerateCodesForm.errors.code,
+                                            )
+                                        "
+                                        :aria-describedby="
+                                            regenerateCodesForm.errors.code
+                                                ? 'regenerate-code-error'
+                                                : 'regenerate-code-hint'
+                                        "
+                                    />
+                                    <p
+                                        id="regenerate-code-hint"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        Confirm with a code from your app, or
+                                        use a recovery code below.
+                                    </p>
+                                    <AuthFieldError
+                                        id="regenerate-code-error"
+                                        :message="
+                                            regenerateCodesForm.errors.code
+                                        "
+                                    />
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <Label for="regenerate-recovery-code">
+                                        Recovery code
+                                    </Label>
+                                    <Input
+                                        id="regenerate-recovery-code"
+                                        v-model="
+                                            regenerateCodesForm.recovery_code
+                                        "
+                                        type="text"
+                                        autocomplete="off"
+                                        autocapitalize="characters"
+                                        spellcheck="false"
+                                        :aria-invalid="
+                                            Boolean(
+                                                regenerateCodesForm.errors
+                                                    .recovery_code,
+                                            )
+                                        "
+                                        :aria-describedby="
+                                            regenerateCodesForm.errors
+                                                .recovery_code
+                                                ? 'regenerate-recovery-code-error'
+                                                : undefined
+                                        "
+                                    />
+                                    <AuthFieldError
+                                        id="regenerate-recovery-code-error"
+                                        :message="
+                                            regenerateCodesForm.errors
+                                                .recovery_code
+                                        "
+                                    />
+                                </div>
+                            </template>
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    @click="regenerateCodesOpen = false"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    :disabled="regenerateCodesForm.processing"
+                                >
+                                    Replace codes
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
             </CardContent>
         </Card>
 

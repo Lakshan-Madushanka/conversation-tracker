@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\CustomReviewAttemptController;
 use App\Http\Controllers\CustomReviewController;
 use App\Http\Controllers\CustomReviewsController;
 use App\Http\Controllers\DatabaseBackupController;
+use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryBulkController;
@@ -25,6 +27,7 @@ use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReadAloudPreferenceController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
+use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\StoredDatabaseBackupController;
 use App\Http\Controllers\TopicController;
 use Illuminate\Support\Facades\Route;
@@ -279,4 +282,27 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     // The learner's on/off choice for automatic daily backups.
     Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
         ->name('settings.backup.schedule.update');
+
+    // Account and security. The confirmation link is signed and short-lived,
+    // and its id and hash are checked again by the controller, so a forwarded
+    // link never changes another account.
+    Route::get('/settings/account', [AccountController::class, 'show'])->name('settings.account');
+    // Named "profile" rather than "name": Wayfinder merges child helpers onto
+    // the parent route function, and a child called "name" collides with the
+    // function's read-only name property.
+    Route::patch('/settings/account/name', [AccountController::class, 'updateName'])->name('settings.account.profile');
+    Route::patch('/settings/account/email', [AccountController::class, 'requestEmailChange'])->name('settings.account.email');
+    Route::get('/settings/account/email/confirm/{id}/{hash}', EmailChangeController::class)
+        ->whereNumber('id')
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('settings.account.email.confirm');
+    Route::delete('/settings/account', [AccountController::class, 'destroy'])->name('settings.account.destroy');
+
+    Route::get('/settings/security', [SecurityController::class, 'show'])->name('settings.security');
+    Route::patch('/settings/security/password', [SecurityController::class, 'updatePassword'])->name('settings.security.password');
+    Route::delete('/settings/security/sessions', [SecurityController::class, 'destroyOtherSessions'])
+        ->name('settings.security.sessions.destroyOthers');
+    Route::delete('/settings/security/sessions/{sessionToken}', [SecurityController::class, 'destroySession'])
+        ->whereAlphaNumeric('sessionToken')
+        ->name('settings.security.sessions.destroy');
 });

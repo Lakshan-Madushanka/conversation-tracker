@@ -8,6 +8,8 @@ This is an extension, not a rewrite. The existing screens, study rules, scoped i
 
 Because a whole-database dump contains every account, it remains an **admin/owner** capability. Regular learners keep the per-learner spreadsheet export defined by [F7](feature-F7-Export%20and%20backup.md). The daily backup schedule, stored copies and their last-run date are system-level and visible only to admins.
 
+Admins also manage accounts themselves — finding an account, changing its role, locking it, and clearing what stops a learner signing in. That is specified in [Admin account management](feature-Admin%20account%20management.md), which narrows what "admin" means here and keeps every study row out of its reach.
+
 **Status:** planned. This document defines intended behaviour and acceptance criteria; it is not evidence that authentication or isolation has been implemented.
 
 ### Decisions
@@ -19,8 +21,8 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 - **Email verification is required** before learning data is available.
 - **Account deletion has a 7-day reversible window.** After re-authentication and typed confirmation the account locks at once and its sessions are revoked; signing in with the correct credentials before the window closes restores everything. A scheduled purge then permanently removes all owned rows after 7 days and frees the email. The learner is offered a final export first and is told that stored admin database copies are point-in-time files and are not retroactively scrubbed.
 - **Security notices cover both sensitive changes and new-device sign-ins.** A sign-in from a device new to the account sends a notice; a known device sends none.
-- **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only cross-account capability.
-- **Minimum role model:** Learner and Admin. Admin exists only for the whole-database backup and its schedule; admins do not browse another learner's study data.
+- **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only read across accounts.
+- **Minimum role model:** Learner and Admin. Admin covers the whole-database backup and its schedule, plus the account-status and sign-in-help tools defined by [Admin account management](feature-Admin%20account%20management.md). Admins never browse another learner's study data.
 - **Dev stage, no backfill:** ownership columns land in a fresh schema; the local database is reset and reseeded. Historical quality reports that describe a single-user app remain historical records.
 
 ### Assumptions
@@ -74,7 +76,7 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 - Make each account's data private by construction, not by scattered checks.
 - Keep the learner's day-to-day screens and study rules unchanged.
 - Make sign-in, verification, recovery and account security calm and accessible on phone, tablet and desktop, in light and dark mode.
-- Keep the admin surface minimal and honest: the whole-database copy is the only cross-account capability.
+- Keep the admin surface minimal and honest: the whole-database copy is the only cross-account read, and the account tools around it stay in [Admin account management](feature-Admin%20account%20management.md).
 - Leave one ownership rule, one current-learner boundary and one test helper, with no deprecated aliases.
 
 ### Requirements
@@ -147,6 +149,8 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 41. Every module has an isolation test that creates two learners with deliberately identical text and asserts no leakage.
 
 #### Whole-database backup (admin)
+
+Only these requirements bind the backup. The admin's account tools — listing, roles, suspension, remote sign-in help and their audit trail — are specified in [Admin account management](feature-Admin%20account%20management.md), which adds no cross-account read of study data.
 
 42. Only an admin can open the whole-database backup panel, start a copy, list stored copies, download them or change the daily schedule.
 43. Non-admins receive 404/403, cannot discover stored copies, and see no backup entry in navigation.
@@ -312,6 +316,8 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 
 **What it delivers:** The whole-database backup is admin-only; every learner's export contains only their own data.
 
+Admin account management is not part of this step. It follows as its own feature in [Admin account management](feature-Admin%20account%20management.md).
+
 #### Tests
 
 - A learner cannot see or reach backup routes or stored copies; an admin can.
@@ -339,5 +345,5 @@ These were settled on 6 December 2026 and are reflected in the Decisions, Requir
 
 1. **Account deletion** uses a **7-day reversible window**: the account locks at once, signing in restores it, and a scheduled purge removes it permanently after the window.
 2. **New-device sign-in notices are included** beside sensitive-change notices. A known device does not notify.
-3. **Admins do not generate per-learner support exports.** The whole-database copy remains their only cross-account capability.
+3. **Admins do not generate per-learner support exports.** The whole-database copy remains their only cross-account read; account status and sign-in help arrived as a separate feature on 7 December 2026, and study data stayed out of it.
 4. **Only Google ships** in this iteration; GitHub and Microsoft remain configuration-ready, with no schema change needed to add them.

@@ -27,6 +27,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F13 | Custom reviews                           | ⚪                |        |
 | F14 | Notebooks                                | Planned extension | ✅     |
 | F15 | Accounts and multi-user                  | 🟢                | 🔜     |
+| F16 | Admin account management                 | 🟢                | 🔜     |
 
 ---
 
@@ -501,14 +502,46 @@ Every learner now signs in and sees only their own data. Accounts support email/
 - Export their own data and request account deletion after re-authentication and confirmation. The account locks at once, can be restored by signing in within 7 days, and is purged afterwards. Security notices cover sensitive changes and sign-ins from new devices.
 - Use every existing screen exactly as before, with only their own sessions, notebooks, collections, reviews and progress visible.
 
-**Admin:** an out-of-band admin account can create, download and schedule whole-database backups. Admins cannot browse another learner's study data, and the last admin cannot be deleted or demoted.
+**Admin:** an out-of-band admin account can create, download and schedule whole-database backups, and can manage accounts from their own area. Admins cannot browse another learner's study data, and the last admin cannot be deleted or demoted. The account tools are [F16](features/feature-Admin%20account%20management.md).
 
 **Full specification:** [Multi-user authentication and accounts](features/feature-Multi-user%20authentication%20and%20accounts.md).
+
+---
+
+## F16. Admin account management 🟢
+
+**Status:** planned. [The admin account specification](features/feature-Admin%20account%20management.md) records the agreed behaviour, stages, and acceptance criteria; this section does not claim it is implemented.
+
+A small area only an admin can open, for the ordinary jobs that used to need database access: find an account, change its role, lock it and unlock it, and help a learner who cannot sign in. The admin sees who an account is and what state it is in — never what it contains. Every change is emailed to the account it touched and recorded.
+
+**What the admin can do**
+
+- Search accounts by name or email and filter by role or status, seeing verified state, created date, last sign-in, and whether a deletion is pending — with no counts or traces of what anyone studied.
+- Promote a learner to admin or demote one, with a typed confirmation. Never their own account, and never the last active admin.
+- Suspend an account so it cannot sign in by password, Google, or a saved device, then reinstate it later. Suspension revokes its sessions at once, changes none of its data, and never starts or speeds up deletion.
+- Send a password-reset link, mark an unverified email as verified, and reset an account's sign-in state — ending every session and device, rotating the remember token, and removing two-factor authentication with its recovery codes — for a learner who has lost their authenticator.
+- Always act outward. Nothing here opens another learner's sessions, notebooks, reviews or progress, exports their data, or signs in as them.
+
+**User flow**
+
+1. A learner emails that they replaced their phone and lost their recovery codes. They can pass their password but stop at a challenge they cannot complete.
+2. The admin opens **Admin · Accounts**, searches the address, and sees the account is active with two-factor on and sessions in use.
+3. They choose **Reset sign-in methods**, confirm by typing the address, and the sessions end, the secret and codes are destroyed, and the learner receives a notice saying their second factor was removed and can be turned on again from Settings → Security.
+4. The learner signs in with their password, gets back to their work, and enrols a new device. Nothing about their study history changed at any point.
+
+**UI overview**
+
+- **Accounts list:** search field, role and status filters, 25 per page, and rows showing name, email, role, verified state, status, created date and last sign-in. Cards at phone width, a table above it.
+- **Account actions:** a dialog per account naming what each action does and what it cannot do, with typed confirmation for the irreversible ones and a password check when the admin has one.
+- **Access:** an entry in the sidebar and user menu for admins only; a learner who opens the address directly gets 403, and a guest is sent to sign in and returned.
+- **Accessibility:** mobile-first, dark mode, keyboard-reachable dialogs with visible focus, and announced confirmations and errors.
+
+**Full specification:** [Admin account management](features/feature-Admin%20account%20management.md).
 
 ---
 
 ## Not Included in the First Version
 
 - Any built-in AI or automatic tutor. Practice conversations happen elsewhere.
-- Admin tools beyond the whole-database backup, such as browsing another learner's study data or impersonating them.
+- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup and the account tools in [F16](features/feature-Admin%20account%20management.md), never their sessions, notebooks or reviews.
 - Sharing one learner's material with another person.

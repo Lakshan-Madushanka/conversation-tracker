@@ -74,6 +74,7 @@ The explicit **Create review and practise** action creates a new saved custom re
 | **Settings**           | Account, security, preferences, import, and export (whole-database backup for admins only)                                                                                                                                     |
 | **Sign in / Join**     | Register, verify email, sign in with password or Google, and recover a password                                                                                                                                                |
 | **Account & security** | Profile and email, password, active sessions, connected accounts, two-factor authentication, and account deletion                                                                                                              |
+| **Admin · Accounts**   | Find an account and change its role, lock or unlock it, and clear what stops a learner signing in — never their study content                                                                                                  |
 
 ## 7. Experience Principles
 
@@ -82,7 +83,7 @@ The explicit **Create review and practise** action creates a new saved custom re
 - **Quick to use on any device.** Phone, tablet, or computer, since practice can happen anywhere.
 - **Distraction-free.** Clean layout, readable text, no clutter.
 - **Rewarding.** Small wins such as streaks and progress summaries keep the learner coming back.
-- **Private by default.** Every account sees and changes only its own sessions, notebooks, reviews and progress.
+- **Private by default.** Every account sees and changes only its own sessions, notebooks, reviews and progress. An admin is a learner here: the admin role opens account status and sign-in help, never anyone's study material.
 
 ## 8. Example User Journeys
 
@@ -122,6 +123,7 @@ The app is successful if the learner:
 - The app supports **multiple learners**. Each account is private: every screen, list, export and write is scoped to the signed-in learner, and a guessed address never reaches another learner's data.
 - Accounts sign in with email and password or Google. Email verification is required, and password recovery, session management, connected accounts and optional TOTP two-factor authentication live in Settings. A requested deletion locks the account at once and gives 7 days to restore it before a scheduled purge. Security notices cover sensitive changes and sign-ins from new devices.
 - The **whole-database backup remains an admin-only capability** because it contains every account. Learners use the per-learner export defined by [F7](features/feature-F7-Export%20and%20backup.md).
+- Admins can **manage accounts** — find them, change a role, suspend and reinstate, send a reset link, verify an address, and clear sessions or two-factor authentication for a learner who is locked out. Each change notifies that account. The admin surface reads identity and status only: it never browses, exports or edits another learner's study data, and there is no impersonation. See [F16](features/feature-Admin%20account%20management.md).
 - Longer text boxes, including notebook descriptions and grammar notes, use the shared **simple rich text editor** with server-side sanitisation and plain-text search projections.
 - **Notebooks** are named editable containers, distinct from **Collections**, the combined study index. The Library remains session-only.
 - Notebooks and sessions share topics. Renaming a topic affects all its references; deleting one requires no notebook or session references, including empty notebooks and unfinished/archived sessions. Source deletion does not automatically delete its topic.

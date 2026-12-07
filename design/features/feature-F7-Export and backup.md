@@ -11,7 +11,7 @@ Export and backup gives the learner two dependable ways to keep their own data f
 
 ### Assumptions
 
-- The app is **multi-user**. An **export** belongs to the signed-in learner and contains only their data. A **whole-database backup** belongs to the app as a whole, so it is an **admin-only** capability; regular learners never see it. See [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
+- The app is **multi-user**. An **export** belongs to the signed-in learner and contains only their data. A **whole-database backup** belongs to the app as a whole, so it is an **admin-only** capability; regular learners never see it. See [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) and [Admin account management](feature-Admin%20account%20management.md).
 - Neither path alters learning data. Downloading a backup does not change source content, marks, schedules, review state, or Progress; recording the last successful backup time is export metadata, not a change to learning data.
 - The spreadsheet export file uses a common format that opens in a spreadsheet. Steps 1, 2 and 3 settle the layout: one workbook with an info sheet that names the coverage, a `Sessions` sheet, a `Feedback` sheet, and — in the all-data file only — a `Notebooks` sheet, a `Notebook entries` sheet, a `Review history` sheet, a `Custom reviews` sheet, a `Custom review items` sheet and a `Custom attempts` sheet.
 - **All data** means the existing backup scope: sessions, notebooks, shared topics, scoped study state, review state and history, custom reviews, and custom-review attempt snapshots. It does not promise unrelated application internals.

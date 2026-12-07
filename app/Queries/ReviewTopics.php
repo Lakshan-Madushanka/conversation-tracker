@@ -7,6 +7,7 @@ namespace App\Queries;
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
 use App\Models\Topic;
+use App\Support\CurrentLearner;
 use App\Support\ReviewFilters;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -95,12 +96,15 @@ final readonly class ReviewTopics
      */
     private function entryItems(ReviewFilters $filters, QueryBuilder $query): QueryBuilder
     {
+        $learnerId = CurrentLearner::requireId();
+
         if ($filters->starredOnly) {
             $query->whereExists(fn (QueryBuilder $mark) => $mark
                 ->select(DB::raw('1'))
                 ->from('collection_item_marks as marks')
                 ->whereColumn('marks.group_key', 'entries.collection_key')
                 ->whereColumn('marks.kind', 'entries.type')
+                ->where('marks.user_id', $learnerId)
                 ->where('marks.starred', true));
         }
 
@@ -110,6 +114,7 @@ final readonly class ReviewTopics
                 ->from('collection_item_marks as marks')
                 ->whereColumn('marks.group_key', 'entries.collection_key')
                 ->whereColumn('marks.kind', 'entries.type')
+                ->where('marks.user_id', $learnerId)
                 ->where('marks.status', CollectionItemStatus::Learned->value));
         }
 

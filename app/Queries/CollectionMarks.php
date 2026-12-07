@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\FeedbackType;
 use App\Models\CollectionItemMark;
+use App\Support\CurrentLearner;
 use Illuminate\Support\Collection;
 
 /**
@@ -38,6 +39,7 @@ final readonly class CollectionMarks
         );
 
         $marks = CollectionItemMark::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->where('kind', $kind->value)
             ->whereIn('item_key', $groupKeyByStorageKey->keys()->all())
             ->get()
@@ -62,6 +64,7 @@ final readonly class CollectionMarks
     {
         /** @var CollectionItemMark|null */
         return CollectionItemMark::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->forItem($kind, $itemKey)
             ->first();
     }

@@ -19,3 +19,11 @@ Artisan::command('inspire', function (): void {
 Schedule::command('backup:database-daily')
     ->dailyAt(BackupSchedule::DAILY_AT)
     ->withoutOverlapping();
+
+/*
+ * The account purge. It only touches accounts whose seven-day window has
+ * passed, so a switched-off scheduler delays a purge and never runs it early.
+ */
+Schedule::command('accounts:purge')
+    ->dailyAt('03:17')
+    ->withoutOverlapping();

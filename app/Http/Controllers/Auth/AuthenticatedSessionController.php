@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\Auth\AttemptSignIn;
+use App\Actions\Auth\RecordKnownDevice;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Support\KnownDeviceCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,7 +18,8 @@ use Inertia\Response;
 
 /**
  * Sign in and sign out. A failed attempt answers the same way whether the
- * address exists or the password was wrong, and a successful one regenerates
+ * address exists or the password was wrong, a locked account stays
+ * indistinguishable from bad credentials, and a successful one regenerates
  * the session before returning to the address the learner originally asked
  * for.
  */
@@ -31,22 +35,38 @@ class AuthenticatedSessionController extends Controller
     /**
      * @throws ValidationException
      */
-    public function store(LoginRequest $request): RedirectResponse
-    {
-        $credentials = [
-            'email' => $request->string('email')->toString(),
-            'password' => $request->string('password')->toString(),
-        ];
-
-        if (! Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
-            throw ValidationException::withMessages([
-                'email' => 'These credentials do not match our records.',
-            ]);
-        }
+    public function store(
+        LoginRequest $request,
+        AttemptSignIn $attemptSignIn,
+        RecordKnownDevice $recordKnownDevice,
+    ): RedirectResponse {
+        $result = $attemptSignIn->handle(
+            $request->string('email')->toString(),
+            $request->string('password')->toString(),
+            $request->boolean('remember'),
+        );
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('home'));
+        $deviceToken = $request->cookie(KnownDeviceCookie::NAME);
+        $newToken = $recordKnownDevice->handle(
+            $result['user'],
+            is_string($deviceToken) ? $deviceToken : null,
+            $request->userAgent(),
+            $request->ip(),
+        );
+
+        $response = redirect()->intended(route('home'));
+
+        if ($result['restored']) {
+            $response->with('status', 'Your account has been restored.');
+        }
+
+        if ($newToken !== null) {
+            $response->withCookie(KnownDeviceCookie::make($newToken));
+        }
+
+        return $response;
     }
 
     public function destroy(Request $request): RedirectResponse

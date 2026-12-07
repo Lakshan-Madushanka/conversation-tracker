@@ -10,8 +10,10 @@ import {
     LayersIcon,
     LibraryIcon,
     SettingsIcon,
+    ShieldCheckIcon,
     SquarePenIcon,
     UploadIcon,
+    UserIcon,
 } from '@lucide/vue';
 import { home } from '@/routes';
 import { index as collectionsIndex } from '@/routes/collections';
@@ -23,9 +25,11 @@ import {
     index as sessionsIndex,
 } from '@/routes/sessions';
 import {
+    account as settingsAccount,
     exportMethod as settingsExport,
     importMethod as settingsImport,
     index as settingsIndex,
+    security as settingsSecurity,
 } from '@/routes/settings';
 
 export interface NavItem {
@@ -74,6 +78,8 @@ export const mobileMoreNav: NavItem[] = [
 ];
 
 export const settingsNav: NavItem[] = [
+    { label: 'Account', href: settingsAccount.url(), icon: UserIcon },
+    { label: 'Security', href: settingsSecurity.url(), icon: ShieldCheckIcon },
     { label: 'Preferences', href: settingsIndex.url(), icon: SettingsIcon },
     { label: 'Import', href: settingsImport.url(), icon: UploadIcon },
     { label: 'Export', href: settingsExport.url(), icon: DownloadIcon },

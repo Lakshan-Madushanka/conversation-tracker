@@ -15,7 +15,7 @@ const activeHref = computed(() =>
     <div>
         <PageHeader
             title="Settings"
-            description="Your preferences, plus import and export."
+            description="Your account, security, preferences, and data."
         />
 
         <div class="md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8">

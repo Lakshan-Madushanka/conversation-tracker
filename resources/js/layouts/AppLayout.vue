@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { provide, ref } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import { LogOutIcon } from '@lucide/vue';
 import AppBottomNav from '@/components/AppBottomNav.vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
-import { Button } from '@/components/ui/button';
+import UserMenu from '@/components/UserMenu.vue';
 import { Toaster } from '@/components/ui/sonner';
 import { useReadAloudPreferenceSync } from '@/composables/useReadAloudPreferenceSync';
 import { useSidebar } from '@/composables/useSidebar';
 import { bottomNavHiddenKey } from '@/lib/layout';
-import { logout } from '@/routes';
 
 /** Keep every screen on the voice and speed the server remembered. */
 useReadAloudPreferenceSync();
@@ -22,13 +19,6 @@ const bottomNavHidden = ref(false);
 provide(bottomNavHiddenKey, bottomNavHidden);
 
 const { collapsed: sidebarCollapsed } = useSidebar();
-
-const learnerName = usePage().props.auth.user?.name ?? '';
-const signOut = useForm({});
-
-function signOutLearner(): void {
-    signOut.post(logout.url());
-}
 </script>
 
 <template>
@@ -56,22 +46,7 @@ function signOutLearner(): void {
                 >
                     <AppLogo compact />
                     <div class="flex min-w-0 items-center gap-1">
-                        <span
-                            class="max-w-20 truncate text-sm text-muted-foreground sm:max-w-40"
-                            :title="learnerName"
-                        >
-                            {{ learnerName }}
-                        </span>
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Sign out"
-                            title="Sign out"
-                            :disabled="signOut.processing"
-                            @click="signOutLearner"
-                        >
-                            <LogOutIcon aria-hidden="true" />
-                        </Button>
+                        <UserMenu />
                         <ThemeToggle />
                     </div>
                 </header>

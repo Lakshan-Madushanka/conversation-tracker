@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\PracticeSessions;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -30,8 +31,11 @@ final readonly class RestorePracticeSessions
         }
 
         return DB::transaction(function () use ($sessionIds): BulkRestoreResult {
+            $learnerId = CurrentLearner::requireId();
+
             /** @var Collection<int, PracticeSession> $sessions */
             $sessions = PracticeSession::query()
+                ->ownedBy($learnerId)
                 ->whereIn('id', $sessionIds)
                 ->lockForUpdate()
                 ->get(['id', 'archived_at']);
@@ -53,6 +57,7 @@ final readonly class RestorePracticeSessions
                 // Restoring is not an edit either, so the row's own timestamps
                 // stay exactly as they were.
                 PracticeSession::query()
+                    ->ownedBy($learnerId)
                     ->toBase()
                     ->whereIn('id', $restorableIds)
                     ->update(['archived_at' => null]);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\PracticeSessions;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +33,11 @@ final readonly class ArchivePracticeSessions
         }
 
         return DB::transaction(function () use ($sessionIds): BulkArchiveResult {
+            $learnerId = CurrentLearner::requireId();
+
             /** @var Collection<int, PracticeSession> $sessions */
             $sessions = PracticeSession::query()
+                ->ownedBy($learnerId)
                 ->whereIn('id', $sessionIds)
                 ->lockForUpdate()
                 ->get(['id', 'status', 'archived_at']);
@@ -62,6 +66,7 @@ final readonly class ArchivePracticeSessions
                 // The base query skips Eloquent's automatic timestamp update:
                 // archiving is not an edit.
                 PracticeSession::query()
+                    ->ownedBy($learnerId)
                     ->toBase()
                     ->whereIn('id', $archivableIds)
                     ->update(['archived_at' => CarbonImmutable::now()]);

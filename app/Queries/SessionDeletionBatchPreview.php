@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use App\Support\SessionDeletionBatchEffect;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -34,6 +35,7 @@ final readonly class SessionDeletionBatchPreview
 
         /** @var Collection<int, PracticeSession> $sessions */
         $sessions = PracticeSession::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->whereIn('id', $requestedIds)
             ->with(['topic', 'questions.feedbackEntries'])
             ->get()

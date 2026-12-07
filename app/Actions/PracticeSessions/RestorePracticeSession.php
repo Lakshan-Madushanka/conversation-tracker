@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\PracticeSessions;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,7 @@ final readonly class RestorePracticeSession
         return DB::transaction(function () use ($session): PracticeSession {
             /** @var PracticeSession $locked */
             $locked = PracticeSession::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->whereKey($session->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();

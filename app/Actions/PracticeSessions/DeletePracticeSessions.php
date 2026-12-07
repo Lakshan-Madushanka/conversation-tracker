@@ -10,6 +10,7 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Queries\SessionDeletionBatchPreview;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewDeletedIdentities;
 use App\Support\DeletionToken;
 use Illuminate\Support\Facades\DB;
@@ -51,8 +52,11 @@ final readonly class DeletePracticeSessions
         }
 
         return DB::transaction(function () use ($sessionIds, $token, $timezone): BulkDeleteResult {
+            $learnerId = CurrentLearner::requireId();
+
             /** @var list<int> $foundIds */
             $foundIds = PracticeSession::query()
+                ->ownedBy($learnerId)
                 ->whereIn('id', $sessionIds)
                 ->lockForUpdate()
                 ->pluck('id')
@@ -88,6 +92,7 @@ final readonly class DeletePracticeSessions
             }
 
             PracticeSession::query()
+                ->ownedBy($learnerId)
                 ->whereIn('id', $foundIds)
                 ->delete();
 

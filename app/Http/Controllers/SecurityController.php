@@ -12,6 +12,7 @@ use App\Http\Requests\Account\ChangePasswordRequest;
 use App\Http\Requests\Account\SetPasswordRequest;
 use App\Http\Resources\ActiveSessionResource;
 use App\Http\Resources\SocialAccountResource;
+use App\Http\Resources\TwoFactorStatusResource;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Queries\ActiveSessions;
@@ -58,6 +59,8 @@ final class SecurityController extends Controller
 
         return Inertia::render('settings/Security', [
             'has_password' => $user->hasPassword(),
+            'two_factor' => (new TwoFactorStatusResource($user))->resolve(),
+            'recovery_codes' => session('recovery_codes'),
             'social_accounts' => $socialAccounts,
             'sessions' => $sessions,
             'status' => session('status'),

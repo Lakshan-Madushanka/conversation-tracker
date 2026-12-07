@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\TwoFactorAuthentication;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -13,6 +14,25 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
+    /** A valid base32 secret, fixed so a test can mint codes from it. */
+    public const string TWO_FACTOR_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    /**
+     * The plaintext codes whose hashes withTwoFactor() stores.
+     *
+     * @var list<string>
+     */
+    public const array TWO_FACTOR_RECOVERY_CODES = [
+        'AAAAA-AAAAA',
+        'BBBBB-BBBBB',
+        'CCCCC-CCCCC',
+        'DDDDD-DDDDD',
+        'EEEEE-EEEEE',
+        'FFFFF-FFFFF',
+        'GGGGG-GGGGG',
+        'HHHHH-HHHHH',
+    ];
+
     /**
      * The current password being used by the factory.
      */
@@ -52,6 +72,30 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'password' => null,
         ]);
+    }
+
+    /**
+     * Give the account two-factor authentication that is already enabled.
+     *
+     * The secret and recovery codes are fixed, so a test can mint a current
+     * code or sign in with a known recovery code without reading the secret
+     * back out of the model.
+     */
+    public function withTwoFactor(): static
+    {
+        return $this->state(function (array $attributes): array {
+            $support = app(TwoFactorAuthentication::class);
+
+            return [
+                'two_factor_secret' => self::TWO_FACTOR_SECRET,
+                'two_factor_confirmed_at' => now(),
+                'two_factor_recovery_codes' => array_map(
+                    $support->hashRecoveryCode(...),
+                    self::TWO_FACTOR_RECOVERY_CODES,
+                ),
+                'two_factor_last_used_at' => null,
+            ];
+        });
     }
 
     /**

@@ -30,6 +30,12 @@ enum SecurityEvent: string
 
     case SocialAccountDisconnected = 'social_account_disconnected';
 
+    case TwoFactorEnabled = 'two_factor_enabled';
+
+    case TwoFactorDisabled = 'two_factor_disabled';
+
+    case TwoFactorRecoveryCodesRegenerated = 'two_factor_recovery_codes_regenerated';
+
     /** The subject line of the notice email. */
     public function subject(): string
     {
@@ -43,6 +49,9 @@ enum SecurityEvent: string
             self::NewDeviceSignIn => 'New sign-in to your account',
             self::SocialAccountConnected => 'A sign-in method was connected',
             self::SocialAccountDisconnected => 'A sign-in method was disconnected',
+            self::TwoFactorEnabled => 'Two-factor authentication was turned on',
+            self::TwoFactorDisabled => 'Two-factor authentication was turned off',
+            self::TwoFactorRecoveryCodesRegenerated => 'Your recovery codes were regenerated',
         };
     }
 }

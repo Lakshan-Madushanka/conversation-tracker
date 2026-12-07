@@ -7,10 +7,8 @@ namespace App\Actions\Auth;
 use App\Enums\SecurityEvent;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 
 /**
@@ -18,19 +16,22 @@ use Illuminate\Support\Str;
  * is checked and burned exactly once.
  *
  * A successful reset rotates the remember token, ends the learner's other
- * sessions, signs the resetting browser in, and sends a security notice.
+ * sessions and sends a security notice. It deliberately does not authenticate:
+ * the controller decides whether a second factor must be passed first.
  */
 final class ResetPassword
 {
     /**
      * @param  array{email: string, password: string, password_confirmation: string, token: string}  $credentials
-     * @return string one of the password broker's status constants
+     * @return User|null the reset account, or null when the token is not valid
      */
-    public function handle(array $credentials): string
+    public function handle(array $credentials): ?User
     {
-        return Password::broker()->reset(
+        $reset = null;
+
+        Password::broker()->reset(
             $credentials,
-            function (User $user, string $password): void {
+            function (User $user, string $password) use (&$reset): void {
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
@@ -40,11 +41,12 @@ final class ResetPassword
                 // made the change.
                 DB::table('sessions')->where('user_id', $user->getKey())->delete();
 
-                Auth::guard('web')->login($user);
-                Session::regenerate();
-
                 $user->notify(new SecurityNotice(SecurityEvent::PasswordReset));
+
+                $reset = $user;
             },
         );
+
+        return $reset;
     }
 }

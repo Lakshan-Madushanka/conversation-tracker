@@ -49,6 +49,32 @@ it('shows the learner their name and no learning data on the verification screen
             ->missing('sessions'));
 });
 
+it('keeps the two-factor challenge free of learning props', function (): void {
+    $learner = User::factory()->withTwoFactor()->create([
+        'password' => 'secret-password',
+    ]);
+
+    asGuest();
+
+    $this->post(route('login.store'), [
+        'email' => $learner->email,
+        'password' => 'secret-password',
+    ]);
+
+    $this->get(route('two-factor.challenge'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->component('auth/TwoFactorChallenge')
+            ->where('auth.user', null)
+            ->where('read_aloud', null)
+            ->missing('progress')
+            ->missing('sessions')
+            ->missing('recentSessions')
+            ->missing('unfinishedSession')
+            ->missing('dailyActivity')
+            ->missing('todayReview'));
+});
+
 it('keeps the landing page free of learning props', function (): void {
     asGuest();
 

@@ -88,6 +88,23 @@ class AppServiceProvider extends ServiceProvider
                     'Too many sign-in attempts. Please wait a minute and try again.',
                 ));
         });
+
+        // A second-factor guess is keyed by the account waiting behind it, not
+        // just the address, so one learner cannot spend another's budget.
+        RateLimiter::for('two-factor', function (Request $request): Limit {
+            $pendingUserId = data_get(session('two_factor'), 'user_id');
+            $user = $request->user();
+
+            $subject = is_int($pendingUserId)
+                ? 'pending|'.$pendingUserId
+                : ($user === null ? 'guest' : 'user|'.$user->getAuthIdentifier());
+
+            return Limit::perMinute(5)
+                ->by('two-factor|'.$subject.'|'.$request->ip())
+                ->response(fn () => back()->withErrors([
+                    'code' => 'Too many attempts. Please wait a minute and try again.',
+                ]));
+        });
     }
 
     protected function normalisedEmail(Request $request): string

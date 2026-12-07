@@ -27,11 +27,22 @@ use Illuminate\Support\Carbon;
  * @property string|null $password
  * @property UserRole $role
  * @property string|null $remember_token
+ * @property string|null $two_factor_secret
+ * @property CarbonImmutable|null $two_factor_confirmed_at
+ * @property list<string>|null $two_factor_recovery_codes
+ * @property int|null $two_factor_last_used_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden([
+    'password',
+    'remember_token',
+    'two_factor_secret',
+    'two_factor_confirmed_at',
+    'two_factor_recovery_codes',
+    'two_factor_last_used_at',
+])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -49,6 +60,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'deletion_requested_at' => 'immutable_datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'immutable_datetime',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_last_used_at' => 'integer',
         ];
     }
 
@@ -62,6 +77,20 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasPassword(): bool
     {
         return $this->password !== null && $this->password !== '';
+    }
+
+    /** Whether the learner has finished enabling two-factor authentication. */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null
+            && $this->two_factor_secret !== null;
+    }
+
+    /** Whether a setup was started but the first code has not confirmed it. */
+    public function hasPendingTwoFactorSetup(): bool
+    {
+        return $this->two_factor_secret !== null
+            && $this->two_factor_confirmed_at === null;
     }
 
     /** Whether the account is locked while its deletion window runs. */

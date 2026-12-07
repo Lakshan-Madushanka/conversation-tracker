@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
-use App\Actions\Account\RestoreAccount;
 use App\Enums\SocialSignInOutcome;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -16,16 +15,14 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 /**
  * Finds or creates the account behind a social sign-in.
  *
- * A linked provider identity signs its learner in. An unlinked identity only
- * ever creates a new account; it never attaches itself to an existing address,
- * because matching emails alone cannot prove the same person.
+ * A linked provider identity points at its learner; a locked one that is still
+ * restorable is reported as such but is not restored here, because a second
+ * factor may still be owed. An unlinked identity only ever creates a new
+ * account; it never attaches itself to an existing address, because matching
+ * emails alone cannot prove the same person.
  */
 final readonly class SignInWithSocialAccount
 {
-    public function __construct(
-        private RestoreAccount $restoreAccount,
-    ) {}
-
     /**
      * @return array{outcome: SocialSignInOutcome, user: User|null}
      */
@@ -79,8 +76,6 @@ final readonly class SignInWithSocialAccount
         if ($requestedAt === null || ! AccountDeletionRules::isRestorable($requestedAt, now())) {
             return ['outcome' => SocialSignInOutcome::Unusable, 'user' => null];
         }
-
-        $this->restoreAccount->handle($user);
 
         return ['outcome' => SocialSignInOutcome::Restored, 'user' => $user];
     }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
@@ -31,12 +32,25 @@ use App\Http\Controllers\ReviewSuggestionController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\StoredDatabaseBackupController;
 use App\Http\Controllers\TopicController;
+use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\TwoFactorSetupController;
 use Illuminate\Support\Facades\Route;
 
 // The landing page is the one app address a guest can open. It shows the
 // guest welcome, sends an unverified learner to the verification screen, and
 // shows Home only once the learner is signed in and confirmed.
 Route::get('/', HomeController::class)->name('home');
+
+// The second factor sits between a verified credential and a session. The
+// controller guards the address itself, because the learner is deliberately
+// still a guest here.
+Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'show'])
+    ->name('two-factor.challenge');
+Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
+    ->middleware('throttle:two-factor')
+    ->name('two-factor.challenge.store');
+Route::post('/two-factor-challenge/cancel', [TwoFactorChallengeController::class, 'cancel'])
+    ->name('two-factor.challenge.cancel');
 
 // Public auth screens. Submissions are throttled by named limiters, and the
 // screens themselves are only for guests.
@@ -319,6 +333,25 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     // confirm, so it has its own guard and its own action.
     Route::patch('/settings/security/password/set', [SecurityController::class, 'setPassword'])
         ->name('settings.security.password.set');
+
+    // Two-factor setup is its own screen while pending, because it carries the
+    // QR and secret; the card on Security manages the finished state.
+    Route::get('/settings/security/two-factor/setup', [TwoFactorSetupController::class, 'show'])
+        ->name('settings.security.two-factor.setup');
+    Route::post('/settings/security/two-factor/setup', [TwoFactorSetupController::class, 'store'])
+        ->middleware('throttle:two-factor')
+        ->name('settings.security.two-factor.setup.store');
+    Route::delete('/settings/security/two-factor/setup', [TwoFactorSetupController::class, 'cancel'])
+        ->name('settings.security.two-factor.setup.cancel');
+    Route::post('/settings/security/two-factor/confirm', [TwoFactorSetupController::class, 'confirm'])
+        ->middleware('throttle:two-factor')
+        ->name('settings.security.two-factor.confirm');
+    Route::delete('/settings/security/two-factor', [TwoFactorController::class, 'destroy'])
+        ->middleware('throttle:two-factor')
+        ->name('settings.security.two-factor.destroy');
+    Route::post('/settings/security/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:two-factor')
+        ->name('settings.security.two-factor.recovery-codes');
 
     // Connecting leaves the app and returns through the callback, so it also
     // asks for the password the existing account was created with.

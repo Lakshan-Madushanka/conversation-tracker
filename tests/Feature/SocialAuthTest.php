@@ -359,3 +359,66 @@ it('throttles repeated provider redirects calmly', function (): void {
             'Too many sign-in attempts. Please wait a minute and try again.',
         );
 });
+
+it('holds a linked account at the second factor before signing it in', function (): void {
+    Notification::fake();
+
+    $learner = User::factory()->socialOnly()->withTwoFactor()->create([
+        'email' => 'aiko@example.com',
+    ]);
+    $learner->socialAccounts()->create([
+        'provider' => 'google',
+        'provider_user_id' => 'google-123',
+        'email' => 'aiko@example.com',
+    ]);
+
+    mockGoogleProvider(fakeGoogleUser());
+    asGuest();
+
+    $this->withSession(socialIntent())
+        ->get(route('social.callback', ['provider' => 'google']))
+        ->assertRedirect(route('two-factor.challenge'));
+
+    $this->assertGuest();
+
+    expect(session('two_factor.user_id'))->toBe($learner->id);
+
+    $this->post(route('two-factor.challenge.store'), [
+        'code' => totpCode($learner->two_factor_secret),
+    ])->assertRedirect(route('home'));
+
+    $this->assertAuthenticatedAs($learner);
+});
+
+it('restores a locked linked account only after the second factor passes', function (): void {
+    Notification::fake();
+
+    $learner = User::factory()->socialOnly()->withTwoFactor()->create([
+        'email' => 'aiko@example.com',
+    ]);
+    $learner->forceFill(['deletion_requested_at' => now()->subDay()])->save();
+    $learner->socialAccounts()->create([
+        'provider' => 'google',
+        'provider_user_id' => 'google-123',
+        'email' => 'aiko@example.com',
+    ]);
+
+    mockGoogleProvider(fakeGoogleUser());
+    asGuest();
+
+    $this->withSession(socialIntent())
+        ->get(route('social.callback', ['provider' => 'google']))
+        ->assertRedirect(route('two-factor.challenge'));
+
+    $this->assertGuest();
+    expect($learner->refresh()->deletion_requested_at)->not->toBeNull();
+
+    $this->post(route('two-factor.challenge.store'), [
+        'code' => totpCode($learner->two_factor_secret),
+    ])
+        ->assertRedirect(route('home'))
+        ->assertSessionHas('status', 'Your account has been restored.');
+
+    expect($learner->refresh()->deletion_requested_at)->toBeNull();
+    $this->assertAuthenticatedAs($learner);
+});

@@ -1,0 +1,19 @@
+export interface AccountProfile {
+    name: string;
+    email: string;
+    pending_email: string | null;
+    deletion_scheduled_for: string | null;
+}
+
+export interface AccountDeletionRules {
+    grace_days: number;
+    confirmation_word: string;
+}
+
+export interface ActiveSession {
+    id: string;
+    device: string;
+    ip_address: string | null;
+    last_active_at: string;
+    is_current: boolean;
+}

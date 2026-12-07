@@ -27,6 +27,7 @@ declare module '@inertiajs/core' {
                 voice_id: string | null;
                 rate: number;
             } | null;
+            errors: Record<string, string>;
             [key: string]: unknown;
         };
     }

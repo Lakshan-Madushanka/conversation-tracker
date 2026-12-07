@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -41,5 +42,16 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * Give the account the admin role. Role is assigned out of band, so it is
+     * forced here rather than being made mass-assignable.
+     */
+    public function admin(): static
+    {
+        return $this->afterMaking(function (User $user): void {
+            $user->forceFill(['role' => UserRole::Admin]);
+        });
     }
 }

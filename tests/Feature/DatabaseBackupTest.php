@@ -88,8 +88,9 @@ function seedTheLearnersWholeLife(): void
 
     // The migrated file database starts empty, so the learner the suite signed
     // in as before it moved is gone. Sign in as one this database holds, so
-    // the seeded rows have their owner beside them.
-    test()->actingAs(User::factory()->create());
+    // the seeded rows have their owner beside them — and as an admin, because
+    // the whole-database copy is an admin's action.
+    test()->actingAs(User::factory()->admin()->create());
 
     test()->seed(ExportShowcaseSeeder::class);
 

@@ -49,6 +49,17 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, Notifiable;
 
     /**
+     * Mirror the database default so a freshly created account already reports
+     * the learner role to a role check, without a reload. Admin is assigned out
+     * of band and is never a default.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => UserRole::Learner,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

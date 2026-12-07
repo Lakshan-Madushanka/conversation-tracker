@@ -8,6 +8,7 @@ use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\BackupSource;
 use App\Models\DatabaseBackup;
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Queries\LastBackupAt;
 use App\Support\BackupSchedule;
 use Carbon\CarbonImmutable;
@@ -18,13 +19,17 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * The stored backup history, its downloads and removals, and the learner's
- * daily schedule.
+ * The stored backup history, its downloads and removals, and the daily schedule.
  *
  * These tests use stand-in files on a faked disk because the question here is
- * what the learner sees and which copy a route touches, not whether this
- * machine's dump tool works. The real dump is proved in DatabaseBackupTest.
+ * what the admin sees and which copy a route touches, not whether this
+ * machine's dump tool works. The real dump is proved in DatabaseBackupTest, and
+ * a learner's refusal in AdminBackupAccessTest.
  */
+pest()->beforeEach(function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+});
+
 afterEach(function (): void {
     CarbonImmutable::setTestNow();
 });
@@ -108,7 +113,7 @@ it('cannot be reached by an unknown id or a direct storage path', function (): v
         ->toBeIn([403, 404]);
 });
 
-it('removes only the chosen copy after the learner confirms', function (): void {
+it('removes only the chosen copy after the admin confirms', function (): void {
     Storage::fake('backups');
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));

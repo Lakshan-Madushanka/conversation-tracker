@@ -11,6 +11,7 @@ use App\Models\CollectionItemMark;
 use App\Models\Rating;
 use App\Models\Review;
 use App\Models\ReviewSuggestionDecline;
+use App\Support\CurrentLearner;
 use App\Support\LearnerDay;
 use App\Support\ReviewSchedule;
 use App\Support\ReviewSettings;
@@ -164,6 +165,10 @@ final readonly class StatusSuggestions
     private function historiesFor(array $wanted): array
     {
         $rows = Rating::query()
+            ->whereHas(
+                'review',
+                fn (Builder $query): Builder => $query->ownedBy(CurrentLearner::requireId()),
+            )
             ->where(function (Builder $query) use ($wanted): void {
                 foreach ($wanted as $item) {
                     $query->orWhere(fn (Builder $pair): Builder => $pair
@@ -195,7 +200,11 @@ final readonly class StatusSuggestions
 
         $found = [];
 
-        foreach (CollectionItemMark::query()->whereIn('kind', $kinds)->whereIn('group_key', $identities)->get() as $mark) {
+        foreach (CollectionItemMark::query()
+            ->ownedBy(CurrentLearner::requireId())
+            ->whereIn('kind', $kinds)
+            ->whereIn('group_key', $identities)
+            ->get() as $mark) {
             if ($mark->group_key === null || $mark->group_key === '') {
                 continue;
             }
@@ -220,6 +229,7 @@ final readonly class StatusSuggestions
         $found = [];
 
         $declines = ReviewSuggestionDecline::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->whereIn('kind', $kinds)
             ->whereIn('item_identity', $identities)
             ->get();

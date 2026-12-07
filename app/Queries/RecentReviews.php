@@ -7,6 +7,7 @@ namespace App\Queries;
 use App\Enums\CustomReviewAttemptStatus;
 use App\Enums\RecentReviewKind;
 use App\Enums\ReviewRating;
+use App\Support\CurrentLearner;
 use App\Support\NotebookIdentity;
 use App\Support\ReviewSettings;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,7 @@ final class RecentReviews
                 'SUM(CASE WHEN ratings.rating = ? THEN 1 ELSE 0 END) as hard',
                 [ReviewRating::Hard->value],
             )
+            ->where('reviews.user_id', CurrentLearner::requireId())
             ->whereNotNull('reviews.finished_at');
 
         if ($kind === RecentReviewKind::Daily) {
@@ -172,6 +174,7 @@ final class RecentReviews
                 'SUM(CASE WHEN custom_review_attempt_items.rating = ? THEN 1 ELSE 0 END) as hard',
                 [ReviewRating::Hard->value],
             )
+            ->where('custom_reviews.user_id', CurrentLearner::requireId())
             ->whereIn('custom_review_attempts.status', [
                 CustomReviewAttemptStatus::Completed->value,
                 CustomReviewAttemptStatus::FinishedEarly->value,
@@ -328,6 +331,7 @@ final class RecentReviews
             $rows = DB::query()
                 ->from('practice_feedback_entries as entries')
                 ->join('notebooks', 'notebooks.id', '=', 'entries.notebook_id')
+                ->where('notebooks.user_id', CurrentLearner::requireId())
                 ->whereIn('entries.collection_key', $wordKeys)
                 ->get(['entries.collection_key', 'notebooks.id', 'notebooks.name']);
 
@@ -343,6 +347,7 @@ final class RecentReviews
             $rows = DB::query()
                 ->from('practice_feedback_entries as entries')
                 ->join('notebooks', 'notebooks.id', '=', 'entries.notebook_id')
+                ->where('notebooks.user_id', CurrentLearner::requireId())
                 ->whereIn('entries.id', $noteIds)
                 ->get(['entries.id', 'notebooks.id', 'notebooks.name']);
 

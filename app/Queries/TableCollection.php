@@ -14,6 +14,7 @@ use App\Models\PracticeSession;
 use App\Support\BlankExercise;
 use App\Support\CollectionCursor;
 use App\Support\CollectionFilters;
+use App\Support\CurrentLearner;
 use App\Support\EntrySearch;
 use App\Support\MistakeIdentity;
 use App\Support\NotePreview;
@@ -391,17 +392,24 @@ final class TableCollection
     }
 
     /**
-     * A row counts when it lives in a notebook, or in a session the learner
-     * finished and has not archived.
+     * A row counts when it lives in the learner's own notebook, or in one of
+     * their own sessions that they finished and have not archived.
      */
     private function applyRowScope(QueryBuilder $query, string $entry, string $session): void
     {
-        $query->where(function (QueryBuilder $scope) use ($entry, $session): void {
-            $scope->whereNotNull($entry.'.notebook_id')
-                ->orWhere(function (QueryBuilder $live) use ($session): void {
-                    $live->where($session.'.status', PracticeSession::STATUS_FINISHED)
-                        ->whereNull($session.'.archived_at');
-                });
+        $learnerId = CurrentLearner::requireId();
+
+        $query->where(function (QueryBuilder $scope) use ($entry, $session, $learnerId): void {
+            $scope->whereExists(function (QueryBuilder $notebook) use ($entry, $learnerId): void {
+                $notebook->selectRaw('1')
+                    ->from('notebooks as owner_nb')
+                    ->whereColumn('owner_nb.id', $entry.'.notebook_id')
+                    ->where('owner_nb.user_id', $learnerId);
+            })->orWhere(function (QueryBuilder $live) use ($session, $learnerId): void {
+                $live->where($session.'.status', PracticeSession::STATUS_FINISHED)
+                    ->whereNull($session.'.archived_at')
+                    ->where($session.'.user_id', $learnerId);
+            });
         });
     }
 
@@ -516,9 +524,12 @@ final class TableCollection
 
     private function applyMarkJoin(QueryBuilder $query): void
     {
-        $query->leftJoin('collection_item_marks as m', function (JoinClause $join): void {
+        $learnerId = CurrentLearner::requireId();
+
+        $query->leftJoin('collection_item_marks as m', function (JoinClause $join) use ($learnerId): void {
             $join->on('m.group_key', '=', 'e.collection_key')
-                ->on('m.kind', '=', 'e.type');
+                ->on('m.kind', '=', 'e.type')
+                ->where('m.user_id', $learnerId);
         });
     }
 
@@ -583,7 +594,10 @@ final class TableCollection
             FeedbackType::Phrase => $query->whereExists(
                 $this->sameItemRows($type)->where('a.split_broke', true),
             ),
-            FeedbackType::Mistake => $query->whereRaw($this->newestMistakeAttentionSql()),
+            FeedbackType::Mistake => $query->whereRaw(
+                $this->newestMistakeAttentionSql(),
+                [CurrentLearner::requireId()],
+            ),
             default => null,
         };
     }
@@ -604,6 +618,7 @@ final class TableCollection
                 AND a.type = \'mistake\'
                 AND ss.status = \'finished\'
                 AND ss.archived_at IS NULL
+                AND ss.user_id = ?
             ORDER BY ss.session_date DESC, ss.created_at DESC, a.created_at DESC, a.id DESC
             LIMIT 1) IS NOT NULL';
     }
@@ -1017,7 +1032,10 @@ final class TableCollection
      */
     public function hasFinishedSessions(): bool
     {
-        return PracticeSession::query()->study()->exists();
+        return PracticeSession::query()
+            ->study()
+            ->ownedBy(CurrentLearner::requireId())
+            ->exists();
     }
 
     /**
@@ -1030,6 +1048,10 @@ final class TableCollection
             || PracticeFeedbackEntry::query()
                 ->whereNotNull('notebook_id')
                 ->whereRaw("TRIM(content_text) <> ''")
+                ->whereHas(
+                    'notebook',
+                    fn (Builder $query): Builder => $query->ownedBy(CurrentLearner::requireId()),
+                )
                 ->exists();
     }
 
@@ -1152,6 +1174,7 @@ final class TableCollection
 
         $feed = DB::table('practice_feedback_entries as e')
             ->join('notebooks as nb', 'nb.id', '=', 'e.notebook_id')
+            ->where('nb.user_id', CurrentLearner::requireId())
             ->where('e.type', $type->value)
             ->whereNotNull('e.collection_key')
             ->select('e.id', 'e.collection_key', 'nb.id as notebook_id', 'nb.name');
@@ -1704,13 +1727,18 @@ final class TableCollection
      */
     private function entryQuery(FeedbackType $type): Builder
     {
+        $learnerId = CurrentLearner::requireId();
+
         return PracticeFeedbackEntry::query()
             ->where('type', $type->value)
             ->where(fn (Builder $scope): Builder => $scope
-                ->whereNotNull('notebook_id')
+                ->whereHas(
+                    'notebook',
+                    fn (Builder $query): Builder => $query->ownedBy($learnerId),
+                )
                 ->orWhereHas(
                     'practiceQuestion.practiceSession',
-                    fn (Builder $query): Builder => $query->study(),
+                    fn (Builder $query): Builder => $query->study()->ownedBy($learnerId),
                 ))
             ->when(
                 $type === FeedbackType::Mistake,

@@ -13,6 +13,7 @@ use App\Models\PracticeSession;
 use App\Models\Rating;
 use App\Models\Review;
 use App\Models\ReviewSchedule;
+use App\Support\CurrentLearner;
 use App\Support\ExerciseKind;
 use App\Support\LearnerDay;
 use App\Support\ReviewAllocation;
@@ -487,10 +488,15 @@ final readonly class TodaysReview
      */
     public function card(?Request $request = null): array
     {
+        $learnerId = CurrentLearner::requireId();
+
         // The starting nudge is about having saved nothing at all: a notebook
         // entry needs no finish step, so its learner reviews from day one.
-        $nothingSaved = ! PracticeSession::query()->study()->exists()
-            && ! PracticeFeedbackEntry::query()->whereNotNull('notebook_id')->exists();
+        $nothingSaved = ! PracticeSession::query()->study()->ownedBy($learnerId)->exists()
+            && ! PracticeFeedbackEntry::query()
+                ->whereNotNull('notebook_id')
+                ->whereHas('notebook', fn ($query) => $query->ownedBy($learnerId))
+                ->exists();
 
         if ($nothingSaved) {
             return ['state' => 'empty', 'count' => null, 'minutes' => null, 'mix' => null, 'canReviewMore' => null];
@@ -499,6 +505,7 @@ final readonly class TodaysReview
         $today = $this->day->today($request);
 
         $doneToday = Review::query()
+            ->ownedBy($learnerId)
             ->where('is_daily_review', true)
             ->whereDate('completed_on', $today->toDateString())
             ->exists();
@@ -617,7 +624,10 @@ final readonly class TodaysReview
         $found = [];
 
         foreach (FeedbackType::reviewableTypes() as $kind) {
-            foreach (ReviewSchedule::query()->where('kind', $kind->value)->get() as $schedule) {
+            foreach (ReviewSchedule::query()
+                ->ownedBy(CurrentLearner::requireId())
+                ->where('kind', $kind->value)
+                ->get() as $schedule) {
                 $found[$this->candidates->key($kind, $schedule->item_identity)] = $schedule;
             }
         }
@@ -637,6 +647,7 @@ final readonly class TodaysReview
 
         foreach (FeedbackType::collectable() as $kind) {
             $storage = CollectionItemMark::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->where('kind', $kind->value)
                 ->get(['item_key', 'starred', 'status', 'group_key']);
 
@@ -663,6 +674,10 @@ final readonly class TodaysReview
     private function ratedToday(CarbonImmutable $today): array
     {
         $pairs = Rating::query()
+            ->whereHas(
+                'review',
+                fn ($query) => $query->ownedBy(CurrentLearner::requireId()),
+            )
             ->where('created_at', '>=', $today->setTimezone('UTC'))
             ->whereIn('kind', array_map(
                 fn (FeedbackType $kind): string => $kind->value,

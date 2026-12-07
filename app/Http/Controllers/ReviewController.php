@@ -22,6 +22,7 @@ use App\Queries\ReviewSections;
 use App\Queries\StatusSuggestions;
 use App\Queries\TableCollection;
 use App\Queries\TodaysReview;
+use App\Support\CurrentLearner;
 use App\Support\LearnerDay;
 use App\Support\ReviewRules;
 use App\Support\ReviewSectionBoard;
@@ -373,6 +374,7 @@ class ReviewController extends Controller
         }
 
         return Review::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->with(['items', 'ratings'])
             ->find((int) $value);
     }

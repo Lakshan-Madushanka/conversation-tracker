@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\FeedbackType;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use App\Support\LearnerWeek;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -342,6 +343,7 @@ final readonly class ProgressMistakes
         return DB::table('practice_feedback_entries as e')
             ->join('practice_questions as q', 'q.id', '=', 'e.practice_question_id')
             ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
+            ->where('s.user_id', CurrentLearner::requireId())
             ->where('e.type', FeedbackType::Mistake->value)
             ->whereNull('e.notebook_id')
             ->whereNotNull('e.collection_key')

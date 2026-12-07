@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\FeedbackType;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use App\Support\LearnerCalendar;
 use App\Support\LearnerWeek;
 use App\Support\ProgressCalculator;
@@ -209,6 +210,7 @@ final readonly class ProgressAggregate
                 $join->on('f.practice_question_id', '=', 'q.id')
                     ->whereNull('f.notebook_id');
             })
+            ->where('s.user_id', CurrentLearner::requireId())
             ->when(
                 $exceptIds !== [],
                 fn (Builder $query): Builder => $query->whereNotIn('s.id', $exceptIds),
@@ -278,6 +280,8 @@ final readonly class ProgressAggregate
 
         $case = LearnerCalendar::case('q.completed_at', $windows);
         $inner = DB::table('practice_questions as q')
+            ->join('practice_sessions as s', 's.id', '=', 'q.practice_session_id')
+            ->where('s.user_id', CurrentLearner::requireId())
             ->whereNotNull('q.completed_at')
             ->when(
                 $exceptIds !== [],

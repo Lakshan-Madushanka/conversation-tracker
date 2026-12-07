@@ -13,6 +13,7 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Support\BlankExercise;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewIdentity;
 use App\Support\EntrySearch;
 use App\Support\NotebookIdentity;
@@ -228,6 +229,10 @@ final class ReviewCandidates
             ->whereNotNull('notebook_id')
             ->whereIn('type', [FeedbackType::Vocabulary->value, FeedbackType::Phrase->value])
             ->whereIn('collection_key', array_keys($identities))
+            ->whereHas(
+                'notebook',
+                fn (EloquentBuilder $query): EloquentBuilder => $query->ownedBy(CurrentLearner::requireId()),
+            )
             ->when($withSource, fn (EloquentBuilder $query): EloquentBuilder => $query->with('notebook.topic'))
             ->orderBy('notebook_id')
             ->orderBy('position')
@@ -293,6 +298,10 @@ final class ReviewCandidates
             ->whereIn('id', $noteIds)
             ->where('type', FeedbackType::GrammarNote)
             ->whereNotNull('notebook_id')
+            ->whereHas(
+                'notebook',
+                fn (EloquentBuilder $query): EloquentBuilder => $query->ownedBy(CurrentLearner::requireId()),
+            )
             ->when($withSource, fn (EloquentBuilder $query): EloquentBuilder => $query->with('notebook.topic'))
             ->get();
 
@@ -391,6 +400,7 @@ final class ReviewCandidates
             ->whereRaw("TRIM(practice_feedback_entries.content_text) <> ''")
             ->whereRaw("TRIM(questions.question_text) <> ''")
             ->where('sessions.status', PracticeSession::STATUS_FINISHED)
+            ->where('sessions.user_id', CurrentLearner::requireId())
             ->whereNull('sessions.archived_at')
             ->orderByDesc('practice_feedback_entries.id')
             ->get();
@@ -466,6 +476,8 @@ final class ReviewCandidates
      */
     public function unusableGrammarNotesCount(): int
     {
+        $learnerId = CurrentLearner::requireId();
+
         $notes = PracticeFeedbackEntry::query()
             ->select([
                 'practice_feedback_entries.id',
@@ -476,12 +488,14 @@ final class ReviewCandidates
             ])
             ->where('practice_feedback_entries.type', FeedbackType::GrammarNote->value)
             ->whereRaw("TRIM(practice_feedback_entries.content_text) <> ''")
-            ->where(function (EloquentBuilder $scope): void {
-                $scope->whereNotNull('practice_feedback_entries.notebook_id')
-                    ->orWhereHas(
-                        'practiceQuestion.practiceSession',
-                        fn (EloquentBuilder $query): EloquentBuilder => $query->study(),
-                    );
+            ->where(function (EloquentBuilder $scope) use ($learnerId): void {
+                $scope->whereHas(
+                    'notebook',
+                    fn (EloquentBuilder $query): EloquentBuilder => $query->ownedBy($learnerId),
+                )->orWhereHas(
+                    'practiceQuestion.practiceSession',
+                    fn (EloquentBuilder $query): EloquentBuilder => $query->study()->ownedBy($learnerId),
+                );
             })
             ->get();
 
@@ -521,6 +535,7 @@ final class ReviewCandidates
                 $types,
             ))
             ->where('sessions.status', PracticeSession::STATUS_FINISHED)
+            ->where('sessions.user_id', CurrentLearner::requireId())
             ->whereNull('sessions.archived_at')
             // The newest appearance wins, so the learner sees their latest
             // wording. Ties go to the row saved last.
@@ -593,6 +608,7 @@ final class ReviewCandidates
             ->join('practice_sessions as sessions', 'sessions.id', '=', 'questions.practice_session_id')
             ->whereNull('sessions.archived_at')
             ->where('sessions.status', PracticeSession::STATUS_FINISHED)
+            ->where('sessions.user_id', CurrentLearner::requireId())
             ->when($filters->topicFilter() !== null, fn (QueryBuilder $query): QueryBuilder => $query
                 ->whereIn('sessions.topic_id', $filters->topicFilter()))
             ->whereRaw("TRIM(questions.question_text) <> ''")
@@ -631,17 +647,24 @@ final class ReviewCandidates
     }
 
     /**
-     * A row counts when it lives in a notebook, or in a session the learner
-     * finished and has not archived.
+     * A row counts when it lives in the learner's own notebook, or in one of
+     * their own sessions that they finished and have not archived.
      */
     private function liveScope(): Closure
     {
-        return function (QueryBuilder $scope): void {
-            $scope->whereNotNull('entries.notebook_id')
-                ->orWhere(function (QueryBuilder $live): void {
-                    $live->where('sessions.status', PracticeSession::STATUS_FINISHED)
-                        ->whereNull('sessions.archived_at');
-                });
+        $learnerId = CurrentLearner::requireId();
+
+        return function (QueryBuilder $scope) use ($learnerId): void {
+            $scope->whereExists(function (QueryBuilder $notebook) use ($learnerId): void {
+                $notebook->selectRaw('1')
+                    ->from('notebooks as owner_nb')
+                    ->whereColumn('owner_nb.id', 'entries.notebook_id')
+                    ->where('owner_nb.user_id', $learnerId);
+            })->orWhere(function (QueryBuilder $live) use ($learnerId): void {
+                $live->where('sessions.status', PracticeSession::STATUS_FINISHED)
+                    ->whereNull('sessions.archived_at')
+                    ->where('sessions.user_id', $learnerId);
+            });
         };
     }
 }

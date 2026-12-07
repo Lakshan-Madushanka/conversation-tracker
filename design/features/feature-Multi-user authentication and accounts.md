@@ -122,7 +122,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 #### Two-factor authentication
 
 23. Two-factor authentication is optional. Setup requires the current password, shows a QR code and secret, and enables only after a valid 6-digit code.
-24. Enabling issues one-time recovery codes, shown once and stored hashed. They can be regenerated with the current password.
+24. Enabling issues one-time recovery codes, shown once in a dialog that offers to copy them, and stored hashed. They can be regenerated with the current password.
 25. When 2FA is enabled, a correct password does not complete sign-in. The learner must pass a TOTP or recovery-code challenge before the session is authenticated.
 26. The challenge is throttled and never reveals whether a code, account or secret exists.
 27. **Remember me** takes effect only after the challenge succeeds.
@@ -132,7 +132,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 #### Two-factor implementation decisions
 
 - The secret is stored with the model's encrypted cast; the recovery hashes are encrypted too. Only the pending setup screen ever receives the secret, grouped in fours, alongside a server-rendered QR code. No later page, shared prop, log or model serialisation carries it.
-- Setup issues exactly eight recovery codes in an `XXXXX-XXXXX` format from an unambiguous alphabet (no `0/O`, `1/I/L`). Each is normalised before hashing, shown once in a flash, and consumed on first use. Regenerating replaces the whole set immediately.
+- Setup issues exactly eight recovery codes in an `XXXXX-XXXXX` format from an unambiguous alphabet (no `0/O`, `1/I/L`). Each is normalised before hashing, shown once and consumed on first use. The set is delivered in a flash and presented in a dialog on the Security screen, because codes shown quietly inside a card are codes never saved: the dialog opens itself, copies the whole set, and closes only on an explicit acknowledgement. Regenerating replaces the whole set immediately.
 - TOTP verification accepts one step either side of now and stores the accepted counter, not the wall-clock second, as the replay guard. The code that confirmed setup therefore cannot be reused at the first sign-in.
 - The pending challenge lives in the session for ten minutes with a regenerated session id, and holds only the learner id, the remember flag and the restore flag. A wrong code leaves it in place for a retry; only success or expiry clears it. Remember-me and a locked account's restoration are applied at completion, never at the password step.
 - Password sign-in, social sign-in and a completed password reset all park at the same challenge. Social callbacks never bypass it, and a locked account reached through a provider is restored only after the code passes.
@@ -363,7 +363,7 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 #### Tests
 
 - Enabling 2FA requires the password and a valid code; the secret is stored encrypted and is not returned after setup.
-- Recovery codes are shown once, stored hashed, accepted once each, and can be regenerated with the password.
+- Recovery codes are shown once, stored hashed, accepted once each, and can be regenerated with the password. The fresh set opens in its own dialog with a working copy-all, never dismissed by the escape key or a click outside, and stays reachable on that page visit after it closes.
 - With 2FA on, the password alone does not authenticate; a valid TOTP or recovery code does; wrong codes are throttled.
 - **Remember me** applies only after the challenge.
 - Disabling requires re-authentication and a valid current code; a lost device cannot bypass recovery codes.

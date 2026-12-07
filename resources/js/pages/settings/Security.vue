@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { LaptopIcon, LogOutIcon } from '@lucide/vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import RecoveryCodesDialog from '@/components/RecoveryCodesDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -108,6 +109,15 @@ const recoveryCodesLabel = computed(() => {
 });
 
 const recoveryCodes = computed(() => props.recovery_codes ?? []);
+
+const recoveryCodesOpen = ref(recoveryCodes.value.length > 0);
+
+// A regenerated set arrives without a remount, so it has to open its own dialog.
+watch(recoveryCodes, (codes: string[]) => {
+    if (codes.length > 0) {
+        recoveryCodesOpen.value = true;
+    }
+});
 
 const twoFactorStatusLabel = computed(() => {
     if (props.two_factor.enabled) {
@@ -416,29 +426,28 @@ function signOutOthers(): void {
                 </CardDescription>
             </CardHeader>
             <CardContent class="space-y-4">
+                <RecoveryCodesDialog
+                    v-model:open="recoveryCodesOpen"
+                    :codes="recoveryCodes"
+                />
+
                 <div
-                    v-if="recoveryCodes.length > 0"
-                    class="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4"
+                    v-if="recoveryCodes.length > 0 && !recoveryCodesOpen"
+                    class="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
-                    <p class="text-sm font-medium">
-                        Save your recovery codes now
-                    </p>
                     <p class="text-sm text-muted-foreground">
-                        Each code works once if you lose your authenticator app.
-                        They will not be shown again.
+                        Your new recovery codes are on this page only. Once you
+                        leave, they are gone for good.
                     </p>
-                    <ul
-                        class="grid grid-cols-1 gap-1 font-mono text-sm sm:grid-cols-2"
-                        aria-label="Recovery codes"
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="shrink-0"
+                        @click="recoveryCodesOpen = true"
                     >
-                        <li
-                            v-for="code in recoveryCodes"
-                            :key="code"
-                            class="break-words"
-                        >
-                            {{ code }}
-                        </li>
-                    </ul>
+                        Show recovery codes
+                    </Button>
                 </div>
 
                 <div

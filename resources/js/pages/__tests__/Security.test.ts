@@ -24,6 +24,10 @@ const inertia = vi.hoisted(() => ({
     deletes: [] as string[],
 }));
 
+vi.mock('vue-sonner', () => ({
+    toast: { success: vi.fn(), error: vi.fn() },
+}));
+
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
     Head: { name: 'Head', render: () => null },
@@ -211,7 +215,24 @@ describe('the two-factor card', () => {
         expect(wrapper.text()).not.toContain('Set up two-factor');
     });
 
-    it('lists the one-time recovery codes once they are flashed', () => {
+    it('opens the flashed recovery codes in a dialog with a copy button', async () => {
+        mountSecurity({
+            two_factor: {
+                enabled: true,
+                pending: false,
+                recovery_codes_remaining: 8,
+            },
+            recovery_codes: ['AAAAA-AAAAA', 'BBBBB-BBBBB'],
+        });
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('Save your recovery codes');
+        expect(document.body.textContent).toContain('AAAAA-AAAAA');
+        expect(document.body.textContent).toContain('BBBBB-BBBBB');
+        expect(buttonWith('Copy codes')).toBeDefined();
+    });
+
+    it('keeps the codes reachable after the dialog is closed', async () => {
         const wrapper = mountSecurity({
             two_factor: {
                 enabled: true,
@@ -220,10 +241,18 @@ describe('the two-factor card', () => {
             },
             recovery_codes: ['AAAAA-AAAAA', 'BBBBB-BBBBB'],
         });
+        await flushPromises();
 
-        expect(wrapper.text()).toContain('Save your recovery codes now');
-        expect(wrapper.text()).toContain('AAAAA-AAAAA');
-        expect(wrapper.text()).toContain('BBBBB-BBBBB');
+        buttonWith('I’ve saved my codes')?.click();
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Show recovery codes');
+        expect(document.body.textContent).not.toContain('AAAAA-AAAAA');
+
+        buttonWith('Show recovery codes')?.click();
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('AAAAA-AAAAA');
     });
 
     it('offers to continue a pending setup', () => {

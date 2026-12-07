@@ -19,6 +19,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 - **Optional TOTP two-factor authentication** with one-time recovery codes. No mandatory enrolment.
 - **Cloudflare Turnstile** on public auth forms when configured. It fails closed in production and is explicitly bypassed in local/testing.
 - **Email verification is required** before learning data is available.
+- **Validation strictness follows the environment.** Production requires a strong, uncompromised password and an email address that is RFC-shaped, spoof-free and backed by an MX record. Local and testing keep the simple rules so the suite runs offline and demo addresses stay usable. One place decides each tier; nothing sets a weaker or stronger bar per screen.
 - **Account deletion has a 7-day reversible window.** After re-authentication and typed confirmation the account locks at once and its sessions are revoked; signing in with the correct credentials before the window closes restores everything. A scheduled purge then permanently removes all owned rows after 7 days and frees the email. The learner is offered a final export first and is told that stored admin database copies are point-in-time files and are not retroactively scrubbed.
 - **Security notices cover both sensitive changes and new-device sign-ins.** A sign-in from a device new to the account sends a notice; a known device sends none.
 - **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only read across accounts.
@@ -31,6 +32,8 @@ Admins also manage accounts themselves — finding an account, changing its role
 - The existing "one learner" feature specifications describe one learner's experience. Their privacy assumption is replaced here: every learner now has that experience in isolation. The study rules themselves do not change.
 - Database sessions are already enabled, so listing and revoking devices needs no new storage.
 - Email is delivered by the deployment's mail provider. Locally the `log` mailer is enough to complete verification and reset flows.
+- The production deployment can resolve DNS, reach the breach-list service over HTTPS, and run PHP with the intl extension that the spoofing check needs. Local and testing need none of the three, because the strict tier is off there.
+- Tests stand in for the network. The framework's own DNS fake and a faked breach-list response cover the production tier, so no test performs a live lookup.
 - The deployment's scheduler runs the account purge. If it is off, a due account stays locked and is purged on the next run; it is never deleted early.
 - A Google account is trusted only for the email address Google reports as verified. A missing or unverified address cannot take over an existing account.
 - The admin account is bootstrapped out of band (seeder or console command), never by self-registration.
@@ -42,6 +45,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 ### Dependencies
 
 - Laravel 13 auth primitives: `Auth`, the `Password` broker, `MustVerifyEmail`, signed URLs, CSRF middleware and the database session driver.
+- Nothing new for validation. The fluent `Password` and `Email` rules ship with the framework, `egulias/email-validator` is already a dependency, and the PHP intl extension that the spoofing check uses is present.
 - New packages, each requiring approval: `laravel/socialite`; a maintained TOTP library (for example `pragmarx/google2fa`); a QR renderer (for example `bacon/bacon-qr-code`). Confirm each supports Laravel 13 before installing.
 - Cloudflare Turnstile (external service, no package): site key and secret in configuration and environment.
 - The existing Inertia 3 + Vue 3 + shadcn-vue layout, component and test conventions, and Wayfinder for generated route helpers.
@@ -66,6 +70,9 @@ Admins also manage accounts themselves — finding an account, changing its role
 - **The last admin tries to delete or demote itself.** It is refused so backups stay manageable.
 - **Turnstile's secret is missing in production.** Auth submissions fail closed with a calm retry message. In local/testing the bypass is explicit and covered by a test.
 - **A rate limit is hit.** The learner sees a calm retry message; the response never reveals whether an account exists.
+- **A password is longer than the cap.** Length is refused before hashing or any remote check, so no request spends effort on an unbounded string.
+- **The breach-list service or DNS cannot be answered in production.** Registration and the email change refuse with the calm retry message and create nothing; a sign-in is unaffected, because looking an account up never touches DNS.
+- **An account already owns an address the strict rules would refuse.** Stored addresses are never re-validated, so that learner keeps signing in. The strict rules judge only an address that is being entered now.
 - **A non-admin or a guessed public id reaches a stored database copy.** The answer is 404/403, never a file.
 - **A learner deletes a topic, notebook or session.** Only their own references are checked; another learner's same-named topic or same text is untouched.
 - **An account is deleted while an export is being produced.** The export fails calmly with no partial success.
@@ -84,11 +91,11 @@ Admins also manage accounts themselves — finding an account, changing its role
 #### Accounts and sign-in
 
 1. The learner can register with name, email, password and password confirmation.
-2. Registration enforces the existing password policy and hashes passwords with the framework hasher. Plaintext passwords are never stored, logged or returned.
+2. Registration enforces the password policy for its environment (requirements 54–55) and hashes passwords with the framework hasher. Plaintext passwords are never stored, logged or returned.
 3. The learner can sign in with email and password, choose **Remember me**, and sign out. Sign-in regenerates the session; sign-out invalidates it.
 4. Email verification is required before sessions, notebooks, collections, review, progress, export or settings data are available. The verification email can be resent.
 5. Password reset works by email. The request answers the same way whether or not the account exists; only an existing account receives a single-use, time-limited link; requests are throttled; a successful reset revokes other sessions and rotates the remember token.
-6. The learner can change their name and email. Changing email requires the current password, sends verification to the new address, notifies the old address, and keeps the account on the old address until the new one is confirmed. The new address must be unique across accounts.
+6. The learner can change their name and email. Changing email requires the current password, sends verification to the new address, notifies the old address, and keeps the account on the old address until the new one is confirmed. The new address must be unique across accounts and pass the email rules for an address the account is about to own (requirement 56).
 7. The learner can change their password with the current password. A successful change signs out other sessions.
 8. The learner can see active sessions with device/browser, IP address, last activity and a "this device" marker, and can revoke one session or all other sessions.
 9. The learner can request deletion after re-authentication and an explicit typed confirmation. The account locks immediately, every session is revoked, and they are offered a final export and told the purge date. Signing in with the correct credentials within 7 days restores the account and all its data; a scheduled purge then permanently removes every owned row and frees the email after the window. A stored admin database copy is not retroactively scrubbed.
@@ -168,6 +175,26 @@ Only these requirements bind the backup. The admin's account tools — listing, 
 52. Danger-zone actions (disable 2FA, disconnect the last provider, delete account) explain consequences and ask for confirmation.
 53. Account screens remain usable with long names and emails, on narrow screens, by keyboard and with assistive technology.
 
+#### Password and email validation
+
+54. Where a learner supplies a password — registration, a reset, a change, and the first password on a social-only account — production enforces at least 12 characters and at most 256, at least one letter, both upper and lower case, at least one number, at least one symbol, and a password that does not appear in a known breach list.
+55. Outside production the same fields require only the 8-character minimum, so seeded demo accounts and the test suite stay usable and make no network call.
+56. Where a learner supplies an email address that the account is about to own — registration and a new address on the account screen — production requires an RFC-compliant address that is not a homoglyph of another address and whose domain answers for a mail exchanger, beside the existing uniqueness and 255-character rules.
+57. Where an address is used only to find an existing account — sign-in, password-reset request and password confirmation — the shape and spoofing checks still apply in production but a DNS lookup never does, so a mail-infrastructure outage cannot lock a learner out of an account they already own.
+58. One shared rule builder decides both tiers and the validation requests consume it. No screen names its own strength or email bar, and a new form inherits the tier it belongs to.
+59. A remote check that cannot be answered in production is a refusal, never a pass. A breach-list or DNS failure returns the calm retry message and creates no account, no pending address and no notice.
+60. Stored values are never re-validated. An address or password accepted earlier stays usable; the strict tier judges only what is entered now.
+
+#### Validation implementation decisions
+
+- Production is the strict tier, recognised the way the password policy and Turnstile already recognise it. A deployment is never asked to opt in to stronger rules; local and testing are what opt out.
+- The production floor stays at 12 characters rather than dropping to 8, so accounts created now are not weaker than the ones the current policy already produced. Local and testing keep 8.
+- The 256-character cap bounds the hashing work one request can demand. It limits cost, not ambition — a long passphrase still passes.
+- Email gets two tiers rather than one. An address the account is about to own is worth a network check because it has to receive a verification link; an address used only to look an account up is not, because a lookup that consults DNS turns a mail outage into a sign-in outage.
+- The rule builder lives in `App\Support` beside the other shared rules and returns the email rule for the tier it is asked for. Laravel's `Rule::email()` carries no application-wide default, so deciding the tier in one place is what keeps the five existing email fields from drifting apart.
+- The spoofing check needs the intl extension, the MX check needs DNS, and the breach check needs outbound HTTPS to the password service. Each is skipped outside production and faked inside a test.
+- Both tiers are covered: the production tier through the framework's DNS fake and a faked breach-list response with the environment forced to production, and the simple tier in the environment every other test already runs in.
+
 ## Technical
 
 This is a high-level implementation sequence, not a final file or schema design.
@@ -181,7 +208,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 7. **Add Google sign-in.** Redirect/callback, state validation, verified-email rules, linking and unlinking, and tests that never auto-merge a guest.
 8. **Add two-factor authentication.** Setup, confirmation, disable, recovery codes and the challenge screen, with throttling and session handling that withholds authentication until the challenge succeeds.
 9. **Move the whole-database backup behind the admin role.** Keep F7's dump, storage, retention and schedule behaviour; hide the routes and navigation from learners; keep the export per learner. Add an out-of-band admin command.
-10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, and security notifications.
+10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, security notifications, and the environment tiers for password strength and email validity.
 11. **Migrate the test suite and seeders.** Sign in a test learner by default; make root factories owner-aware; update seeders to demo learners; add the isolation and route-protection suites.
 12. **Sync the design documents and verify.** Update the product spec, feature list and every feature assumption that said "one learner"; then run Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check`, and complete an accessible browser pass.
 
@@ -328,12 +355,18 @@ Admin account management is not part of this step. It follows as its own feature
 
 ### Step 10: Hardening, documentation and full verification
 
-**What it delivers:** Turnstile, enumeration-safe responses, security headers and cookies, noindex, and coherent design documents.
+**What it delivers:** Turnstile, enumeration-safe responses, security headers and cookies, noindex, the validation tiers, and coherent design documents.
 
 #### Tests
 
 - Turnstile blocks a failed challenge when configured and fails closed in production; the local/test bypass is explicit.
 - Sign-in and forgot-password responses are indistinguishable for known and unknown emails.
+- In the production tier a password that is too short, unbounded in length, single-case, digit-free, symbol-free or known-breached is refused at registration, at a reset, at a change and at the first password on a social-only account; one that meets the policy is accepted.
+- Outside the production tier the same four fields accept any password of 8 characters, and completing the suite makes no network call.
+- In the production tier an address that breaks the RFC shape, is a homoglyph of another address, or belongs to a domain with no mail exchanger is refused at registration and at an email change, while an address with a plus tag is accepted.
+- In the production tier sign-in, the password-reset request and password confirmation accept a valid address on a domain whose MX check would fail, because looking an account up performs no DNS query.
+- A faked breach-list or DNS failure in production refuses with the calm retry message and writes nothing: no account, no pending email, no notice.
+- One shared rule builder is the only place a tier is decided; a test that changes it changes every email field at once.
 - Cookies are httpOnly, sameSite and secure as configured; a missing CSRF token is rejected.
 - An external return address is refused.
 - Private pages send noindex; auth pages include no private props.
@@ -341,9 +374,10 @@ Admin account management is not part of this step. It follows as its own feature
 
 ## Closed questions
 
-These were settled on 6 December 2026 and are reflected in the Decisions, Requirements and Implementation Steps above.
+These were settled on 6 December 2026, with the last item on 7 December, and are reflected in the Decisions, Requirements and Implementation Steps above.
 
 1. **Account deletion** uses a **7-day reversible window**: the account locks at once, signing in restores it, and a scheduled purge removes it permanently after the window.
 2. **New-device sign-in notices are included** beside sensitive-change notices. A known device does not notify.
 3. **Admins do not generate per-learner support exports.** The whole-database copy remains their only cross-account read; account status and sign-in help arrived as a separate feature on 7 December 2026, and study data stayed out of it.
 4. **Only Google ships** in this iteration; GitHub and Microsoft remain configuration-ready, with no schema change needed to add them.
+5. **Strict password and email validation runs in production only.** Production enforces the strong uncompromised policy, the spoofing check and the MX check; local and testing keep the simple rules so the suite runs offline. Sign-in never consults DNS.

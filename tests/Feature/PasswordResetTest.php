@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\SecurityEvent;
 use App\Models\User;
+use App\Notifications\SecurityNotice;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +34,8 @@ it('answers a known and an unknown address the same way', function (): void {
 });
 
 it('resets the password, revokes other devices and rotates the remember token', function (): void {
+    Notification::fake();
+
     $learner = User::factory()->create([
         'password' => 'old-password',
     ]);
@@ -63,6 +67,12 @@ it('resets the password, revokes other devices and rotates the remember token', 
         ->and(DB::table('sessions')->where('user_id', $learner->id)->exists())->toBeFalse();
 
     $this->assertAuthenticatedAs($learner);
+
+    Notification::assertSentTo(
+        $learner,
+        SecurityNotice::class,
+        fn (SecurityNotice $notice): bool => $notice->event === SecurityEvent::PasswordReset,
+    );
 
     asGuest();
     $this->post(route('login.store'), [

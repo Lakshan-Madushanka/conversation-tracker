@@ -6,6 +6,7 @@ namespace App\Queries;
 
 use App\Enums\FeedbackType;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use App\Support\LibraryFilters;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
@@ -127,6 +128,7 @@ final readonly class LibrarySessions
     public function topics(bool $archived = false): array
     {
         $topics = PracticeSession::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->when($archived, fn (Builder $query): Builder => $query->archived(), fn (Builder $query): Builder => $query->visible())
             ->join('topics', 'topics.id', '=', 'practice_sessions.topic_id')
             ->distinct()
@@ -147,7 +149,7 @@ final readonly class LibrarySessions
      */
     private function query(?LibraryFilters $filters): Builder
     {
-        $query = PracticeSession::query();
+        $query = PracticeSession::query()->ownedBy(CurrentLearner::requireId());
 
         $query = $filters?->archivedView() === true
             ? $query->archived()

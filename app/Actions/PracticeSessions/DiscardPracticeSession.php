@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\PracticeSessions;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 
 /**
  * Discards a session the learner never filled in.
@@ -23,6 +24,10 @@ final readonly class DiscardPracticeSession
 
     public function handle(PracticeSession $session): void
     {
-        $session->delete();
+        PracticeSession::query()
+            ->ownedBy(CurrentLearner::requireId())
+            ->whereKey($session->getKey())
+            ->firstOrFail()
+            ->delete();
     }
 }

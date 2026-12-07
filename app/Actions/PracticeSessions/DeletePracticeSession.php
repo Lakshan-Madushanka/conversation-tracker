@@ -10,8 +10,10 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Queries\SessionDeletionPreview;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewDeletedIdentities;
 use App\Support\DeletionToken;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,6 +51,11 @@ final readonly class DeletePracticeSession
                 ->whereKey($sessionId)
                 ->lockForUpdate()
                 ->first();
+
+            if ($session instanceof PracticeSession
+                && (int) $session->user_id !== CurrentLearner::requireId()) {
+                throw (new ModelNotFoundException)->setModel(PracticeSession::class, [$sessionId]);
+            }
 
             if (! $session instanceof PracticeSession) {
                 return new DeletePracticeSessionResult(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -20,6 +21,7 @@ final readonly class HomeSessions
     public function continueCard(): ?PracticeSession
     {
         return PracticeSession::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->visible()
             ->unfinished()
             ->with('topic')
@@ -38,6 +40,7 @@ final readonly class HomeSessions
     public function recent(int $limit): Collection
     {
         return PracticeSession::query()
+            ->ownedBy(CurrentLearner::requireId())
             ->visible()
             ->finished()
             ->with(['topic', 'questions.feedbackEntries'])

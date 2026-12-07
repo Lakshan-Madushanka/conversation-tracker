@@ -6,6 +6,7 @@ namespace App\Actions\PracticeSessions;
 
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,7 @@ final readonly class FinishPracticeSession
         return DB::transaction(function () use ($session): FinishResult {
             /** @var PracticeSession $locked */
             $locked = PracticeSession::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->whereKey($session->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();

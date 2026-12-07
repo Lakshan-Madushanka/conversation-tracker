@@ -11,7 +11,9 @@ use App\Models\CustomReviewAttemptItem;
 use App\Models\CustomReviewItem;
 use App\Queries\CustomReviewAvailability;
 use App\Queries\CustomReviewItems;
+use App\Support\CurrentLearner;
 use App\Support\CustomReviewStatusRules;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -112,13 +114,16 @@ final readonly class PruneCustomReviewItems
         }
 
         return DB::transaction(function () use ($dead): int {
+            $learnerId = CurrentLearner::requireId();
+
             $affected = [];
             $removed = 0;
 
             foreach ($dead as $kindValue => $identities) {
                 $rows = CustomReviewItem::query()
                     ->where('kind', $kindValue)
-                    ->whereIn('item_identity', $identities);
+                    ->whereIn('item_identity', $identities)
+                    ->whereHas('review', fn (Builder $review): Builder => $review->ownedBy($learnerId));
 
                 $affected = array_merge($affected, $rows->pluck('custom_review_id')->all());
 
@@ -130,6 +135,7 @@ final readonly class PruneCustomReviewItems
                     ->where('kind', $kindValue)
                     ->whereIn('item_identity', $identities)
                     ->where('is_deleted', false)
+                    ->whereHas('attempt.review', fn (Builder $review): Builder => $review->ownedBy($learnerId))
                     ->update(['is_deleted' => true]);
             }
 

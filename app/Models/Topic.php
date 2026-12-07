@@ -62,9 +62,10 @@ class Topic extends Model
      *
      * @return array<int, array{id: int, name: string}>
      */
-    public static function pickerOptions(): array
+    public static function pickerOptions(int $learnerId): array
     {
         return self::query()
+            ->ownedBy($learnerId)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (self $topic): array => [

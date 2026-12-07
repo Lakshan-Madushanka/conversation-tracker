@@ -9,6 +9,7 @@ use App\Actions\Topics\FindOrCreateTopic;
 use App\Exceptions\PracticeSessionArchivedException;
 use App\Exceptions\PracticeSessionConflictException;
 use App\Models\PracticeSession;
+use App\Support\CurrentLearner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,7 @@ final readonly class UpdatePracticeSession
         return DB::transaction(function () use ($session, $data): PracticeSession {
             /** @var PracticeSession $locked */
             $locked = PracticeSession::query()
+                ->ownedBy(CurrentLearner::requireId())
                 ->whereKey($session->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
+use App\Enums\SecurityEvent;
 use App\Models\User;
+use App\Notifications\SecurityNotice;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -16,7 +18,7 @@ use Illuminate\Support\Str;
  * is checked and burned exactly once.
  *
  * A successful reset rotates the remember token, ends the learner's other
- * sessions, and signs the resetting browser in.
+ * sessions, signs the resetting browser in, and sends a security notice.
  */
 final class ResetPassword
 {
@@ -40,6 +42,8 @@ final class ResetPassword
 
                 Auth::guard('web')->login($user);
                 Session::regenerate();
+
+                $user->notify(new SecurityNotice(SecurityEvent::PasswordReset));
             },
         );
     }

@@ -69,7 +69,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 - **A learner registers an address whose account awaits deletion.** No new account is created and the pending account is not disclosed; the learner can restore it by signing in.
 - **The last admin tries to delete or demote itself.** It is refused so backups stay manageable.
 - **Turnstile's secret is missing in production.** Auth submissions fail closed with a calm retry message. In local/testing the bypass is explicit and covered by a test.
-- **A rate limit is hit.** The learner sees a calm retry message; the response never reveals whether an account exists.
+- **A rate limit is hit.** The learner is returned to the same screen with a calm retry message — never the framework's error page — and the response never reveals whether an account exists.
 - **A password is longer than the cap.** Length is refused before hashing or any remote check, so no request spends effort on an unbounded string.
 - **The breach-list service or DNS cannot be answered in production.** Registration and the email change refuse with the calm retry message and create nothing; a sign-in is unaffected, because looking an account up never touches DNS.
 - **An account already owns an address the strict rules would refuse.** Stored addresses are never re-validated, so that learner keeps signing in. The strict rules judge only an address that is being entered now.
@@ -103,7 +103,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 
 #### Sign-in security
 
-11. Registration, sign-in, password-reset request, reset submission, verification resend, social callbacks and 2FA verification are rate limited by account/email and by IP, with calm retry messages.
+11. Registration, sign-in, password-reset request, reset submission, verification resend, password confirmation, social callbacks and 2FA verification are rate limited by account/email and by IP. Each budget, key and route is the rate limit map below. Hitting a limit returns the learner to the screen they were using with a calm retry message, never the framework's default 429 page, and the response keeps its 429 status. The message names the seconds left to wait and never the number of attempts remaining.
 12. Sign-in and password-reset responses are generic, so the screens do not disclose whether an email is registered. Registration handles an existing email without publicly confirming it.
 13. Public auth forms use Cloudflare Turnstile when configured. The server verifies the token with the remote IP, fails closed in production, and bypasses explicitly in local/testing.
 14. Every state-changing auth request is CSRF-protected. The session id is regenerated on sign-in and privilege changes. Session cookies are httpOnly, sameSite and secure according to configuration.
@@ -208,7 +208,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 7. **Add Google sign-in.** Redirect/callback, state validation, verified-email rules, linking and unlinking, and tests that never auto-merge a guest.
 8. **Add two-factor authentication.** Setup, confirmation, disable, recovery codes and the challenge screen, with throttling and session handling that withholds authentication until the challenge succeeds.
 9. **Move the whole-database backup behind the admin role.** Keep F7's dump, storage, retention and schedule behaviour; hide the routes and navigation from learners; keep the export per learner. Add an out-of-band admin command.
-10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, security notifications, and the environment tiers for password strength and email validity.
+10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, security notifications, the environment tiers for password strength and email validity, and the two account writes the rate limit map names as uncovered.
 11. **Migrate the test suite and seeders.** Sign in a test learner by default; make root factories owner-aware; update seeders to demo learners; add the isolation and route-protection suites.
 12. **Sync the design documents and verify.** Update the product spec, feature list and every feature assumption that said "one learner"; then run Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check`, and complete an accessible browser pass.
 
@@ -232,6 +232,36 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `settings`                                                                     | `user_id`                 | per-learner key/value                                |
 | `system_settings` (new)                                                        | none                      | backup schedule, last backup date and retention only |
 | `database_backups`                                                             | admin/system              | admin-only routes; optional `created_by` for audit   |
+
+### Rate limit map
+
+Requirement 11 says what must be limited. This is the budget each one gets, so a change to a limiter is a change to this table as well.
+
+| Limiter                     | Budget        | What the key is                                                                                                          | Routes it guards                                                                                                     |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `login`                     | 5 per minute  | the lower-cased email and the request address                                                                            | `POST /login`                                                                                                        |
+| `register`                  | 10 per minute | the request address                                                                                                      | `POST /register`                                                                                                     |
+| `password-reset`            | 5 per minute  | the reset token when the form carries one, otherwise the lower-cased email; always with the request address              | `POST /forgot-password`, `POST /reset-password`                                                                      |
+| `verification-resend`       | 2 per minute  | the signed-in account, or the address when there is none                                                                 | `POST /email/verification-notification`                                                                              |
+| `password-confirm`          | 5 per minute  | the signed-in account, or the address                                                                                    | `POST /confirm-password`                                                                                             |
+| `social`                    | 10 per minute | the provider and the address, one budget shared by both legs of the round trip                                           | `GET /auth/{provider}/redirect`, `GET /auth/{provider}/callback`, `GET /settings/security/social/{provider}/connect` |
+| `two-factor`                | 5 per minute  | the account waiting behind the challenge — the pending id from the session, else the signed-in account — and the address | `POST /two-factor-challenge`, and the two-factor setup, confirm, disable and recovery-code writes                    |
+| Verification links (inline) | 6 per minute  | the signed-in account, or the address; both routes are signed as well                                                    | `GET /email/verify/{id}/{hash}`, `GET /settings/account/email/confirm/{id}/{hash}`                                   |
+
+Two keys carry the intent rather than the mechanics. The email sits in the `login` key so one address cannot spend every learner's budget, and the address sits beside it so one mailbox cannot be probed from everywhere at once. The `two-factor` key is the account behind the challenge, never just the address, so a shared network cannot exhaust a learner's attempts.
+
+A limit is answered inside the screen the learner is already using, not with the framework's error page. Where the learner was filling a field — sign-in, registration, a reset, the second-factor challenge — the message returns as that field's error, so the form re-renders with the sentence where it belongs and nothing they typed comes back. Where the route has no form behind it, a provider redirect, the message returns as a status on the screen they came from. The response keeps its 429 status either way, so a client that distinguishes "try later" from "that failed" still can. `social` and `two-factor` already answer like this through their own response callbacks; the other five limiters still fall through to the default page, which Step 10 closes.
+
+**The wait is counted, and it is counted honestly.**
+
+- The message names the seconds left, taken from the limiter's own retry window rather than an invented figure: "Too many attempts. Try again in 42 seconds." A message that only says "try again later" leaves the learner guessing whether to wait or start over.
+- The time is shown; the number of attempts left never is. A retry-after is the same for anyone who hits that limit, while "3 attempts remaining" tells a guessing attacker exactly how much budget is still theirs to spend.
+- The screen counts the seconds down and re-enables the form at zero, as a convenience rather than a gate. The server stays the authority: submitting early is refused again with the time that actually remains, and a wrong client clock can neither shorten the wait nor extend it.
+- A refused attempt does not push the window back. The limit is checked before the counter is incremented, so hammering a locked form cannot turn a 42-second wait into a permanent one, and each refusal reports the same countdown the first one started.
+- The countdown is quiet for assistive technology. The message is announced once when it appears; the ticking number is not a live region, and a re-render reports the time only when it reaches a new minute.
+- A successful sign-in clears its own counter. A learner who waited out the window and got in has proved they own the account, and should not be punished at the next screen for the retries that got them there.
+
+Not every sensitive write is behind a limiter yet. Requesting an email change sends a message and should share the `verification-resend` budget, and the password-change route checks a current password with no counter at all, which lets a borrowed session guess it. Step 10 brings both under a limit. Sign-out, provider disconnect and the deletion confirmation stay unthrottled on purpose: each needs an already-authenticated session, and the first two undo nothing an attacker could not do once inside.
 
 ## Implementation Steps
 
@@ -366,6 +396,13 @@ Admin account management is not part of this step. It follows as its own feature
 - In the production tier an address that breaks the RFC shape, is a homoglyph of another address, or belongs to a domain with no mail exchanger is refused at registration and at an email change, while an address with a plus tag is accepted.
 - In the production tier sign-in, the password-reset request and password confirmation accept a valid address on a domain whose MX check would fail, because looking an account up performs no DNS query.
 - A faked breach-list or DNS failure in production refuses with the calm retry message and writes nothing: no account, no pending email, no notice.
+- Each limiter in the rate limit map refuses the next attempt past its budget, and one learner's traffic cannot spend another's: the second email on the same address keeps its own sign-in budget, and a shared address cannot exhaust the challenge attempts of the account behind one.
+- Requesting an email change is limited as though it resent a verification message, and the password-change route is limited while it checks a current password.
+- Every limiter answers past its budget with the calm retry message on the screen the learner was using, and no auth route renders the framework's default 429 page. The status stays 429, so the throttle assertions already in the suite keep holding.
+- A limit message reads the same whether or not the account exists, quotes nothing the learner typed back at them, and is announced by assistive technology the way any other field error is.
+- A throttled response names the seconds left from the window the limiter actually enforced, and a further attempt inside that window reports the time still remaining instead of a fresh or longer one.
+- Nothing about a limit discloses attempts remaining, and the ticking countdown is not a live region; a re-render speaks only when the minute changes.
+- A sign-in that succeeds after being throttled clears its own counter, so the next mistyped password is refused only past the budget rather than immediately.
 - One shared rule builder is the only place a tier is decided; a test that changes it changes every email field at once.
 - Cookies are httpOnly, sameSite and secure as configured; a missing CSRF token is rejected.
 - An external return address is refused.

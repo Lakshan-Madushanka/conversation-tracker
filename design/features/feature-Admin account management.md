@@ -62,7 +62,7 @@ Every change an admin makes to someone else's account is emailed to that account
 - **The target account's email is later purged.** The audit row keeps the address it acted on, so the record stays readable after the account is gone.
 - **An admin repeats an action (suspend an already-suspended account).** The second attempt is refused calmly; the list never shows two states at once.
 - **A demotion or suspension happens while the target is signed in.** Their sessions and remember token are revoked, so the change takes effect on their next request rather than at the next sign-in.
-- **Rate limits.** Admin writes are throttled by admin and address; the limit is high enough not to interfere with real support work and low enough that a compromised admin session cannot sweep the table.
+- **Rate limits.** Admin writes are throttled by admin and address; the limit is high enough not to interfere with real support work and low enough that a compromised admin session cannot sweep the table. A throttled action reports itself on the account panel as a calm message, never as the framework's default 429 page.
 
 ### Goals
 
@@ -79,7 +79,7 @@ Every change an admin makes to someone else's account is emailed to that account
 2. The admin gate is one route middleware alias. No controller re-implements the role check, and no admin screen is reachable outside the group.
 3. Navigation exposes the area only to an admin. The client reads the shared role for presentation; every route still checks the role on the server.
 4. Admin screens are marked noindex and carry none of the learning props a learner's own screens use.
-5. Admin write routes are rate limited by the acting admin and the request address, with a calm retry message.
+5. Admin write routes share one named limiter of ten attempts a minute, keyed by the acting admin and the request address. The budget is deliberately loose: it exists to slow a hijacked admin session, not to interrupt an operator working through real requests. Exceeding it keeps the admin on the screen they were using with a calm retry message that names the seconds left, never the framework's default 429 page, and the response keeps its 429 status — the same rule F15's rate limit map carries.
 
 #### Finding accounts
 
@@ -141,7 +141,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 1. **Add the gate.** An `EnsureUserIsAdmin` middleware, registered as the `admin` alias, wrapping an `/admin` route group behind `auth` and `verified`. A navigation entry shown from the shared role.
 2. **Add the schema.** `users.suspended_at`, and an append-only `admin_account_actions` table holding the actor, the target id and email, the action, and the timestamp. Additive migration; the local database is reset and reseeded as F15 assumes.
 3. **Read accounts in one place.** A query class owns search, filtering and pagination over `users` with the last sign-in derived from the existing known-device row. A resource decides the row shape, which carries only the columns Requirement 6 lists. Nothing else in the app reads `users` across accounts.
-4. **One action per write.** Suspend, reinstate, change role, send reset link, mark verified, reset sign-in methods — each an Action that authorises the actor, applies its change, revokes sessions and tokens where required, appends the audit row, and queues its notice after commit. Validation lives in a FormRequest per action: conditional current-password rule, typed confirmation, throttling.
+4. **One action per write.** Suspend, reinstate, change role, send reset link, mark verified, reset sign-in methods — each an Action that authorises the actor, applies its change, revokes sessions and tokens where required, appends the audit row, and queues its notice after commit. Validation lives in a FormRequest per action: conditional current-password rule, typed confirmation, and the shared admin limiter, whose response callback returns the calm message to the panel instead of a bare 429 page.
 5. **Make the refusal real at every seam.** `AttemptSignIn`, the social callback, `CompleteSignIn` and the remember-cookie re-hash all stop a suspended account after credentials verify, using one shared message. The locked-account restore path stays as F15 built it.
 6. **Build the screens.** An accounts list page with search, filters and pagination; an actions dialog per account with its consequence copy and confirmations; types in `resources/js/types/admin.ts`; Wayfinder helpers for the routes.
 7. **Extend the notices.** New `SecurityEvent` cases for suspension, reinstatement, role change, second-factor removal and manual verification, each with calm subject lines and body lines in `SecurityNotice`.
@@ -206,7 +206,7 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 
 #### Tests
 
-- Admin writes are throttled; exceeding the limit returns a calm message and changes nothing.
+- Admin writes are throttled at ten a minute for the acting admin and address; exceeding the limit returns a calm message that names the seconds left and changes nothing, and the message renders on the account panel rather than as the framework's error page.
 - Every admin write is CSRF-protected, and a forged or unverified session id cannot trigger one.
 - Admin pages send noindex and expose no private learning props; audit rows and suspended accounts never appear in a learner's own Settings.
 - Admin status still cannot be obtained through registration, a provider callback or any request body — the role is changed only by this screen, the seeder or the out-of-band command.

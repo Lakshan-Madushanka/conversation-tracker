@@ -361,7 +361,7 @@ _Screen: Import (inside Settings)_
 
 ## F7. Export and Backup 🟢
 
-Lets each signed-in learner download their own data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. An admin can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One shared last-backup date covers both paths for that account. Restoring from a backup is not part of this feature. The whole-database backup is admin-only because it contains every account; learners never see it.
+Lets each signed-in learner download their own data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. An admin can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One last-export date per learner covers the spreadsheet, and one system last-backup date covers whole-database copies. Restoring from a backup is not part of this feature. The whole-database backup is admin-only, on its own Settings screen, because it contains every account; learners never see it.
 
 **Full specification:** [Export and backup](feature-F7-Export%20and%20backup.md).
 

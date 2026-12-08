@@ -247,7 +247,7 @@ it('refuses a schedule change that names no state', function (): void {
         ->assertSessionHasErrors('enabled');
 });
 
-it('shows a missed daily run with its expected date and leaves the shared date alone', function (): void {
+it('shows a missed daily run with its expected date and leaves the system date alone', function (): void {
     CarbonImmutable::setTestNow('2026-12-02 10:00:00');
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
@@ -263,7 +263,7 @@ it('shows a missed daily run with its expected date and leaves the shared date a
         );
 });
 
-it('shows a failed daily run honestly and leaves the shared date alone', function (): void {
+it('shows a failed daily run honestly and leaves the system date alone', function (): void {
     CarbonImmutable::setTestNow('2026-12-02 10:00:00');
 
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));

@@ -130,7 +130,7 @@ function liveRowsPerTable(): array
 
 /**
  * Everything saved, table by table, with the rows a backup is allowed to write
- * left out of the comparison: the shared last-backup date and the stored-copy
+ * left out of the comparison: the system last-backup date and the stored-copy
  * metadata. Neither is learning data.
  *
  * @return array<string, list<object>>
@@ -251,7 +251,33 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
         ->toBe('2026-11-20 08:00:00');
 });
 
-it('runs the daily backup through the same stored path and updates the shared date', function (): void {
+it('answers a run that never started with the same calm failure as a dump that failed', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    // A disk the app cannot open throws before any dump is attempted. Without a
+    // guard the admin meets a server error page instead of the message the
+    // Backup screen already shows, and the retry it offers.
+    config(['filesystems.disks.backups.driver' => 'unconfigured-driver']);
+
+    requestBackup()
+        ->assertRedirect(route('settings.backup'))
+        ->assertSessionHas('backup_error', 'We could not create a database backup, so nothing was saved. Try again.');
+
+    expect(DatabaseBackup::query()->count())->toBe(0)
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00');
+
+    // The message promises another try, so a run that failed on the way in has
+    // to hand the shared lock back rather than report itself still running.
+    config(['filesystems.disks.backups.driver' => 'local']);
+
+    requestBackup()->assertOk();
+});
+
+it('runs the daily backup through the same stored path and updates the system last-backup date', function (): void {
     CarbonImmutable::setTestNow('2026-12-02 02:00:00');
 
     useBackupDatabase();
@@ -301,7 +327,7 @@ it('does nothing on a schedule the admin has switched off', function (): void {
         ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_AT_KEY)->exists())->toBeFalse();
 });
 
-it('records a failed daily run without moving the shared date or deleting good copies', function (): void {
+it('records a failed daily run without moving the system date or deleting good copies', function (): void {
     useBackupDatabase();
     seedTheLearnersWholeLife();
 

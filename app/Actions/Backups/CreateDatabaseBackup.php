@@ -57,6 +57,24 @@ final readonly class CreateDatabaseBackup
         BackupSource $source = BackupSource::Manual,
         ?int $createdBy = null,
     ): ?DatabaseBackup {
+        try {
+            return $this->run($source, $createdBy);
+        } catch (DatabaseBackupBusyException $exception) {
+            // The one failure the screen words differently, because another copy
+            // really is underway and nothing needs retrying.
+            throw $exception;
+        } catch (Throwable $exception) {
+            // A run that never started — an unreachable cache for the lock, a disk
+            // the app cannot open — is no backup either, so it is answered the same
+            // calm way as a dump that failed rather than as a server error.
+            report($exception);
+
+            return null;
+        }
+    }
+
+    private function run(BackupSource $source, ?int $createdBy): ?DatabaseBackup
+    {
         $lock = Cache::lock(self::LOCK_KEY, self::LOCK_SECONDS);
 
         $this->waitForTheRunningCopy($lock);

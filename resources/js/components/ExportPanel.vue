@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
 import { DownloadIcon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,6 +13,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { shortDate } from '@/lib/format';
 import { download } from '@/routes/settings/export';
 
 /**
@@ -22,6 +24,9 @@ import { download } from '@/routes/settings/export';
  * keeps, so a narrower scope has to be visible before the button is pressed and
  * written inside the workbook after it. The copy comes from the server, which
  * also writes the same lines into the file.
+ *
+ * The date below is this learner's own last download. The whole-database copy,
+ * and the date the server keeps for it, belong to the admin's backup screen.
  *
  * A file arrives through the browser rather than the app, so a success note
  * waits for the marker the download response leaves behind. Until that marker
@@ -58,6 +63,8 @@ const MARKER_PATH = '/settings/export';
 const props = defineProps<{
     /** The scopes the download accepts, in the order they are offered. */
     scopes: Scope[];
+    /** The last workbook this learner really downloaded. */
+    lastExportAt: string | null;
     /** Why the last export failed, or null when it did not. */
     exportError: string | null;
     /** The session token the posted form carries. */
@@ -157,6 +164,9 @@ function confirmFileArrived(fileName: string): void {
     toast.success('Your export is ready', {
         description: `${fileName} is in your downloads.`,
     });
+
+    // The date below is the one the server recorded for this learner's file.
+    router.reload({ only: ['last_export_at'] });
 }
 
 function giveUpWaiting(): void {
@@ -354,6 +364,12 @@ onBeforeUnmount(stopWatching);
                     class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4"
                 >
                     <div class="space-y-1">
+                        <p class="text-xs text-muted-foreground">
+                            <template v-if="lastExportAt">
+                                Last export: {{ shortDate(lastExportAt) }}
+                            </template>
+                            <template v-else>No export yet.</template>
+                        </p>
                         <p
                             role="status"
                             aria-live="polite"

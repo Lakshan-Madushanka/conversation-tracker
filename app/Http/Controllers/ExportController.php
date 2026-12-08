@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\Exports\BuildExportFile;
-use App\Actions\Settings\RecordBackupSuccess;
+use App\Actions\Settings\RecordExportSuccess;
 use App\Enums\ExportScope;
 use App\Http\Requests\ExportDownloadRequest;
+use App\Queries\LastExportAt;
 use App\Support\ExportWorkbook;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class ExportController extends Controller
      */
     public const string DONE_COOKIE = 'session_export_done';
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, LastExportAt $lastExportAt): Response
     {
         return Inertia::render('settings/Export', [
             // The screen offers exactly the choices the download accepts, so a
@@ -53,6 +54,9 @@ class ExportController extends Controller
                 'supports_session_state_options' => $scope->supportsSessionStateOptions(),
                 'coverage' => $scope->coverageByState(),
             ], ExportScope::cases()),
+            // The learner's own download date, never the installation's backup
+            // date: that one belongs to the admin's screen.
+            'last_export_at' => $lastExportAt->current()?->toIso8601String(),
             // An export that could not be written comes back here instead of a
             // framework error page, so the learner keeps a way to try again.
             'export_error' => $request->session()->get('export_error'),
@@ -65,7 +69,7 @@ class ExportController extends Controller
     public function download(
         ExportDownloadRequest $request,
         BuildExportFile $build,
-        RecordBackupSuccess $record,
+        RecordExportSuccess $record,
     ): BinaryFileResponse|RedirectResponse {
         try {
             $file = $build->handle(
@@ -81,6 +85,8 @@ class ExportController extends Controller
                 ->with('export_error', 'We could not create your export, so nothing was saved. Try again.');
         }
 
+        // Only a workbook that was really written counts as an export, so the
+        // learner's own date moves once the file exists rather than when asked.
         $record->handle();
 
         $response = response()

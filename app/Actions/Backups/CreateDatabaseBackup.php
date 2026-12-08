@@ -31,6 +31,9 @@ use Throwable;
  * start of every run, so two overlapping runs would delete each other's files.
  * A second run waits briefly for the first, then says it is busy rather than
  * risking a corrupted copy.
+ *
+ * A run started by a person records who it was. The name is audit only: it
+ * decides nothing about the copy, and a scheduled run has none.
  */
 final readonly class CreateDatabaseBackup
 {
@@ -50,14 +53,16 @@ final readonly class CreateDatabaseBackup
         private PruneStoredBackups $prune,
     ) {}
 
-    public function handle(BackupSource $source = BackupSource::Manual): ?DatabaseBackup
-    {
+    public function handle(
+        BackupSource $source = BackupSource::Manual,
+        ?int $createdBy = null,
+    ): ?DatabaseBackup {
         $lock = Cache::lock(self::LOCK_KEY, self::LOCK_SECONDS);
 
         $this->waitForTheRunningCopy($lock);
 
         try {
-            return $this->create($source);
+            return $this->create($source, $createdBy);
         } finally {
             $lock->release();
         }
@@ -83,7 +88,7 @@ final readonly class CreateDatabaseBackup
         }
     }
 
-    private function create(BackupSource $source): ?DatabaseBackup
+    private function create(BackupSource $source, ?int $createdBy): ?DatabaseBackup
     {
         $name = $this->fileName();
         $disk = Storage::disk(self::DISK);
@@ -117,6 +122,7 @@ final readonly class CreateDatabaseBackup
                 'path' => $path,
                 'size_bytes' => (int) $disk->size($path),
                 'source' => $source,
+                'created_by' => $createdBy,
             ]);
         } catch (Throwable $exception) {
             // A file the app cannot list is not a stored copy, so it is not left

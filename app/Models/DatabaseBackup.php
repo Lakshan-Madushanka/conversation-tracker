@@ -16,7 +16,10 @@ use Illuminate\Support\Carbon;
  *
  * The row is metadata only: the file itself stays on the disk and is reached
  * through the app's own route. A row whose file has gone missing remains here so
- * the learner sees the copy they made, but it is never offered as a download.
+ * the admin sees the copy they made, but it is never offered as a download.
+ *
+ * `created_by` records who asked for the copy, when a person did. It is audit
+ * metadata: it grants nothing, decides nothing, and is absent on a scheduled run.
  *
  * @property int $id
  * @property string $public_id
@@ -25,10 +28,11 @@ use Illuminate\Support\Carbon;
  * @property string $path
  * @property int $size_bytes
  * @property BackupSource $source
+ * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['public_id', 'disk', 'file_name', 'path', 'size_bytes', 'source'])]
+#[Fillable(['public_id', 'disk', 'file_name', 'path', 'size_bytes', 'source', 'created_by'])]
 class DatabaseBackup extends Model
 {
     /** @use HasFactory<DatabaseBackupFactory> */

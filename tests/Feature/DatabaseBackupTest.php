@@ -78,7 +78,7 @@ function useBackupDatabase(): void
  * The learner's whole saving: the breadth the showcase seeds, one archived
  * session, and one remembered preference.
  */
-function seedTheLearnersWholeLife(): void
+function seedTheLearnersWholeLife(): User
 {
     // The showcase keeps itself out of every environment but the local one, and
     // the borrowed environment is handed straight back: an app that is not
@@ -90,7 +90,8 @@ function seedTheLearnersWholeLife(): void
     // in as before it moved is gone. Sign in as one this database holds, so
     // the seeded rows have their owner beside them — and as an admin, because
     // the whole-database copy is an admin's action.
-    test()->actingAs(User::factory()->admin()->create());
+    $admin = User::factory()->admin()->create();
+    test()->actingAs($admin);
 
     test()->seed(ExportShowcaseSeeder::class);
 
@@ -105,6 +106,8 @@ function seedTheLearnersWholeLife(): void
     // The shared test case rolls the default connection back when the test ends,
     // and by then the default is the file this test moved onto.
     DB::connection()->beginTransaction();
+
+    return $admin;
 }
 
 /** Ask for a backup the way the Settings panel does: a plain form post. */
@@ -263,6 +266,9 @@ it('runs the daily backup through the same stored path and updates the shared da
 
     expect($exitCode)->toBe(0)
         ->and($stored->source)->toBe(BackupSource::Scheduled)
+        // Nobody pressed this button, so nobody is named on the copy. The field
+        // records who asked and is not a stand-in for a permission.
+        ->and($stored->created_by)->toBeNull()
         ->and(Storage::disk('backups')->exists($stored->path))->toBeTrue()
         ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-12-02 02:00:00')
@@ -270,7 +276,16 @@ it('runs the daily backup through the same stored path and updates the shared da
         ->toBe('1');
 });
 
-it('does nothing on a schedule the learner has switched off', function (): void {
+it('records the admin who asked for a copy made by hand', function (): void {
+    useBackupDatabase();
+    $admin = seedTheLearnersWholeLife();
+
+    requestBackup()->assertOk();
+
+    expect(DatabaseBackup::query()->sole()->created_by)->toBe($admin->id);
+});
+
+it('does nothing on a schedule the admin has switched off', function (): void {
     useBackupDatabase();
     seedTheLearnersWholeLife();
 

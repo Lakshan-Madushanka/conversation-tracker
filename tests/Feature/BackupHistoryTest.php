@@ -70,6 +70,44 @@ it('lists stored copies newest first with the date and size each was made', func
         );
 });
 
+/**
+ * Who asked for a copy is kept on the server and nowhere else.
+ *
+ * The history lists exactly the fields it always did, and a copy outlives the
+ * account that made it rather than disappearing with it.
+ */
+it('keeps the admin who made a copy out of what the history reveals', function (): void {
+    Storage::fake('backups');
+
+    $maker = User::factory()->admin()->create(['email' => 'made-the-copy@example.test']);
+    $copy = storedCopy(['created_by' => $maker->id]);
+
+    $this->get(route('settings.backup'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->has('stored_backups', 1)
+            ->where('stored_backups.0.id', $copy->public_id))
+        ->assertDontSee('made-the-copy@example.test')
+        ->assertDontSee('created_by');
+});
+
+it('still lists a copy after the admin who made it is gone', function (): void {
+    Storage::fake('backups');
+
+    $maker = User::factory()->admin()->create();
+    $copy = storedCopy(['created_by' => $maker->id]);
+
+    $maker->delete();
+
+    expect(DatabaseBackup::query()->find($copy->id))->not->toBeNull()
+        ->and(DatabaseBackup::query()->find($copy->id)?->created_by)->toBeNull();
+
+    $this->get(route('settings.backup'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('stored_backups.0.id', $copy->public_id));
+});
+
 it('downloads a stored copy again through its own route', function (): void {
     Storage::fake('backups');
 

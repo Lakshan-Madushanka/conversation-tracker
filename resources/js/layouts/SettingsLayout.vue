@@ -3,11 +3,12 @@ import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { cn } from 'cn';
 import PageHeader from '@/components/PageHeader.vue';
-import { settingsNav, useActiveHref } from '@/lib/navigation';
+import { useActiveHref, useSettingsNav } from '@/lib/navigation';
 
 const { activeWithin } = useActiveHref();
+const settingsNav = useSettingsNav();
 const activeHref = computed(() =>
-    activeWithin(settingsNav.map((item) => item.href)),
+    activeWithin(settingsNav.value.map((item) => item.href)),
 );
 </script>
 

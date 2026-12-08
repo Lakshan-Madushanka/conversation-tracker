@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
@@ -293,24 +294,31 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
     // The export screen and the workbook it hands over. A download is posted, not
-    // link-clicked, because a successful one is remembered as the last backup.
+    // link-clicked, because a successful one is remembered as this learner's last
+    // export rather than as a backup of anything wider.
     Route::get('/settings/export', ExportController::class)->name('settings.export');
     Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');
 
-    // A database backup is its own action, not a scope of the export: it dumps the
-    // whole database, stores the copy privately, and downloads that same file.
-    Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
+    // A database backup is its own action, not a scope of the export: it dumps
+    // the whole database, stores the copy privately, and downloads that same
+    // file. Every account's learning data is inside that copy, so only an admin
+    // reaches it — and a refusal says nothing about what is behind the door.
+    Route::middleware('admin')->group(function (): void {
+        Route::get('/settings/backup', BackupPageController::class)->name('settings.backup');
 
-    // A stored copy is reached by its own UUID, never by its file path. The row is
-    // bound by that public id so a guessed id finds nothing to download.
-    Route::get('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'download'])
-        ->name('settings.backups.download');
-    Route::delete('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'destroy'])
-        ->name('settings.backups.destroy');
+        Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
 
-    // The learner's on/off choice for automatic daily backups.
-    Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
-        ->name('settings.backup.schedule.update');
+        // A stored copy is reached by its own UUID, never by its file path. The row is
+        // bound by that public id so a guessed id finds nothing to download.
+        Route::get('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'download'])
+            ->name('settings.backups.download');
+        Route::delete('/settings/backups/{backup:public_id}', [StoredDatabaseBackupController::class, 'destroy'])
+            ->name('settings.backups.destroy');
+
+        // The on/off choice for automatic daily backups, made for the installation.
+        Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
+            ->name('settings.backup.schedule.update');
+    });
 
     // Account and security. The confirmation link is signed and short-lived,
     // and its id and hash are checked again by the controller, so a forwarded

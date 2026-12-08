@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use App\Actions\Settings\RecordBackupSuccess;
+use App\Actions\Settings\RecordExportSuccess;
 use App\Enums\FeedbackType;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Models\User;
+use App\Support\LearnerExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -55,12 +58,27 @@ function downloadSessions(): TestResponse
     return test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
 }
 
-it('opens the export panel without an invented backup date', function (): void {
+/** The export date the signed-in learner's own settings row remembers. */
+function storedExportDate(): ?string
+{
+    return DB::table('settings')
+        ->where('user_id', auth()->id())
+        ->where('key', LearnerExport::LAST_AT_KEY)
+        ->value('value');
+}
+
+it('opens the export screen with its own date and none of the admin backup props', function (): void {
+    app(RecordExportSuccess::class)->handle(CarbonImmutable::parse('2026-12-01 09:00:00'));
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
     $this->get(route('settings.export'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('settings/Export')
-            ->where('last_backup_at', null)
+            ->where('last_export_at', '2026-12-01T09:00:00+00:00')
+            // The whole-database copy is the admin's, and its date stays on the
+            // backup screen rather than being handed to every learner.
+            ->missing('last_backup_at')
             // The download is posted by the browser, so the screen needs the
             // session's own token to send with it.
             ->where('csrf_token', fn (mixed $token): bool => is_string($token) && $token !== ''));
@@ -292,10 +310,8 @@ it('continues a cell a spreadsheet cannot hold instead of refusing the file', fu
         ->toBe('A cell longer than a spreadsheet can hold continues on the rows below it, marked in the Part column. Nothing is cut short.');
 });
 
-it('records the shared backup date only once the file is ready', function (): void {
+it('records this learner\'s own export date once the file is ready', function (): void {
     CarbonImmutable::setTestNow('2026-12-01 09:00:00');
-
-    expect(DB::table('system_settings')->where('key', 'last_backup_at')->count())->toBe(0);
 
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
@@ -307,19 +323,49 @@ it('records the shared backup date only once the file is ready', function (): vo
         // The screen reads this marker itself, so an HttpOnly copy would leave
         // the learner waiting for a confirmation that already happened.
         ->not->toContain('HttpOnly')
-        ->and(DB::table('system_settings')->where('key', 'last_backup_at')->value('value'))
+        ->and(storedExportDate())
         ->toBe('2026-12-01 09:00:00');
 
     $this->get(route('settings.export'))
-        ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->where('last_export_at', '2026-12-01T09:00:00+00:00'));
 });
 
-it('leaves no workbook behind and keeps the last backup date when the export fails partway', function (): void {
+it('leaves the installation backup date alone when a learner exports', function (): void {
     CarbonImmutable::setTestNow('2026-12-01 09:00:00');
 
-    // A backup that really happened earlier, so the failed run has a real date
-    // it must leave exactly where it was.
-    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-30 08:00:00'));
+    // The system date records a whole-database copy. A learner downloading a
+    // spreadsheet of their own is not one, however wide the scope.
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+    $before = DB::table('system_settings')->pluck('value', 'key')->all();
+
+    $session = PracticeSession::factory()->finished()->create();
+    exportQuestion($session, 1);
+
+    $this->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+
+    expect(DB::table('system_settings')->pluck('value', 'key')->all())->toBe($before);
+});
+
+it('keeps one learner\'s export date off another learner\'s screen', function (): void {
+    CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
+    $session = PracticeSession::factory()->finished()->create();
+    exportQuestion($session, 1);
+
+    $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('settings.export'))
+        ->assertInertia(fn (Assert $page): Assert => $page->where('last_export_at', null));
+});
+
+it('leaves no workbook behind and keeps this learner\'s export date when the export fails partway', function (): void {
+    CarbonImmutable::setTestNow('2026-12-01 09:00:00');
+
+    // An export that really succeeded earlier, so the failed run has a real
+    // date it must leave exactly where it was.
+    app(RecordExportSuccess::class)->handle(CarbonImmutable::parse('2026-11-30 08:00:00'));
 
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
@@ -338,9 +384,9 @@ it('leaves no workbook behind and keeps the last backup date when the export fai
     }
 
     expect(ExportFileReader::tempFiles())->toBe([])
-        ->and(DB::table('system_settings')->where('key', 'last_backup_at')->value('value'))
-        ->toBe('2026-11-30 08:00:00')
-        ->and(DB::table('system_settings')->count())->toBe(1);
+        ->and(DB::table('settings')->where('key', LearnerExport::LAST_AT_KEY)->count())->toBe(1)
+        ->and(storedExportDate())
+        ->toBe('2026-11-30 08:00:00');
 
     $this->get(route('settings.export'))
         ->assertInertia(fn (Assert $page): Assert => $page->where(

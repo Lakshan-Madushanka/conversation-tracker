@@ -13,6 +13,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class AppServiceProvider extends ServiceProvider
@@ -122,9 +123,9 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * A missing or temporarily unavailable page renders a friendly Inertia
-     * error page instead of the framework's default. The original status is
-     * kept, and a failed progress read never shows invented numbers.
+     * A missing, forbidden or temporarily unavailable page renders a friendly
+     * Inertia error page instead of the framework's default. The original status
+     * is kept, and a failed progress read never shows invented numbers.
      */
     protected function configureInertiaExceptions(): void
     {
@@ -137,6 +138,14 @@ class AppServiceProvider extends ServiceProvider
                 $exceptionResponse->exception instanceof NotFoundHttpException
             ) {
                 return $exceptionResponse->render('errors/404');
+            }
+
+            // A refusal says only that this account may not go further. It keeps
+            // the 403, so a learner is never told whether the thing exists.
+            if (
+                $exceptionResponse->exception instanceof AccessDeniedHttpException
+            ) {
+                return $exceptionResponse->render('errors/Forbidden');
             }
 
             if (in_array($exceptionResponse->statusCode(), [500, 503], true)) {

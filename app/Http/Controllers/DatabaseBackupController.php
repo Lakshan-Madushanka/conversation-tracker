@@ -9,6 +9,7 @@ use App\Actions\Settings\RecordBackupSuccess;
 use App\Exceptions\DatabaseBackupBusyException;
 use App\Models\DatabaseBackup;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -31,20 +32,24 @@ class DatabaseBackupController extends Controller
     public const string DONE_COOKIE = 'database_backup_done';
 
     public function store(
+        Request $request,
         CreateDatabaseBackup $create,
         RecordBackupSuccess $record,
     ): BinaryFileResponse|RedirectResponse {
         try {
-            $backup = $create->handle();
+            // The admin who pressed the button is recorded on the copy. The route's
+            // admin middleware is what decides whether they get here at all, so
+            // this names who asked rather than whether they may.
+            $backup = $create->handle(createdBy: $request->user()?->id);
         } catch (DatabaseBackupBusyException) {
             return redirect()
-                ->route('settings.export')
+                ->route('settings.backup')
                 ->with('backup_error', 'A database backup is already running. Nothing was changed on the server; try again when it finishes.');
         }
 
         if (! $backup instanceof DatabaseBackup) {
             return redirect()
-                ->route('settings.export')
+                ->route('settings.backup')
                 ->with('backup_error', 'We could not create a database backup, so nothing was saved. Try again.');
         }
 
@@ -63,7 +68,7 @@ class DatabaseBackupController extends Controller
             self::DONE_COOKIE,
             $backup->file_name,
             0,
-            '/settings/export',
+            '/settings/backup',
             null,
             null,
             false,

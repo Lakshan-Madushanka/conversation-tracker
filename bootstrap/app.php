@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\DatabaseBackupController;
 use App\Http\Controllers\ExportController;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // for; a signed-in learner who opens a guest screen goes Home.
         $middleware->redirectGuestsTo(fn (): string => route('login'));
         $middleware->redirectUsersTo('/');
+
+        // The whole-database backup is an admin tool, so every route that
+        // reaches it carries this alias rather than its own inline check.
+        $middleware->alias([
+            'admin' => EnsureUserIsAdmin::class,
+        ]);
 
         // The export screen reads these markers itself to learn that a file
         // really arrived, so they must reach the browser unencrypted.

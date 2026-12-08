@@ -159,7 +159,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 
 Only these requirements bind the backup. The admin's account tools — listing, roles, suspension, remote sign-in help and their audit trail — are specified in [Admin account management](feature-Admin%20account%20management.md), which adds no cross-account read of study data.
 
-42. Only an admin can open the whole-database backup panel, start a copy, list stored copies, download them or change the daily schedule.
+42. Only an admin can open the whole-database Backup screen, start a copy, list stored copies, download them or change the daily schedule.
 43. Non-admins receive 404/403, cannot discover stored copies, and see no backup entry in navigation.
 44. The backup remains an unfiltered copy of the whole database, as F7 requires. It is never presented as a per-learner export.
 45. The backup schedule, last database-backup date and retention are system-level settings, not learner preferences.
@@ -378,6 +378,8 @@ Admin account management is not part of this step. It follows as its own feature
 #### Tests
 
 - A learner cannot see or reach backup routes or stored copies; an admin can.
+- The backup lives on its own Settings screen, and the Export screen shares none of its props, stored list or schedule control.
+- A learner's export records its own last-export date and never moves the system last-backup date; one learner's date never appears on another's screen.
 - A learner's export contains only their data across every sheet and scope; another learner's identical text never appears.
 - An empty account gets an honest empty export; a failed export reports failure.
 - The admin backup is a genuine whole-database copy; schedule, retention and last date behave as F7 describes.

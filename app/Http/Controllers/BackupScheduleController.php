@@ -10,7 +10,7 @@ use App\Support\BackupSchedule;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * The learner's on-or-off choice for automatic daily backups.
+ * The on-or-off choice an admin makes for the installation's daily backups.
  *
  * Switching off stops future runs only. It deletes nothing: stored copies stay
  * in the list and leave when retention retires them, exactly as before.
@@ -25,7 +25,7 @@ class BackupScheduleController extends Controller
         $update->handle($enabled);
 
         return redirect()
-            ->route('settings.export')
+            ->route('settings.backup')
             ->with(
                 'backup_notice',
                 $enabled

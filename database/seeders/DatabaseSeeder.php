@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Actions\Account\PromoteAccountToAdmin;
 use App\Actions\Collections\SaveItemMark;
 use App\Actions\Reviews\RecordRating;
 use App\Enums\CollectionItemStatus;
@@ -59,6 +60,12 @@ class DatabaseSeeder extends Seeder
         if (! app()->isLocal()) {
             return;
         }
+
+        // Locally the demo account is also the administrator, so the whole-database
+        // backup can be opened by signing in as the same test@example.com this
+        // seeder hands out. Nowhere else: a real installation promotes its first
+        // admin with `accounts:make-admin`, because no screen can grant the role.
+        app(PromoteAccountToAdmin::class)->handle($demo);
 
         // A fresh local database gets a long Library to browse. The seeder
         // itself refuses to run outside the local environment.

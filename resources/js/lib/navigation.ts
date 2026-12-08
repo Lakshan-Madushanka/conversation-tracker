@@ -1,9 +1,10 @@
 import type { Component } from 'vue';
-import { computed } from 'vue';
+import { computed, type ComputedRef } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import {
     BookOpenIcon,
     ChartLineIcon,
+    DatabaseBackupIcon,
     DownloadIcon,
     GraduationCapIcon,
     HouseIcon,
@@ -26,6 +27,7 @@ import {
 } from '@/routes/sessions';
 import {
     account as settingsAccount,
+    backup as settingsBackup,
     exportMethod as settingsExport,
     importMethod as settingsImport,
     index as settingsIndex,
@@ -84,6 +86,27 @@ export const settingsNav: NavItem[] = [
     { label: 'Import', href: settingsImport.url(), icon: UploadIcon },
     { label: 'Export', href: settingsExport.url(), icon: DownloadIcon },
 ];
+
+/** The whole-database backup, which belongs to an admin rather than a learner. */
+const adminSettingsNav: NavItem[] = [
+    { label: 'Backup', href: settingsBackup.url(), icon: DatabaseBackupIcon },
+];
+
+/**
+ * The Settings destinations this account may open.
+ *
+ * The backup screen dumps every account, so the entry appears only for an admin.
+ * Reading the shared role keeps the list honest with what the routes already
+ * refuse; it is a convenience, never the check itself.
+ */
+export function useSettingsNav(): ComputedRef<NavItem[]> {
+    const page = usePage();
+    const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+
+    return computed(() =>
+        isAdmin.value ? [...settingsNav, ...adminSettingsNav] : settingsNav,
+    );
+}
 
 function pathMatches(href: string, path: string): boolean {
     if (href === '/') {

@@ -6,7 +6,7 @@ namespace App\Support;
 
 /**
  * The fixed facts of the backup schedule: when a daily copy runs, how many
- * copies are kept, and the settings keys that remember the learner's choice.
+ * copies are kept, and the system settings keys that remember the choice.
  *
  * These are product decisions, not preferences, so they live in one place the
  * screen, the command and the retention action all read. The daily time is the

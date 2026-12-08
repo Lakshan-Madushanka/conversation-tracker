@@ -78,7 +78,7 @@ function useBackupDatabase(): void
  * The learner's whole saving: the breadth the showcase seeds, one archived
  * session, and one remembered preference.
  */
-function seedTheLearnersWholeLife(): void
+function seedTheLearnersWholeLife(): User
 {
     // The showcase keeps itself out of every environment but the local one, and
     // the borrowed environment is handed straight back: an app that is not
@@ -88,8 +88,10 @@ function seedTheLearnersWholeLife(): void
 
     // The migrated file database starts empty, so the learner the suite signed
     // in as before it moved is gone. Sign in as one this database holds, so
-    // the seeded rows have their owner beside them.
-    test()->actingAs(User::factory()->create());
+    // the seeded rows have their owner beside them — and as an admin, because
+    // the whole-database copy is an admin's action.
+    $admin = User::factory()->admin()->create();
+    test()->actingAs($admin);
 
     test()->seed(ExportShowcaseSeeder::class);
 
@@ -104,6 +106,8 @@ function seedTheLearnersWholeLife(): void
     // The shared test case rolls the default connection back when the test ends,
     // and by then the default is the file this test moved onto.
     DB::connection()->beginTransaction();
+
+    return $admin;
 }
 
 /** Ask for a backup the way the Settings panel does: a plain form post. */
@@ -126,7 +130,7 @@ function liveRowsPerTable(): array
 
 /**
  * Everything saved, table by table, with the rows a backup is allowed to write
- * left out of the comparison: the shared last-backup date and the stored-copy
+ * left out of the comparison: the system last-backup date and the stored-copy
  * metadata. Neither is learning data.
  *
  * @return array<string, list<object>>
@@ -213,7 +217,7 @@ it('names the file the learner was given and records the date it was made', func
         ->toContain(DatabaseBackupController::DONE_COOKIE.'='.$name)
         ->not->toContain('HttpOnly');
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
 });
 
@@ -239,7 +243,7 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
     ]);
 
     requestBackup()
-        ->assertRedirect(route('settings.export'))
+        ->assertRedirect(route('settings.backup'))
         ->assertSessionHas('backup_error');
 
     expect(Storage::disk('backups')->files('spoken-english'))->toBe([])
@@ -247,7 +251,33 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
         ->toBe('2026-11-20 08:00:00');
 });
 
-it('runs the daily backup through the same stored path and updates the shared date', function (): void {
+it('answers a run that never started with the same calm failure as a dump that failed', function (): void {
+    useBackupDatabase();
+    seedTheLearnersWholeLife();
+
+    app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
+
+    // A disk the app cannot open throws before any dump is attempted. Without a
+    // guard the admin meets a server error page instead of the message the
+    // Backup screen already shows, and the retry it offers.
+    config(['filesystems.disks.backups.driver' => 'unconfigured-driver']);
+
+    requestBackup()
+        ->assertRedirect(route('settings.backup'))
+        ->assertSessionHas('backup_error', 'We could not create a database backup, so nothing was saved. Try again.');
+
+    expect(DatabaseBackup::query()->count())->toBe(0)
+        ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
+        ->toBe('2026-11-20 08:00:00');
+
+    // The message promises another try, so a run that failed on the way in has
+    // to hand the shared lock back rather than report itself still running.
+    config(['filesystems.disks.backups.driver' => 'local']);
+
+    requestBackup()->assertOk();
+});
+
+it('runs the daily backup through the same stored path and updates the system last-backup date', function (): void {
     CarbonImmutable::setTestNow('2026-12-02 02:00:00');
 
     useBackupDatabase();
@@ -262,6 +292,9 @@ it('runs the daily backup through the same stored path and updates the shared da
 
     expect($exitCode)->toBe(0)
         ->and($stored->source)->toBe(BackupSource::Scheduled)
+        // Nobody pressed this button, so nobody is named on the copy. The field
+        // records who asked and is not a stand-in for a permission.
+        ->and($stored->created_by)->toBeNull()
         ->and(Storage::disk('backups')->exists($stored->path))->toBeTrue()
         ->and(SystemSetting::query()->where('key', LastBackupAt::KEY)->value('value'))
         ->toBe('2026-12-02 02:00:00')
@@ -269,7 +302,16 @@ it('runs the daily backup through the same stored path and updates the shared da
         ->toBe('1');
 });
 
-it('does nothing on a schedule the learner has switched off', function (): void {
+it('records the admin who asked for a copy made by hand', function (): void {
+    useBackupDatabase();
+    $admin = seedTheLearnersWholeLife();
+
+    requestBackup()->assertOk();
+
+    expect(DatabaseBackup::query()->sole()->created_by)->toBe($admin->id);
+});
+
+it('does nothing on a schedule the admin has switched off', function (): void {
     useBackupDatabase();
     seedTheLearnersWholeLife();
 
@@ -285,7 +327,7 @@ it('does nothing on a schedule the learner has switched off', function (): void 
         ->and(SystemSetting::query()->where('key', BackupSchedule::LAST_ATTEMPT_AT_KEY)->exists())->toBeFalse();
 });
 
-it('records a failed daily run without moving the shared date or deleting good copies', function (): void {
+it('records a failed daily run without moving the system date or deleting good copies', function (): void {
     useBackupDatabase();
     seedTheLearnersWholeLife();
 
@@ -347,7 +389,7 @@ it('says a backup is already running instead of racing a second copy', function 
 
     try {
         requestBackup()
-            ->assertRedirect(route('settings.export'))
+            ->assertRedirect(route('settings.backup'))
             ->assertSessionHas(
                 'backup_error',
                 'A database backup is already running. Nothing was changed on the server; try again when it finishes.',

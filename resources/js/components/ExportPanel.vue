@@ -25,6 +25,9 @@ import { download } from '@/routes/settings/export';
  * written inside the workbook after it. The copy comes from the server, which
  * also writes the same lines into the file.
  *
+ * The date below is this learner's own last download. The whole-database copy,
+ * and the date the server keeps for it, belong to the admin's backup screen.
+ *
  * A file arrives through the browser rather than the app, so a success note
  * waits for the marker the download response leaves behind. Until that marker
  * shows up the screen says it is working, and never that it finished.
@@ -58,10 +61,10 @@ const MARKER = 'session_export_done';
 const MARKER_PATH = '/settings/export';
 
 const props = defineProps<{
-    /** The last backup that really succeeded, or null before the first one. */
-    lastBackupAt: string | null;
     /** The scopes the download accepts, in the order they are offered. */
     scopes: Scope[];
+    /** The last workbook this learner really downloaded. */
+    lastExportAt: string | null;
     /** Why the last export failed, or null when it did not. */
     exportError: string | null;
     /** The session token the posted form carries. */
@@ -162,8 +165,8 @@ function confirmFileArrived(fileName: string): void {
         description: `${fileName} is in your downloads.`,
     });
 
-    // The date below the button is the one the server recorded for this file.
-    router.reload({ only: ['last_backup_at'] });
+    // The date below is the one the server recorded for this learner's file.
+    router.reload({ only: ['last_export_at'] });
 }
 
 function giveUpWaiting(): void {
@@ -362,10 +365,10 @@ onBeforeUnmount(stopWatching);
                 >
                     <div class="space-y-1">
                         <p class="text-xs text-muted-foreground">
-                            <template v-if="lastBackupAt">
-                                Last backup: {{ shortDate(lastBackupAt) }}
+                            <template v-if="lastExportAt">
+                                Last export: {{ shortDate(lastExportAt) }}
                             </template>
-                            <template v-else>No backup yet.</template>
+                            <template v-else>No export yet.</template>
                         </p>
                         <p
                             role="status"

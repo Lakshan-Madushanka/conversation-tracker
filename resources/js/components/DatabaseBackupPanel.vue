@@ -20,7 +20,7 @@ import { store } from '@/routes/settings/backup';
 import type { BackupSchedule, StoredBackup } from '@/types/backup';
 
 /**
- * The whole-database backup, offered beside the spreadsheet export.
+ * The whole-database backup, on the admin's own screen.
  *
  * The two files answer different questions, so this panel never borrows the
  * export's scope wording: it states plainly that the copy is the entire
@@ -40,11 +40,11 @@ const CONFIRM_TIMEOUT_MS = 120_000;
 const MARKER = 'database_backup_done';
 
 /** The path the marker is scoped to, needed to clear it again. */
-const MARKER_PATH = '/settings/export';
+const MARKER_PATH = '/settings/backup';
 
 const props = withDefaults(
     defineProps<{
-        /** The last backup that really succeeded, shared with the export. */
+        /** The last whole-database copy that really succeeded. */
         lastBackupAt: string | null;
         /** Why the last database backup failed, or null when it did not. */
         backupError: string | null;
@@ -176,7 +176,7 @@ onBeforeUnmount(stopWatching);
                 A complete copy of the whole database, kept on this server and
                 downloaded to you. It holds everything — every session,
                 notebook, topic, mark, review, setting and archived item — and
-                is not limited to the export scope chosen above.
+                is not limited to any export scope.
             </CardDescription>
         </CardHeader>
 

@@ -1,9 +1,13 @@
+/** What an account may do, as `App\Enums\UserRole` serialises it. */
+export type UserRole = 'learner' | 'admin';
+
 export type User = {
     id: number;
     name: string;
     email: string;
     avatar?: string;
     email_verified_at: string | null;
+    role: UserRole;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

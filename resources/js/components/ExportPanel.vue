@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
 import { DownloadIcon } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,7 +12,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { shortDate } from '@/lib/format';
 import { download } from '@/routes/settings/export';
 
 /**
@@ -58,8 +56,6 @@ const MARKER = 'session_export_done';
 const MARKER_PATH = '/settings/export';
 
 const props = defineProps<{
-    /** The last backup that really succeeded, or null before the first one. */
-    lastBackupAt: string | null;
     /** The scopes the download accepts, in the order they are offered. */
     scopes: Scope[];
     /** Why the last export failed, or null when it did not. */
@@ -161,9 +157,6 @@ function confirmFileArrived(fileName: string): void {
     toast.success('Your export is ready', {
         description: `${fileName} is in your downloads.`,
     });
-
-    // The date below the button is the one the server recorded for this file.
-    router.reload({ only: ['last_backup_at'] });
 }
 
 function giveUpWaiting(): void {
@@ -361,12 +354,6 @@ onBeforeUnmount(stopWatching);
                     class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4"
                 >
                     <div class="space-y-1">
-                        <p class="text-xs text-muted-foreground">
-                            <template v-if="lastBackupAt">
-                                Last backup: {{ shortDate(lastBackupAt) }}
-                            </template>
-                            <template v-else>No backup yet.</template>
-                        </p>
                         <p
                             role="status"
                             aria-live="polite"

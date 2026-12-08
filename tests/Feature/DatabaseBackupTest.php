@@ -214,7 +214,7 @@ it('names the file the learner was given and records the date it was made', func
         ->toContain(DatabaseBackupController::DONE_COOKIE.'='.$name)
         ->not->toContain('HttpOnly');
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
 });
 
@@ -240,7 +240,7 @@ it('stores nothing and leaves the last backup date alone when the dump is unavai
     ]);
 
     requestBackup()
-        ->assertRedirect(route('settings.export'))
+        ->assertRedirect(route('settings.backup'))
         ->assertSessionHas('backup_error');
 
     expect(Storage::disk('backups')->files('spoken-english'))->toBe([])
@@ -348,7 +348,7 @@ it('says a backup is already running instead of racing a second copy', function 
 
     try {
         requestBackup()
-            ->assertRedirect(route('settings.export'))
+            ->assertRedirect(route('settings.backup'))
             ->assertSessionHas(
                 'backup_error',
                 'A database backup is already running. Nothing was changed on the server; try again when it finishes.',

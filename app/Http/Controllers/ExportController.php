@@ -8,12 +8,6 @@ use App\Actions\Exports\BuildExportFile;
 use App\Actions\Settings\RecordBackupSuccess;
 use App\Enums\ExportScope;
 use App\Http\Requests\ExportDownloadRequest;
-use App\Http\Resources\BackupScheduleResource;
-use App\Http\Resources\DatabaseBackupResource;
-use App\Queries\BackupScheduleStatus;
-use App\Queries\LastBackupAt;
-use App\Queries\StoredDatabaseBackups;
-use App\Support\BackupSchedule;
 use App\Support\ExportWorkbook;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +20,12 @@ use Throwable;
 /**
  * The export screen and the download it offers.
  *
- * Downloading hands over a finished workbook and nothing else: the shared
- * last-backup date moves only once the file is ready, and a run that cannot
- * produce one leaves the learner waiting honestly rather than pretending.
+ * Downloading hands over a finished workbook and nothing else: a run that
+ * cannot produce one leaves the learner waiting honestly rather than pretending.
  *
- * The same screen lists the stored database copies and the daily schedule, so
- * both backup paths share one place and one honest last-backup date.
+ * Only the learner's own spreadsheet belongs here. The whole-database copy, its
+ * stored history and the daily schedule are the installation's, and live on the
+ * admin's backup screen.
  *
  * The learner chooses how much of their saving a file covers, so the request
  * that names no scope never reaches the writer.
@@ -45,14 +39,9 @@ class ExportController extends Controller
      */
     public const string DONE_COOKIE = 'session_export_done';
 
-    public function __invoke(
-        Request $request,
-        LastBackupAt $lastBackupAt,
-        StoredDatabaseBackups $storedBackups,
-        BackupScheduleStatus $scheduleStatus,
-    ): Response {
+    public function __invoke(Request $request): Response
+    {
         return Inertia::render('settings/Export', [
-            'last_backup_at' => $lastBackupAt->current()?->toIso8601String(),
             // The screen offers exactly the choices the download accepts, so a
             // scope can never be asked for that the file cannot honour. Every
             // scope carries the copy its file will state, so the panel and the
@@ -64,25 +53,9 @@ class ExportController extends Controller
                 'supports_session_state_options' => $scope->supportsSessionStateOptions(),
                 'coverage' => $scope->coverageByState(),
             ], ExportScope::cases()),
-            // A database backup is a browser form post too. A failed run comes
-            // back here with the calm reason, and this page is the only place
-            // that shows it, so a success can never borrow that message.
-            'backup_error' => $request->session()->get('backup_error'),
-            'backup_notice' => $request->session()->get('backup_notice'),
             // An export that could not be written comes back here instead of a
             // framework error page, so the learner keeps a way to try again.
             'export_error' => $request->session()->get('export_error'),
-            // The stored copies, newest first, and the limit the screen states.
-            'stored_backups' => array_map(
-                fn (array $stored): array => (new DatabaseBackupResource(
-                    $stored['backup'],
-                    $stored['available'],
-                ))->resolve(),
-                $storedBackups->list(),
-            ),
-            'backup_retention_limit' => BackupSchedule::RETAINED_COPIES,
-            // The switch and what it is doing, separate from the shared date.
-            'backup_schedule' => (new BackupScheduleResource($scheduleStatus->current()))->resolve(),
             // A download is a browser form post rather than an Inertia visit, so
             // the form carries the session token the CSRF check expects.
             'csrf_token' => $request->session()->token(),

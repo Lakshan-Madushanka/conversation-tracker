@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
@@ -302,6 +303,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     // file. Every account's learning data is inside that copy, so only an admin
     // reaches it — and a refusal says nothing about what is behind the door.
     Route::middleware('admin')->group(function (): void {
+        Route::get('/settings/backup', BackupPageController::class)->name('settings.backup');
+
         Route::post('/settings/backup', [DatabaseBackupController::class, 'store'])->name('settings.backup.store');
 
         // A stored copy is reached by its own UUID, never by its file path. The row is

@@ -25,7 +25,7 @@ class StoredDatabaseBackupController extends Controller
 
         if ($temporary === null) {
             return redirect()
-                ->route('settings.export')
+                ->route('settings.backup')
                 ->with('backup_error', 'That stored copy is no longer available on this server.');
         }
 
@@ -39,7 +39,7 @@ class StoredDatabaseBackupController extends Controller
         $removed = $delete->handle($backup);
 
         return redirect()
-            ->route('settings.export')
+            ->route('settings.backup')
             ->with(
                 $removed ? 'backup_notice' : 'backup_error',
                 $removed

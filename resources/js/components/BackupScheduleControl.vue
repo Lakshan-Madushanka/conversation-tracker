@@ -8,7 +8,7 @@ import { update } from '@/routes/settings/backup/schedule';
 import type { BackupSchedule } from '@/types/backup';
 
 /**
- * The learner's on/off choice for automatic daily backups.
+ * The on/off choice for automatic daily backups of the whole database.
  *
  * The switch shows the new choice as soon as it is pressed, then the server's
  * state replaces it once the save returns. The sentence below names the next

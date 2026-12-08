@@ -57,12 +57,12 @@ function actionButton(wrapper: ReturnType<typeof mountPanel>) {
 }
 
 /**
- * The real marker arrives scoped to /settings/export, which a test page at `/`
+ * The real marker arrives scoped to /settings/backup, which a test page at `/`
  * never reads, so the tests leave it at the default path and clear both.
  */
 function clearMarkerCookie(): void {
     document.cookie = `${MARKER}=; max-age=0`;
-    document.cookie = `${MARKER}=; path=/settings/export; max-age=0`;
+    document.cookie = `${MARKER}=; path=/settings/backup; max-age=0`;
 }
 
 beforeEach(() => {
@@ -82,9 +82,7 @@ describe('what the panel promises', () => {
 
         expect(wrapper.text()).toContain('Database backup');
         expect(wrapper.text()).toContain('complete copy of the whole database');
-        expect(wrapper.text()).toContain(
-            'not limited to the export scope chosen above',
-        );
+        expect(wrapper.text()).toContain('not limited to any export scope');
     });
 
     it('is a different action from the spreadsheet download', () => {

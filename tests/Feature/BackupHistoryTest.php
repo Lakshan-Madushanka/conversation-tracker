@@ -55,7 +55,7 @@ it('lists stored copies newest first with the date and size each was made', func
     $newer->created_at = CarbonImmutable::parse('2026-12-01 09:00:00');
     $newer->save();
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('backup_retention_limit', 5)
             ->has('stored_backups', 2)
@@ -88,14 +88,14 @@ it('does not download a copy whose file has gone missing', function (): void {
 
     $backup = DatabaseBackup::factory()->create();
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('stored_backups.0.available', false)
             ->where('stored_backups.0.download_url', null)
         );
 
     $this->get(route('settings.backups.download', $backup->public_id))
-        ->assertRedirect(route('settings.export'))
+        ->assertRedirect(route('settings.backup'))
         ->assertSessionHas('backup_error');
 });
 
@@ -122,7 +122,7 @@ it('removes only the chosen copy after the admin confirms', function (): void {
     $other = storedCopy();
 
     $this->delete(route('settings.backups.destroy', $backup->public_id))
-        ->assertRedirect(route('settings.export'))
+        ->assertRedirect(route('settings.backup'))
         ->assertSessionHas('backup_notice');
 
     expect(DatabaseBackup::query()->find($backup->id))->toBeNull()
@@ -179,12 +179,12 @@ it('switches automatic daily backups on and off and shows the choice straight aw
     Storage::fake('backups');
 
     $this->put(route('settings.backup.schedule.update'), ['enabled' => true])
-        ->assertRedirect(route('settings.export'))
+        ->assertRedirect(route('settings.backup'))
         ->assertSessionHas('backup_notice');
 
     expect(SystemSetting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('1');
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('backup_schedule.enabled', true)
             ->where('backup_schedule.daily_at', '02:00')
@@ -193,11 +193,11 @@ it('switches automatic daily backups on and off and shows the choice straight aw
         );
 
     $this->put(route('settings.backup.schedule.update'), ['enabled' => false])
-        ->assertRedirect(route('settings.export'));
+        ->assertRedirect(route('settings.backup'));
 
     expect(SystemSetting::query()->where('key', BackupSchedule::ENABLED_KEY)->value('value'))->toBe('0');
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('backup_schedule.enabled', false)
             ->where('backup_schedule.state', 'off')
@@ -217,7 +217,7 @@ it('shows a missed daily run with its expected date and leaves the shared date a
     SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_KEY, 'value' => '1']);
     SystemSetting::query()->create(['key' => BackupSchedule::ENABLED_AT_KEY, 'value' => '2026-12-01 10:00:00']);
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('backup_schedule.state', 'missed')
             ->where('backup_schedule.expected_at', '2026-12-02T02:00:00+00:00')
@@ -235,7 +235,7 @@ it('shows a failed daily run honestly and leaves the shared date alone', functio
     SystemSetting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_AT_KEY, 'value' => '2026-12-02 02:01:00']);
     SystemSetting::query()->create(['key' => BackupSchedule::LAST_ATTEMPT_SUCCEEDED_KEY, 'value' => '0']);
 
-    $this->get(route('settings.export'))
+    $this->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('backup_schedule.state', 'failed')
             ->where('backup_schedule.last_attempt_succeeded', false)

@@ -7,7 +7,6 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import ExportPanel from '@/components/ExportPanel.vue';
 
@@ -131,7 +130,6 @@ const SCOPES = [
 
 function mountPanel(
     overrides: Partial<{
-        lastBackupAt: string | null;
         scopes: typeof SCOPES;
         exportError: string | null;
         csrfToken: string;
@@ -139,7 +137,6 @@ function mountPanel(
 ) {
     return mount(ExportPanel, {
         props: {
-            lastBackupAt: null,
             scopes: SCOPES,
             exportError: null,
             csrfToken: 'test-token',
@@ -270,20 +267,8 @@ describe('what the panel promises', () => {
         expect(wrapper.text()).not.toContain('Every notebook, with its topic');
     });
 
-    it('refuses to show a backup date before the first real backup', () => {
-        const wrapper = mountPanel();
-
-        expect(wrapper.text()).toContain('No backup yet.');
-        expect(wrapper.text()).not.toContain('Last backup');
-    });
-
-    it('shows the date the server recorded', () => {
-        const text = mountPanel({
-            lastBackupAt: '2025-03-04T09:00:00+00:00',
-        }).text();
-
-        expect(text).toContain('Last backup');
-        expect(text).toContain('2025');
+    it('shows no whole-database backup date, which is the admin’s to see', () => {
+        expect(mountPanel().text()).not.toContain('Last backup');
     });
 });
 
@@ -447,9 +432,6 @@ describe('the download action', () => {
     });
 
     it('confirms with the real file name once the browser reports the file', async () => {
-        const reload = vi
-            .spyOn(router, 'reload')
-            .mockImplementation(() => undefined);
         const wrapper = mountPanel();
 
         await wrapper.get('form').trigger('submit');
@@ -464,7 +446,6 @@ describe('the download action', () => {
                     'spoken-english-all-data-2026-12-01.xlsx is in your downloads.',
             }),
         );
-        expect(reload).toHaveBeenCalledWith({ only: ['last_backup_at'] });
         expect(downloadButton(wrapper).attributes('disabled')).toBeUndefined();
         // The same confirmation is announced in the page, not only in a toast.
         expect(wrapper.get('[role="status"]').text()).toContain(

@@ -23,8 +23,8 @@ defineOptions({ layout: AppLayout });
         </h1>
 
         <p class="mt-2 max-w-md text-sm text-muted-foreground">
-            Your own data is still here. You can export it from Settings whenever
-            you like.
+            Your own data is still here. You can export it from Settings
+            whenever you like.
         </p>
 
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">

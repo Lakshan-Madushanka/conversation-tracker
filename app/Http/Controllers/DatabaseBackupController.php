@@ -38,13 +38,13 @@ class DatabaseBackupController extends Controller
             $backup = $create->handle();
         } catch (DatabaseBackupBusyException) {
             return redirect()
-                ->route('settings.export')
+                ->route('settings.backup')
                 ->with('backup_error', 'A database backup is already running. Nothing was changed on the server; try again when it finishes.');
         }
 
         if (! $backup instanceof DatabaseBackup) {
             return redirect()
-                ->route('settings.export')
+                ->route('settings.backup')
                 ->with('backup_error', 'We could not create a database backup, so nothing was saved. Try again.');
         }
 
@@ -63,7 +63,7 @@ class DatabaseBackupController extends Controller
             self::DONE_COOKIE,
             $backup->file_name,
             0,
-            '/settings/export',
+            '/settings/backup',
             null,
             null,
             false,

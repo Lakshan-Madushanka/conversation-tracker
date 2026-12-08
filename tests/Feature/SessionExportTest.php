@@ -8,6 +8,7 @@ use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -55,12 +56,12 @@ function downloadSessions(): TestResponse
     return test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
 }
 
-it('opens the export panel without an invented backup date', function (): void {
+it('opens the export screen without a backup date it no longer owns', function (): void {
     $this->get(route('settings.export'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('settings/Export')
-            ->where('last_backup_at', null)
+            ->missing('last_backup_at')
             // The download is posted by the browser, so the screen needs the
             // session's own token to send with it.
             ->where('csrf_token', fn (mixed $token): bool => is_string($token) && $token !== ''));
@@ -310,7 +311,10 @@ it('records the shared backup date only once the file is ready', function (): vo
         ->and(DB::table('system_settings')->where('key', 'last_backup_at')->value('value'))
         ->toBe('2026-12-01 09:00:00');
 
-    $this->get(route('settings.export'))
+    // The shared date now belongs to the admin's backup screen; the learner's
+    // export screen no longer reports it.
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('settings.backup'))
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_backup_at', '2026-12-01T09:00:00+00:00'));
 });
 

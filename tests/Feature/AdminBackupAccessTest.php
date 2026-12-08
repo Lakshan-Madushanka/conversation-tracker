@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Queries\LastBackupAt;
 use App\Support\BackupSchedule;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * The whole-database backup is an admin tool, not a learner one.
@@ -90,6 +91,39 @@ it('refuses a learner a stored copy regardless of who was signed in when it was 
         ->assertForbidden();
 
     expect(DatabaseBackup::query()->find($copy->id))->not->toBeNull();
+});
+
+it('refuses a learner the backup screen and opens it for an admin', function (): void {
+    Storage::fake('backups');
+
+    $this->get(route('settings.backup'))->assertForbidden();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('settings.backup'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page): Assert => $page->component('settings/Backup'));
+});
+
+it('keeps every backup prop out of what the export screen shares with a learner', function (): void {
+    Storage::fake('backups');
+
+    $copy = DatabaseBackup::factory()->create();
+    Storage::disk('backups')->put($copy->path, 'stand-in-backup-bytes');
+
+    $response = $this->get(route('settings.export'));
+
+    $response->assertInertia(fn (Assert $page): Assert => $page
+        ->component('settings/Export')
+        ->missing('stored_backups')
+        ->missing('backup_schedule')
+        ->missing('backup_retention_limit')
+        ->missing('last_backup_at')
+        ->missing('backup_error')
+        ->missing('backup_notice')
+    );
+
+    // A copy cannot be discovered by reading what the page already holds.
+    expect($response->getContent())->not->toContain($copy->public_id);
 });
 
 it('switches the daily schedule on for an admin without inventing a backup date', function (): void {

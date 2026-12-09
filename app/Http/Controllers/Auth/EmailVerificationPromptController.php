@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\SafeIntendedUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,7 +22,7 @@ class EmailVerificationPromptController extends Controller
         $user = $request->user();
 
         if ($user !== null && $user->hasVerifiedEmail()) {
-            return redirect()->intended(route('home'));
+            return redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
         }
 
         return Inertia::render('auth/VerifyEmail', [

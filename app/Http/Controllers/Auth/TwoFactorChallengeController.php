@@ -10,6 +10,7 @@ use App\Actions\Auth\VerifyTwoFactorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\TwoFactorChallengeRequest;
 use App\Support\KnownDeviceCookie;
+use App\Support\SafeIntendedUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -84,7 +85,7 @@ final class TwoFactorChallengeController extends Controller
             $request->ip(),
         );
 
-        $response = redirect()->intended(route('home'));
+        $response = redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
 
         if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');

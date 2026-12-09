@@ -504,6 +504,8 @@ Every learner now signs in and sees only their own data. Accounts support email/
 
 **Admin:** an out-of-band admin account can create, download and schedule whole-database backups, and can manage accounts from their own area. Admins cannot browse another learner's study data, and the last admin cannot be deleted or demoted. The account tools are [F16](features/feature-Admin%20account%20management.md).
 
+**Launch gate:** the work closes with a whole-app pass over seeded data — speed measured against stated budgets, WCAG 2.2 AA, consistent wording and states, dependency and secret hygiene, and every security control signed off with evidence in `design/quality-reports/`.
+
 **Full specification:** [Multi-user authentication and accounts](features/feature-Multi-user%20authentication%20and%20accounts.md).
 
 ---

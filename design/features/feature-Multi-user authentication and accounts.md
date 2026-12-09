@@ -10,6 +10,8 @@ Because a whole-database dump contains every account, it remains an **admin/owne
 
 Admins also manage accounts themselves — finding an account, changing its role, locking it, and clearing what stops a learner signing in. That is specified in [Admin account management](feature-Admin%20account%20management.md), which narrows what "admin" means here and keeps every study row out of its reach.
 
+A final gate closes the work. Once accounts and the admin tools are built, the whole app is walked on seeded data, measured for speed and accessibility, and every security control is signed off with evidence in `design/quality-reports/` — not inferred from a green test suite.
+
 **Status:** planned. This document defines intended behaviour and acceptance criteria; it is not evidence that authentication or isolation has been implemented.
 
 ### Decisions
@@ -24,6 +26,7 @@ Admins also manage accounts themselves — finding an account, changing its role
 - **Security notices cover both sensitive changes and new-device sign-ins.** A sign-in from a device new to the account sends a notice; a known device sends none.
 - **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only read across accounts.
 - **Minimum role model:** Learner and Admin. Admin covers the whole-database backup and its schedule, plus the account-status and sign-in-help tools defined by [Admin account management](feature-Admin%20account%20management.md). Admins never browse another learner's study data.
+- **A launch quality gate closes the feature.** Speed, clarity, consistency, accessibility and security are checked over the whole app on seeded data after the admin tools land, and each security control is signed off with evidence in `design/quality-reports/` rather than assumed from a passing suite.
 - **Dev stage, no backfill:** ownership columns land in a fresh schema; the local database is reset and reseeded. Historical quality reports that describe a single-user app remain historical records.
 
 ### Assumptions
@@ -202,6 +205,18 @@ Only these requirements bind the backup. The admin's account tools — listing, 
 - Laravel's own breach verifier passes a password when the remote list cannot be read, so the app binds its own `App\Support\BreachListVerifier` to that contract for the whole process. An outage refuses with the calm retry message instead, which is what makes requirement 59 true everywhere rather than only where a request remembers to ask.
 - Both tiers are covered: the production tier through the framework's DNS fake and a faked breach-list response with the environment forced to production, and the simple tier in the environment every other test already runs in.
 
+#### Launch quality gate
+
+61. Accounts are not released on the strength of the new screens alone. Every feature — Home, sessions and topics, Library, Collections, Notebooks, Review, custom reviews, Progress, export, Settings, the admin backup and account management — is exercised end to end in the built-in browser against the running app, on seeded demo data, as a learner and, where a screen differs for them, as an admin.
+62. Security is confirmed, not assumed. Every control in Sign-in security, the hardening decisions, Data ownership and isolation, the validation sections and the rate limit map is a pass/fail line in the report, each with the evidence that shows it holding: the test that proves it, or the request and response that do.
+63. A failed control blocks the release. It is fixed before sign-off, or written into the report as an accepted risk with its reason and who accepted it. No control is left unlisted, and no failure is left implied.
+64. Speed is measured rather than described: a page answers in a stated time on a stated dataset, a list issues the same number of queries at one row and at fifty, and a screen's payload carries nothing it does not render. A measured regression is fixed or recorded as a budget the release accepts.
+65. Every screen this feature adds or changes meets WCAG 2.2 AA and can be completed by keyboard alone: it reflows at 320 px and 200% zoom without loss, contrast meets the AA ratio, focus is always visible, motion honours the reduced-motion preference, fields have labels, errors are announced, and no control is understood only by its colour or icon.
+66. One word means one thing across the app. Each task — create, rename, archive, delete, confirm, undo — looks and reads the same wherever it appears, and the auth screens, Settings and the admin area use the existing field, error and confirmation patterns rather than inventing their own.
+67. A learner never meets a raw failure. Empty, refused, throttled, expired and error states say what happened and what to do next, in the calm voice the rest of the app uses, and no stack trace, status code, SQL fragment or internal identifier reaches them.
+68. The release adds no dependency to check itself. Audits use what is installed: `composer audit`, `npm audit`, and a scan for secrets and personal data across the repository, logs, exports, stored backups and shared props. Every environment key the feature added is documented where the others are.
+69. The gate ends in one report under `design/quality-reports/`, covering the whole app rather than one module: a verdict, the security table, the screens exercised in the built-in browser, the measurements behind every budget, the fixes made, what was reviewed rather than executed, and the evidence gaps named. A privacy or security claim in the product spec is true only if a line in that report proves it.
+
 ## Technical
 
 This is a high-level implementation sequence, not a final file or schema design.
@@ -218,6 +233,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 10. **Harden.** Turnstile, enumeration-safe responses, security headers and cookies, noindex for private pages, security notifications, the environment tiers for password strength and email validity, and the two account writes the rate limit map now covers.
 11. **Migrate the test suite and seeders.** Sign in a test learner by default; make root factories owner-aware; update seeders to demo learners; add the isolation and route-protection suites.
 12. **Sync the design documents and verify.** Update the product spec, feature list and every feature assumption that said "one learner"; then run Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check`, and complete an accessible browser pass.
+13. **Close the gate.** With accounts and the admin tools built, walk every feature in the built-in browser on seeded data, measure the pages and payloads, confirm each security control with evidence, fix what fails, and write the launch quality report in `design/quality-reports/` beside the design documents.
 
 ### Ownership map
 
@@ -418,6 +434,26 @@ Admin account management is not part of this step. It follows as its own feature
 - An external return address is refused.
 - Private pages send noindex; auth pages include no private props.
 - Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass.
+
+### Step 11: Polish, quality and security sign-off
+
+**What it delivers:** Every feature re-walked on seeded data, a measured speed and accessibility pass, and a security sign-off that names its evidence. The deliverable is `design/quality-reports/quality-report-security-and-polish.md`.
+
+This step runs after Steps 1–10 and after [Admin account management](feature-Admin%20account%20management.md) is built. It judges the finished app, so it is the last check before release.
+
+The walk is manual in the literal sense: the built-in browser opens the running app, signs in as each account, fills the real forms and reads the screen. A check that was only read in code or inferred from a passing test is not counted as executed.
+
+#### Checks
+
+- Each feature is walked end to end in the built-in browser as a learner — Home, sessions, Library and its bulk actions, Collections, Notebooks, Review, custom reviews, Progress, export and Settings — and the admin screens as an admin, on seeded demo data. Anything that stops, confuses or contradicts itself is fixed here. Where a screenshot does not render the page, the check is read from the browser's snapshot and script evaluation instead of being skipped.
+- A second session cannot read, change or be shown another learner's rows from any screen, and every owner-scoped address answers 404 when used directly.
+- Each control is recorded pass or fail with its evidence: unauthenticated access refused, verification gated, session rotated on sign-in and revoked on sign-out, CSRF, cookie flags, security headers, noindex, Turnstile failing closed, enumeration-safe answers, every limiter answering in the learner's own screen without disclosing remaining attempts, counters cleared on success, the production password and email tiers including fail-closed remote checks, 2FA withholding access until the challenge passes, social linking rules, the deletion window and purge, admin/learner separation, and no secret in props, logs, exports or backups.
+- Speed is measured on the seeded dataset against a stated budget: server time per page, payload size, and query counts that stay flat as a list grows. The numbers go in the report.
+- Every new or changed screen is completed by keyboard alone in the built-in browser and has visible focus, meets AA contrast, reflows at 320 px and 200% zoom, labels its fields, announces its errors, and honours reduced motion — in light and dark mode.
+- The same words and patterns are used for the same things across the app, and empty, refused, throttled, expired and error states read in the app's voice without exposing anything internal.
+- `composer audit` and `npm audit` are clean or every advisory is recorded with a reason, and a scan of the repository, logs, exports, stored backups and shared props finds no secret or personal data.
+- The report carries one row per security control with its evidence, the screens opened in the browser pass, the measurements, the fixes by area, what was reviewed rather than executed, and the evidence gaps. A control that failed and was not fixed is an accepted risk with a name against it, not an omission.
+- Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass after the last fix.
 
 ## Closed questions
 

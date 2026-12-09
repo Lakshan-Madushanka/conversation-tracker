@@ -354,9 +354,10 @@ it('throttles repeated provider redirects calmly', function (): void {
     }
 
     $this->get(route('social.redirect', ['provider' => 'google']))
+        ->assertStatus(429)
         ->assertSessionHas(
             'status',
-            'Too many sign-in attempts. Please wait a minute and try again.',
+            'Too many attempts. Try again in 60 seconds.',
         );
 });
 

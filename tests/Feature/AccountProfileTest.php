@@ -6,6 +6,7 @@ use App\Enums\SecurityEvent;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use App\Notifications\VerifyPendingEmail;
+use App\Support\AuthThrottleKeys;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -140,6 +141,14 @@ it('refuses the current address and an address another account holds', function 
 
     $this->actingAs($learner);
 
+    // Each refusal counts against the shared resend budget; forget the attempts
+    // so the test can walk all three paths in one minute.
+    $forgetAttempts = fn (): mixed => clearLimiter(
+        'verification-resend',
+        AuthThrottleKeys::accountOrIp($learner, null),
+    );
+
+    $forgetAttempts();
     $this->from(route('settings.account'))
         ->patch(route('settings.account.email'), [
             'email' => 'MINE@example.com',
@@ -147,6 +156,7 @@ it('refuses the current address and an address another account holds', function 
         ])
         ->assertSessionHasErrors(['email' => 'This is already your email address.']);
 
+    $forgetAttempts();
     $this->from(route('settings.account'))
         ->patch(route('settings.account.email'), [
             'email' => 'taken@example.com',
@@ -154,6 +164,7 @@ it('refuses the current address and an address another account holds', function 
         ])
         ->assertSessionHasErrors(['email' => 'That email address is already in use.']);
 
+    $forgetAttempts();
     $this->from(route('settings.account'))
         ->patch(route('settings.account.email'), [
             'email' => 'reserved@example.com',

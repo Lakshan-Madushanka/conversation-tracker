@@ -97,7 +97,7 @@ Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'
 Route::middleware('auth')->group(function (): void {
     Route::get('/email/verify', EmailVerificationPromptController::class)->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
+        ->middleware(['signed', 'throttle:verification-link'])
         ->name('verification.verify');
     Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
         ->middleware('throttle:verification-resend')
@@ -328,15 +328,19 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     // the parent route function, and a child called "name" collides with the
     // function's read-only name property.
     Route::patch('/settings/account/name', [AccountController::class, 'updateName'])->name('settings.account.profile');
-    Route::patch('/settings/account/email', [AccountController::class, 'requestEmailChange'])->name('settings.account.email');
+    Route::patch('/settings/account/email', [AccountController::class, 'requestEmailChange'])
+        ->middleware('throttle:verification-resend')
+        ->name('settings.account.email');
     Route::get('/settings/account/email/confirm/{id}/{hash}', EmailChangeController::class)
         ->whereNumber('id')
-        ->middleware(['signed', 'throttle:6,1'])
+        ->middleware(['signed', 'throttle:verification-link'])
         ->name('settings.account.email.confirm');
     Route::delete('/settings/account', [AccountController::class, 'destroy'])->name('settings.account.destroy');
 
     Route::get('/settings/security', [SecurityController::class, 'show'])->name('settings.security');
-    Route::patch('/settings/security/password', [SecurityController::class, 'updatePassword'])->name('settings.security.password');
+    Route::patch('/settings/security/password', [SecurityController::class, 'updatePassword'])
+        ->middleware('throttle:password-change')
+        ->name('settings.security.password');
     // The first password for a social-only account has no current password to
     // confirm, so it has its own guard and its own action.
     Route::patch('/settings/security/password/set', [SecurityController::class, 'setPassword'])

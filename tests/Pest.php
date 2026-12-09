@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -76,6 +77,16 @@ function asGuest(): void
     Auth::forgetGuards();
 
     app('session.store')->flush();
+}
+
+/**
+ * Forget the attempts a named limiter has recorded for one key, so a test can
+ * walk several paths that share a budget without tripping the throttle.
+ */
+function clearLimiter(string $limiter, string $key): void
+{
+    RateLimiter::clear(md5($limiter.$key));
+    RateLimiter::clear($limiter.':'.$key);
 }
 
 /**

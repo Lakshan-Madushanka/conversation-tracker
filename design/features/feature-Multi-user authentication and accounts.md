@@ -12,12 +12,13 @@ Admins also manage accounts themselves — finding an account, changing its role
 
 A final gate closes the work. Once accounts and the admin tools are built, the whole app is walked on seeded data, measured for speed and accessibility, and every security control is signed off with evidence in `design/quality-reports/` — not inferred from a green test suite.
 
-**Status:** planned. This document defines intended behaviour and acceptance criteria; it is not evidence that authentication or isolation has been implemented.
+**Status:** shipped. The feature is implemented and passed its launch quality gate on 9 December 2026; the evidence is in [the quality report](../quality-reports/quality-report-multi-user-authentication.md). The separate admin account-management screens described in [Admin account management](feature-Admin%20account%20management.md) remain planned, and their gate runs when they land.
 
 ### Decisions
 
 - **Hand-rolled authentication** on Laravel's built-in `Auth`, password broker, signed email-verification URLs and rate limiter, using the existing Actions, Requests, Queries, Resources and Support layers. Laravel Fortify is not used.
 - **Google only** for social sign-in in this iteration, using `laravel/socialite`. The provider list is configuration, so GitHub or Microsoft can be added later without a schema change.
+- **A listed provider without credentials is marked unavailable, not hidden.** A provider in the configuration stays visible where a learner may need to disconnect a connection made earlier, but a sign-in attempt is never started when its client id or secret is missing: the button is disabled and the Security screen reads "Not available right now" instead of sending the learner to the provider's own error page. A provider that is not listed is never shown at all.
 - **Optional TOTP two-factor authentication** with one-time recovery codes. No mandatory enrolment.
 - **Cloudflare Turnstile** on public auth forms when configured. It fails closed in production and is explicitly bypassed in local/testing.
 - **Email verification is required** before learning data is available.

@@ -246,9 +246,9 @@ it('throttles repeated wrong codes', function (): void {
     }
 
     submitTwoFactorCode($valid)
-        ->assertRedirect()
+        ->assertStatus(429)
         ->assertSessionHasErrors([
-            'code' => 'Too many attempts. Please wait a minute and try again.',
+            'code' => 'Too many attempts. Try again in 60 seconds.',
         ]);
 
     $this->assertGuest();

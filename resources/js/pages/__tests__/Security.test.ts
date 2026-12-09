@@ -37,6 +37,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
                 providers: inertia.providers,
             },
             errors: inertia.errors,
+            throttle: null,
         },
     }),
     router: {

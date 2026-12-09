@@ -33,6 +33,11 @@ declare module '@inertiajs/core' {
                 voice_id: string | null;
                 rate: number;
             } | null;
+            throttle: {
+                seconds: number;
+                field: string | null;
+                message: string;
+            } | null;
             errors: Record<string, string>;
             [key: string]: unknown;
         };

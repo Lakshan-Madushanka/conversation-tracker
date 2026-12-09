@@ -3,11 +3,13 @@ import { ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { login } from '@/routes';
 import { email as passwordEmail } from '@/routes/password';
 
@@ -25,6 +27,10 @@ const form = useForm({
     email: '',
     'cf-turnstile-response': '',
 });
+
+const { active: throttleActive, label: throttleLabel } = useThrottleCountdown();
+
+const errors = useMergedFormErrors(form);
 
 function submit(): void {
     form.post(passwordEmail.url(), {
@@ -51,7 +57,7 @@ function submit(): void {
         {{ status }}
     </p>
 
-    <AuthErrors :errors="form.errors" class="mb-4" />
+    <AuthErrors :errors="errors" class="mb-4" />
 
     <form class="space-y-4" @submit.prevent="submit">
         <div class="space-y-1.5">
@@ -62,12 +68,10 @@ function submit(): void {
                 type="email"
                 autocomplete="username"
                 required
-                :aria-invalid="Boolean(form.errors.email)"
-                :aria-describedby="
-                    form.errors.email ? 'email-error' : undefined
-                "
+                :aria-invalid="Boolean(errors.email)"
+                :aria-describedby="errors.email ? 'email-error' : undefined"
             />
-            <AuthFieldError id="email-error" :message="form.errors.email" />
+            <AuthFieldError id="email-error" :message="errors.email" />
         </div>
 
         <TurnstileWidget
@@ -77,11 +81,13 @@ function submit(): void {
             @update:token="form['cf-turnstile-response'] = $event ?? ''"
         />
 
+        <ThrottleCountdown :active="throttleActive" :label="throttleLabel" />
+
         <Button
             type="submit"
             size="lg"
             class="h-11 w-full"
-            :disabled="form.processing"
+            :disabled="form.processing || throttleActive"
         >
             Email password reset link
         </Button>

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { DownloadIcon, TriangleAlertIcon } from '@lucide/vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
+import { useThrottleCountdown } from '@/lib/throttle';
 import { exportMethod as exportRoute } from '@/routes/settings';
 import {
     destroy as destroyAccount,
@@ -51,6 +53,15 @@ const emailForm = useForm({ email: '', password: '' });
 const deleteForm = useForm({ password: '', confirm: '' });
 
 const deleteOpen = ref(false);
+
+const {
+    active: throttleActive,
+    label: throttleLabel,
+    appliesTo,
+} = useThrottleCountdown();
+
+/** The email form is the one this page can be throttled on. */
+const emailThrottled = computed(() => appliesTo('email'));
 
 /** A refused confirmation link lands here; the form's own errors stay beside the field. */
 const emailError = computed(
@@ -201,7 +212,15 @@ function deleteAccount(): void {
                         />
                     </div>
 
-                    <Button type="submit" :disabled="emailForm.processing">
+                    <ThrottleCountdown
+                        :active="throttleActive"
+                        :label="throttleLabel"
+                    />
+
+                    <Button
+                        type="submit"
+                        :disabled="emailForm.processing || emailThrottled"
+                    >
                         Send confirmation link
                     </Button>
                 </form>

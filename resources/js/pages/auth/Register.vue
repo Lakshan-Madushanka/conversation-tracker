@@ -4,11 +4,13 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
 import SocialSignInButtons from '@/components/SocialSignInButtons.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { login } from '@/routes';
 import { store as registerStore } from '@/routes/register';
 
@@ -24,6 +26,10 @@ const form = useForm({
     password_confirmation: '',
     'cf-turnstile-response': '',
 });
+
+const { active: throttleActive, label: throttleLabel } = useThrottleCountdown();
+
+const errors = useMergedFormErrors(form);
 
 function submit(): void {
     form.post(registerStore.url(), {
@@ -44,7 +50,7 @@ function submit(): void {
         </p>
     </div>
 
-    <AuthErrors :errors="form.errors" class="mb-4" />
+    <AuthErrors :errors="errors" class="mb-4" />
 
     <form class="space-y-4" @submit.prevent="submit">
         <div class="space-y-1.5">
@@ -55,10 +61,10 @@ function submit(): void {
                 type="text"
                 autocomplete="name"
                 required
-                :aria-invalid="Boolean(form.errors.name)"
-                :aria-describedby="form.errors.name ? 'name-error' : undefined"
+                :aria-invalid="Boolean(errors.name)"
+                :aria-describedby="errors.name ? 'name-error' : undefined"
             />
-            <AuthFieldError id="name-error" :message="form.errors.name" />
+            <AuthFieldError id="name-error" :message="errors.name" />
         </div>
 
         <div class="space-y-1.5">
@@ -69,12 +75,10 @@ function submit(): void {
                 type="email"
                 autocomplete="email"
                 required
-                :aria-invalid="Boolean(form.errors.email)"
-                :aria-describedby="
-                    form.errors.email ? 'email-error' : undefined
-                "
+                :aria-invalid="Boolean(errors.email)"
+                :aria-describedby="errors.email ? 'email-error' : undefined"
             />
-            <AuthFieldError id="email-error" :message="form.errors.email" />
+            <AuthFieldError id="email-error" :message="errors.email" />
         </div>
 
         <div class="space-y-1.5">
@@ -85,18 +89,15 @@ function submit(): void {
                 type="password"
                 autocomplete="new-password"
                 required
-                :aria-invalid="Boolean(form.errors.password)"
+                :aria-invalid="Boolean(errors.password)"
                 :aria-describedby="
-                    form.errors.password ? 'password-error' : 'password-hint'
+                    errors.password ? 'password-error' : 'password-hint'
                 "
             />
             <p id="password-hint" class="text-xs text-muted-foreground">
                 Use a strong password you don’t use anywhere else.
             </p>
-            <AuthFieldError
-                id="password-error"
-                :message="form.errors.password"
-            />
+            <AuthFieldError id="password-error" :message="errors.password" />
         </div>
 
         <div class="space-y-1.5">
@@ -107,16 +108,16 @@ function submit(): void {
                 type="password"
                 autocomplete="new-password"
                 required
-                :aria-invalid="Boolean(form.errors.password_confirmation)"
+                :aria-invalid="Boolean(errors.password_confirmation)"
                 :aria-describedby="
-                    form.errors.password_confirmation
+                    errors.password_confirmation
                         ? 'password-confirmation-error'
                         : undefined
                 "
             />
             <AuthFieldError
                 id="password-confirmation-error"
-                :message="form.errors.password_confirmation"
+                :message="errors.password_confirmation"
             />
         </div>
 
@@ -127,11 +128,13 @@ function submit(): void {
             @update:token="form['cf-turnstile-response'] = $event ?? ''"
         />
 
+        <ThrottleCountdown :active="throttleActive" :label="throttleLabel" />
+
         <Button
             type="submit"
             size="lg"
             class="h-11 w-full"
-            :disabled="form.processing"
+            :disabled="form.processing || throttleActive"
         >
             Create account
         </Button>

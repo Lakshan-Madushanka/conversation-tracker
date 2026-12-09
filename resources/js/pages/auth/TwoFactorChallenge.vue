@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { cancel, store } from '@/routes/two-factor/challenge';
 
 defineOptions({ layout: AuthLayout });
@@ -24,6 +26,19 @@ const form = useForm({
     code: '',
     recovery_code: '',
 });
+
+const {
+    active: throttleActive,
+    label: throttleLabel,
+    appliesTo,
+} = useThrottleCountdown();
+
+const errors = useMergedFormErrors(form);
+
+/** Either code field can be the one the limiter parked. */
+const throttled = computed(
+    () => appliesTo('code') || appliesTo('recovery_code'),
+);
 
 function chooseMode(next: ChallengeMode): void {
     mode.value = next;
@@ -78,7 +93,7 @@ function cancelSignIn(): void {
         {{ status }}
     </p>
 
-    <AuthErrors :errors="form.errors" class="mb-4" />
+    <AuthErrors :errors="errors" class="mb-4" />
 
     <form class="space-y-4" @submit.prevent="submit">
         <div
@@ -117,15 +132,13 @@ function cancelSignIn(): void {
                 maxlength="6"
                 required
                 autofocus
-                :aria-invalid="Boolean(form.errors.code)"
-                :aria-describedby="
-                    form.errors.code ? 'code-error' : 'code-hint'
-                "
+                :aria-invalid="Boolean(errors.code)"
+                :aria-describedby="errors.code ? 'code-error' : 'code-hint'"
             />
             <p id="code-hint" class="text-xs text-muted-foreground">
                 Codes change every 30 seconds.
             </p>
-            <AuthFieldError id="code-error" :message="form.errors.code" />
+            <AuthFieldError id="code-error" :message="errors.code" />
         </div>
 
         <div v-else class="space-y-1.5">
@@ -139,9 +152,9 @@ function cancelSignIn(): void {
                 spellcheck="false"
                 required
                 autofocus
-                :aria-invalid="Boolean(form.errors.recovery_code)"
+                :aria-invalid="Boolean(errors.recovery_code)"
                 :aria-describedby="
-                    form.errors.recovery_code
+                    errors.recovery_code
                         ? 'recovery-code-error'
                         : 'recovery-code-hint'
                 "
@@ -152,15 +165,17 @@ function cancelSignIn(): void {
             </p>
             <AuthFieldError
                 id="recovery-code-error"
-                :message="form.errors.recovery_code"
+                :message="errors.recovery_code"
             />
         </div>
+
+        <ThrottleCountdown :active="throttleActive" :label="throttleLabel" />
 
         <Button
             type="submit"
             size="lg"
             class="h-11 w-full"
-            :disabled="form.processing"
+            :disabled="form.processing || throttled"
         >
             Continue
         </Button>

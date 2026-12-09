@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AccountStatus;
 use App\Enums\UserRole;
 use App\Support\AccountDeletionRules;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $pending_email
  * @property Carbon|null $email_verified_at
  * @property CarbonImmutable|null $deletion_requested_at
+ * @property CarbonImmutable|null $suspended_at
  * @property string|null $password
  * @property UserRole $role
  * @property string|null $remember_token
@@ -69,6 +71,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'deletion_requested_at' => 'immutable_datetime',
+            'suspended_at' => 'immutable_datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
             'two_factor_secret' => 'encrypted',
@@ -82,6 +85,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function socialAccounts(): HasMany
     {
         return $this->hasMany(SocialAccount::class);
+    }
+
+    /** @return HasMany<KnownDevice, $this> */
+    public function knownDevices(): HasMany
+    {
+        return $this->hasMany(KnownDevice::class);
     }
 
     /** Whether the learner can still sign in with a password of their own. */
@@ -108,6 +117,18 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isPendingDeletion(): bool
     {
         return $this->deletion_requested_at !== null;
+    }
+
+    /** Whether an admin has locked this account out of sign-in. */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    /** The single status the admin account list reports. */
+    public function accountStatus(): AccountStatus
+    {
+        return AccountStatus::for($this);
     }
 
     /** The moment the scheduled purge may remove the account, if it is locked. */

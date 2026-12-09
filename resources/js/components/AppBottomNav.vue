@@ -12,14 +12,15 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import {
-    mobileMoreNav,
-    mobilePrimaryNav,
     useActiveHref,
+    useMobileMoreNav,
+    mobilePrimaryNav,
 } from '@/lib/navigation';
 
 const { activeWithin } = useActiveHref();
+const moreNav = useMobileMoreNav();
 const moreIsActive = computed(
-    () => activeWithin(mobileMoreNav.map((item) => item.href)) !== '',
+    () => activeWithin(moreNav.value.map((item) => item.href)) !== '',
 );
 const moreOpen = ref(false);
 
@@ -76,7 +77,7 @@ const linkClasses = (active: boolean) =>
                         </SheetHeader>
 
                         <ul class="grid gap-1 pb-4">
-                            <li v-for="item in mobileMoreNav" :key="item.href">
+                            <li v-for="item in moreNav" :key="item.href">
                                 <Link
                                     :href="item.href"
                                     :aria-current="

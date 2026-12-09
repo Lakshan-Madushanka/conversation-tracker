@@ -10,12 +10,14 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Keeps the whole-database backup in admin hands.
+ * Keeps the account-level tools in admin hands.
  *
- * The dump holds every account's learning data, so a signed-in learner is not
- * enough: only an admin reaches these routes. A refusal is a plain 403, which
- * says nothing about what exists behind it, and a guest never gets this far
- * because the auth and verified middleware run first.
+ * A signed-in learner is not enough: only a verified admin reaches these
+ * routes, and a suspended admin is refused with the same plain 403. Broader
+ * refusal of a suspended account at every sign-in seam belongs to F16 Step 2;
+ * this gate only closes the admin area. A guest never gets this far because the
+ * auth and verified middleware run first, and a refusal says nothing about what
+ * exists behind it.
  */
 final class EnsureUserIsAdmin
 {
@@ -23,7 +25,7 @@ final class EnsureUserIsAdmin
     {
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->role->isAdmin()) {
+        if (! $user instanceof User || ! $user->role->isAdmin() || $user->isSuspended()) {
             abort(403);
         }
 

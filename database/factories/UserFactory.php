@@ -108,4 +108,26 @@ class UserFactory extends Factory
             $user->forceFill(['role' => UserRole::Admin]);
         });
     }
+
+    /**
+     * Lock the account out of sign-in. Suspension is never mass-assignable, so
+     * it is forced here for tests that need an already-suspended account.
+     */
+    public function suspended(): static
+    {
+        return $this->afterMaking(function (User $user): void {
+            $user->forceFill(['suspended_at' => now()]);
+        });
+    }
+
+    /**
+     * Put the account inside its deletion window. The timestamp is forced for
+     * the same reason as suspension.
+     */
+    public function pendingDeletion(): static
+    {
+        return $this->afterMaking(function (User $user): void {
+            $user->forceFill(['deletion_requested_at' => now()]);
+        });
+    }
 }

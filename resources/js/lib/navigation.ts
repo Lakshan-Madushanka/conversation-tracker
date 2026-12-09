@@ -15,8 +15,10 @@ import {
     SquarePenIcon,
     UploadIcon,
     UserIcon,
+    UsersIcon,
 } from '@lucide/vue';
 import { home } from '@/routes';
+import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as progressIndex } from '@/routes/progress';
@@ -92,19 +94,76 @@ const adminSettingsNav: NavItem[] = [
     { label: 'Backup', href: settingsBackup.url(), icon: DatabaseBackupIcon },
 ];
 
+/** The account list, which reaches every account and is admin-only. */
+const adminAccountsNav: NavItem = {
+    label: 'Accounts',
+    href: adminAccountsIndex.url(),
+    icon: UsersIcon,
+};
+
+/**
+ * Whether the shared page props name an admin.
+ *
+ * It only decides which links are offered; the routes themselves refuse a
+ * learner, so a hidden entry is a convenience rather than the check. A layout
+ * mounted on its own in a test carries no page props, so the read is guarded.
+ */
+function useIsAdmin(): ComputedRef<boolean> {
+    const page = usePage();
+
+    return computed(() => {
+        const props = page.props as
+            | { auth?: { user?: { role?: string } } }
+            | undefined;
+
+        return props?.auth?.user?.role === 'admin';
+    });
+}
+
 /**
  * The Settings destinations this account may open.
  *
  * The backup screen dumps every account, so the entry appears only for an admin.
- * Reading the shared role keeps the list honest with what the routes already
- * refuse; it is a convenience, never the check itself.
  */
 export function useSettingsNav(): ComputedRef<NavItem[]> {
-    const page = usePage();
-    const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+    const isAdmin = useIsAdmin();
 
     return computed(() =>
         isAdmin.value ? [...settingsNav, ...adminSettingsNav] : settingsNav,
+    );
+}
+
+/** Puts the account list just before Settings, where it belongs on every nav. */
+function withAdminAccounts(items: NavItem[]): NavItem[] {
+    const settingsPosition = items.findIndex(
+        (item) => item.label === 'Settings',
+    );
+
+    if (settingsPosition === -1) {
+        return [...items, adminAccountsNav];
+    }
+
+    const next = [...items];
+    next.splice(settingsPosition, 0, adminAccountsNav);
+
+    return next;
+}
+
+/** The sidebar destinations this account may open. */
+export function useSidebarNav(): ComputedRef<NavItem[]> {
+    const isAdmin = useIsAdmin();
+
+    return computed(() =>
+        isAdmin.value ? withAdminAccounts(sidebarNav) : sidebarNav,
+    );
+}
+
+/** The destinations tucked behind the mobile "More" sheet for this account. */
+export function useMobileMoreNav(): ComputedRef<NavItem[]> {
+    const isAdmin = useIsAdmin();
+
+    return computed(() =>
+        isAdmin.value ? withAdminAccounts(mobileMoreNav) : mobileMoreNav,
     );
 }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Models\User;
 use App\Support\AuthThrottleKeys;
 use App\Support\BreachListVerifier;
@@ -167,6 +168,10 @@ class AppServiceProvider extends ServiceProvider
      * A missing, forbidden or temporarily unavailable page renders a friendly
      * Inertia error page instead of the framework's default. The original status
      * is kept, and a failed progress read never shows invented numbers.
+     *
+     * An answer rendered here never returns through the web middleware stack, so
+     * the hardening headers are put on it by hand. Without this, a refused page
+     * would be the one page a learner could frame.
      */
     protected function configureInertiaExceptions(): void
     {
@@ -188,6 +193,8 @@ class AppServiceProvider extends ServiceProvider
 
             $response = $page?->toResponse($exceptionResponse->request)
                 ?? $exceptionResponse->response;
+
+            AddSecurityHeaders::apply($exceptionResponse->request, $response);
 
             return $response;
         });

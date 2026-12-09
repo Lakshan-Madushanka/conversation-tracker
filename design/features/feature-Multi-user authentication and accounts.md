@@ -435,26 +435,6 @@ Admin account management is not part of this step. It follows as its own feature
 - Private pages send noindex; auth pages include no private props.
 - Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass.
 
-### Step 11: Polish, quality and security sign-off
-
-**What it delivers:** Every feature re-walked on seeded data, a measured speed and accessibility pass, and a security sign-off that names its evidence. The deliverable is `design/quality-reports/quality-report-security-and-polish.md`.
-
-This step runs after Steps 1–10 and after [Admin account management](feature-Admin%20account%20management.md) is built. It judges the finished app, so it is the last check before release.
-
-The walk is manual in the literal sense: the built-in browser opens the running app, signs in as each account, fills the real forms and reads the screen. A check that was only read in code or inferred from a passing test is not counted as executed.
-
-#### Checks
-
-- Each feature is walked end to end in the built-in browser as a learner — Home, sessions, Library and its bulk actions, Collections, Notebooks, Review, custom reviews, Progress, export and Settings — and the admin screens as an admin, on seeded demo data. Anything that stops, confuses or contradicts itself is fixed here. Where a screenshot does not render the page, the check is read from the browser's snapshot and script evaluation instead of being skipped.
-- A second session cannot read, change or be shown another learner's rows from any screen, and every owner-scoped address answers 404 when used directly.
-- Each control is recorded pass or fail with its evidence: unauthenticated access refused, verification gated, session rotated on sign-in and revoked on sign-out, CSRF, cookie flags, security headers, noindex, Turnstile failing closed, enumeration-safe answers, every limiter answering in the learner's own screen without disclosing remaining attempts, counters cleared on success, the production password and email tiers including fail-closed remote checks, 2FA withholding access until the challenge passes, social linking rules, the deletion window and purge, admin/learner separation, and no secret in props, logs, exports or backups.
-- Speed is measured on the seeded dataset against a stated budget: server time per page, payload size, and query counts that stay flat as a list grows. The numbers go in the report.
-- Every new or changed screen is completed by keyboard alone in the built-in browser and has visible focus, meets AA contrast, reflows at 320 px and 200% zoom, labels its fields, announces its errors, and honours reduced motion — in light and dark mode.
-- The same words and patterns are used for the same things across the app, and empty, refused, throttled, expired and error states read in the app's voice without exposing anything internal.
-- `composer audit` and `npm audit` are clean or every advisory is recorded with a reason, and a scan of the repository, logs, exports, stored backups and shared props finds no secret or personal data.
-- The report carries one row per security control with its evidence, the screens opened in the browser pass, the measurements, the fixes by area, what was reviewed rather than executed, and the evidence gaps. A control that failed and was not fixed is an accepted risk with a name against it, not an omission.
-- Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass after the last fix.
-
 ## Closed questions
 
 These were settled on 6 December 2026, with the last item on 7 December, and are reflected in the Decisions, Requirements and Implementation Steps above.

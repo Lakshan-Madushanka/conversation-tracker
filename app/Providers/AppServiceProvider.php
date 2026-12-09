@@ -1,16 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Support\BreachListVerifier;
+use App\Support\EmailPolicy;
 use App\Support\LearnerDay;
+use App\Support\PasswordPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Email;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -36,6 +43,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimiting();
         $this->configureInertiaExceptions();
+
+        // A breach-list outage must refuse rather than quietly pass, so the
+        // framework's forgiving verifier is replaced for the whole app. The
+        // validation provider owns that contract and registers itself lazily,
+        // and its registration clears whatever answer came before it — so it is
+        // pulled forward here and the swap is the last word.
+        $this->app->make('validator');
+
+        $this->app->instance(
+            UncompromisedVerifier::class,
+            $this->app->make(BreachListVerifier::class),
+        );
     }
 
     /**
@@ -169,14 +188,7 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : Password::min(8),
-        );
+        Password::defaults(fn (): Password => PasswordPolicy::rule());
+        Email::defaults(fn (): Email => EmailPolicy::owned());
     }
 }

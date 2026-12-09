@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Auth;
 
 use App\Http\Requests\Concerns\VerifiesTurnstile;
+use App\Support\EmailPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -25,7 +26,7 @@ class NewPasswordRequest extends FormRequest
     {
         return [
             'token' => ['required', 'string'],
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', EmailPolicy::lookup(), 'max:255'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
             ...$this->turnstileRules(),
         ];

@@ -4,6 +4,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { LaptopIcon, LogOutIcon } from '@lucide/vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
 import RecoveryCodesDialog from '@/components/RecoveryCodesDialog.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,6 +28,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { relativeTime } from '@/lib/format';
+import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { password as passwordRoute } from '@/routes/settings/security';
 import { set as setPasswordRoute } from '@/routes/settings/security/password';
 import {
@@ -95,6 +97,27 @@ const regenerateCodesForm = useForm({
     code: '',
     recovery_code: '',
 });
+
+const {
+    active: throttleActive,
+    label: throttleLabel,
+    appliesTo,
+} = useThrottleCountdown();
+
+const passwordErrors = useMergedFormErrors(passwordForm);
+const firstPasswordErrors = useMergedFormErrors(firstPasswordForm);
+const disableTwoFactorErrors = useMergedFormErrors(disableTwoFactorForm);
+const regenerateCodesErrors = useMergedFormErrors(regenerateCodesForm);
+
+/** The password budget covers both shapes of the password card. */
+const passwordThrottled = computed(
+    () => appliesTo('current_password') || appliesTo('password'),
+);
+
+/** Either code field can be the one a two-factor write was throttled on. */
+const twoFactorThrottled = computed(
+    () => appliesTo('code') || appliesTo('recovery_code'),
+);
 
 const disableTwoFactorOpen = ref(false);
 
@@ -242,6 +265,8 @@ function signOutOthers(): void {
             {{ props.status }}
         </p>
 
+        <ThrottleCountdown :active="throttleActive" :label="throttleLabel" />
+
         <!-- Password, or the first password for a social-only account. -->
         <Card v-if="props.has_password">
             <CardHeader>
@@ -263,17 +288,17 @@ function signOutOthers(): void {
                             autocomplete="current-password"
                             required
                             :aria-invalid="
-                                Boolean(passwordForm.errors.current_password)
+                                Boolean(passwordErrors.current_password)
                             "
                             :aria-describedby="
-                                passwordForm.errors.current_password
+                                passwordErrors.current_password
                                     ? 'current-password-error'
                                     : undefined
                             "
                         />
                         <AuthFieldError
                             id="current-password-error"
-                            :message="passwordForm.errors.current_password"
+                            :message="passwordErrors.current_password"
                         />
                     </div>
 
@@ -285,18 +310,16 @@ function signOutOthers(): void {
                             type="password"
                             autocomplete="new-password"
                             required
-                            :aria-invalid="
-                                Boolean(passwordForm.errors.password)
-                            "
+                            :aria-invalid="Boolean(passwordErrors.password)"
                             :aria-describedby="
-                                passwordForm.errors.password
+                                passwordErrors.password
                                     ? 'new-password-error'
                                     : undefined
                             "
                         />
                         <AuthFieldError
                             id="new-password-error"
-                            :message="passwordForm.errors.password"
+                            :message="passwordErrors.password"
                         />
                     </div>
 
@@ -311,23 +334,24 @@ function signOutOthers(): void {
                             autocomplete="new-password"
                             required
                             :aria-invalid="
-                                Boolean(
-                                    passwordForm.errors.password_confirmation,
-                                )
+                                Boolean(passwordErrors.password_confirmation)
                             "
                             :aria-describedby="
-                                passwordForm.errors.password_confirmation
+                                passwordErrors.password_confirmation
                                     ? 'confirm-password-error'
                                     : undefined
                             "
                         />
                         <AuthFieldError
                             id="confirm-password-error"
-                            :message="passwordForm.errors.password_confirmation"
+                            :message="passwordErrors.password_confirmation"
                         />
                     </div>
 
-                    <Button type="submit" :disabled="passwordForm.processing">
+                    <Button
+                        type="submit"
+                        :disabled="passwordForm.processing || passwordThrottled"
+                    >
                         Change password
                     </Button>
                 </form>
@@ -354,10 +378,10 @@ function signOutOthers(): void {
                             autocomplete="new-password"
                             required
                             :aria-invalid="
-                                Boolean(firstPasswordForm.errors.password)
+                                Boolean(firstPasswordErrors.password)
                             "
                             :aria-describedby="
-                                firstPasswordForm.errors.password
+                                firstPasswordErrors.password
                                     ? 'first-password-error'
                                     : 'first-password-hint'
                             "
@@ -370,7 +394,7 @@ function signOutOthers(): void {
                         </p>
                         <AuthFieldError
                             id="first-password-error"
-                            :message="firstPasswordForm.errors.password"
+                            :message="firstPasswordErrors.password"
                         />
                     </div>
 
@@ -386,27 +410,26 @@ function signOutOthers(): void {
                             required
                             :aria-invalid="
                                 Boolean(
-                                    firstPasswordForm.errors
-                                        .password_confirmation,
+                                    firstPasswordErrors.password_confirmation,
                                 )
                             "
                             :aria-describedby="
-                                firstPasswordForm.errors.password_confirmation
+                                firstPasswordErrors.password_confirmation
                                     ? 'first-password-confirmation-error'
                                     : undefined
                             "
                         />
                         <AuthFieldError
                             id="first-password-confirmation-error"
-                            :message="
-                                firstPasswordForm.errors.password_confirmation
-                            "
+                            :message="firstPasswordErrors.password_confirmation"
                         />
                     </div>
 
                     <Button
                         type="submit"
-                        :disabled="firstPasswordForm.processing"
+                        :disabled="
+                            firstPasswordForm.processing || passwordThrottled
+                        "
                     >
                         Add password
                     </Button>
@@ -541,13 +564,11 @@ function signOutOthers(): void {
                                     required
                                     :aria-invalid="
                                         Boolean(
-                                            disableTwoFactorForm.errors
-                                                .current_password,
+                                            disableTwoFactorErrors.current_password,
                                         )
                                     "
                                     :aria-describedby="
-                                        disableTwoFactorForm.errors
-                                            .current_password
+                                        disableTwoFactorErrors.current_password
                                             ? 'disable-password-error'
                                             : undefined
                                     "
@@ -555,8 +576,7 @@ function signOutOthers(): void {
                                 <AuthFieldError
                                     id="disable-password-error"
                                     :message="
-                                        disableTwoFactorForm.errors
-                                            .current_password
+                                        disableTwoFactorErrors.current_password
                                     "
                                 />
                             </div>
@@ -575,12 +595,10 @@ function signOutOthers(): void {
                                     spellcheck="false"
                                     maxlength="6"
                                     :aria-invalid="
-                                        Boolean(
-                                            disableTwoFactorForm.errors.code,
-                                        )
+                                        Boolean(disableTwoFactorErrors.code)
                                     "
                                     :aria-describedby="
-                                        disableTwoFactorForm.errors.code
+                                        disableTwoFactorErrors.code
                                             ? 'disable-code-error'
                                             : 'disable-code-hint'
                                     "
@@ -594,7 +612,7 @@ function signOutOthers(): void {
                                 </p>
                                 <AuthFieldError
                                     id="disable-code-error"
-                                    :message="disableTwoFactorForm.errors.code"
+                                    :message="disableTwoFactorErrors.code"
                                 />
                             </div>
 
@@ -611,13 +629,11 @@ function signOutOthers(): void {
                                     spellcheck="false"
                                     :aria-invalid="
                                         Boolean(
-                                            disableTwoFactorForm.errors
-                                                .recovery_code,
+                                            disableTwoFactorErrors.recovery_code,
                                         )
                                     "
                                     :aria-describedby="
-                                        disableTwoFactorForm.errors
-                                            .recovery_code
+                                        disableTwoFactorErrors.recovery_code
                                             ? 'disable-recovery-code-error'
                                             : undefined
                                     "
@@ -625,8 +641,7 @@ function signOutOthers(): void {
                                 <AuthFieldError
                                     id="disable-recovery-code-error"
                                     :message="
-                                        disableTwoFactorForm.errors
-                                            .recovery_code
+                                        disableTwoFactorErrors.recovery_code
                                     "
                                 />
                             </div>
@@ -642,7 +657,10 @@ function signOutOthers(): void {
                                 <Button
                                     type="submit"
                                     variant="destructive"
-                                    :disabled="disableTwoFactorForm.processing"
+                                    :disabled="
+                                        disableTwoFactorForm.processing ||
+                                        twoFactorThrottled
+                                    "
                                 >
                                     Turn off two-factor
                                 </Button>
@@ -681,13 +699,11 @@ function signOutOthers(): void {
                                     required
                                     :aria-invalid="
                                         Boolean(
-                                            regenerateCodesForm.errors
-                                                .current_password,
+                                            regenerateCodesErrors.current_password,
                                         )
                                     "
                                     :aria-describedby="
-                                        regenerateCodesForm.errors
-                                            .current_password
+                                        regenerateCodesErrors.current_password
                                             ? 'regenerate-password-error'
                                             : undefined
                                     "
@@ -695,8 +711,7 @@ function signOutOthers(): void {
                                 <AuthFieldError
                                     id="regenerate-password-error"
                                     :message="
-                                        regenerateCodesForm.errors
-                                            .current_password
+                                        regenerateCodesErrors.current_password
                                     "
                                 />
                             </div>
@@ -716,12 +731,10 @@ function signOutOthers(): void {
                                         spellcheck="false"
                                         maxlength="6"
                                         :aria-invalid="
-                                            Boolean(
-                                                regenerateCodesForm.errors.code,
-                                            )
+                                            Boolean(regenerateCodesErrors.code)
                                         "
                                         :aria-describedby="
-                                            regenerateCodesForm.errors.code
+                                            regenerateCodesErrors.code
                                                 ? 'regenerate-code-error'
                                                 : 'regenerate-code-hint'
                                         "
@@ -735,9 +748,7 @@ function signOutOthers(): void {
                                     </p>
                                     <AuthFieldError
                                         id="regenerate-code-error"
-                                        :message="
-                                            regenerateCodesForm.errors.code
-                                        "
+                                        :message="regenerateCodesErrors.code"
                                     />
                                 </div>
 
@@ -756,13 +767,11 @@ function signOutOthers(): void {
                                         spellcheck="false"
                                         :aria-invalid="
                                             Boolean(
-                                                regenerateCodesForm.errors
-                                                    .recovery_code,
+                                                regenerateCodesErrors.recovery_code,
                                             )
                                         "
                                         :aria-describedby="
-                                            regenerateCodesForm.errors
-                                                .recovery_code
+                                            regenerateCodesErrors.recovery_code
                                                 ? 'regenerate-recovery-code-error'
                                                 : undefined
                                         "
@@ -770,8 +779,7 @@ function signOutOthers(): void {
                                     <AuthFieldError
                                         id="regenerate-recovery-code-error"
                                         :message="
-                                            regenerateCodesForm.errors
-                                                .recovery_code
+                                            regenerateCodesErrors.recovery_code
                                         "
                                     />
                                 </div>
@@ -787,7 +795,10 @@ function signOutOthers(): void {
                                 </Button>
                                 <Button
                                     type="submit"
-                                    :disabled="regenerateCodesForm.processing"
+                                    :disabled="
+                                        regenerateCodesForm.processing ||
+                                        twoFactorThrottled
+                                    "
                                 >
                                     Replace codes
                                 </Button>

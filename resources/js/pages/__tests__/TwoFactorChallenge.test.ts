@@ -67,6 +67,12 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
         ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
         Head: { name: 'Head', render: () => null },
         useForm: () => form,
+        usePage: () => ({
+            props: {
+                throttle: null,
+                errors: {},
+            },
+        }),
         router: {
             post: (url: string): void => {
                 inertia.cancelPosts.push(url);

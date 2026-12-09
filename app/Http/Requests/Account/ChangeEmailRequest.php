@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Account;
 
+use App\Support\EmailPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -18,12 +19,12 @@ use Illuminate\Support\Str;
 class ChangeEmailRequest extends FormRequest
 {
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', EmailPolicy::owned(), 'max:255'],
             'password' => ['required', 'string', 'current_password'],
         ];
     }

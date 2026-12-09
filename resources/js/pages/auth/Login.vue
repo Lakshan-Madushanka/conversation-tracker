@@ -4,12 +4,14 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
 import SocialSignInButtons from '@/components/SocialSignInButtons.vue';
+import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { register } from '@/routes';
 import { store as loginStore } from '@/routes/login';
 import { request as passwordRequest } from '@/routes/password';
@@ -30,6 +32,10 @@ const form = useForm({
     remember: false,
     'cf-turnstile-response': '',
 });
+
+const { active: throttleActive, label: throttleLabel } = useThrottleCountdown();
+
+const errors = useMergedFormErrors(form);
 
 function submit(): void {
     form.post(loginStore.url(), {
@@ -59,7 +65,7 @@ function submit(): void {
         {{ status }}
     </p>
 
-    <AuthErrors :errors="form.errors" class="mb-4" />
+    <AuthErrors :errors="errors" class="mb-4" />
 
     <form class="space-y-4" @submit.prevent="submit">
         <div class="space-y-1.5">
@@ -70,12 +76,10 @@ function submit(): void {
                 type="email"
                 autocomplete="username"
                 required
-                :aria-invalid="Boolean(form.errors.email)"
-                :aria-describedby="
-                    form.errors.email ? 'email-error' : undefined
-                "
+                :aria-invalid="Boolean(errors.email)"
+                :aria-describedby="errors.email ? 'email-error' : undefined"
             />
-            <AuthFieldError id="email-error" :message="form.errors.email" />
+            <AuthFieldError id="email-error" :message="errors.email" />
         </div>
 
         <div class="space-y-1.5">
@@ -94,15 +98,12 @@ function submit(): void {
                 type="password"
                 autocomplete="current-password"
                 required
-                :aria-invalid="Boolean(form.errors.password)"
+                :aria-invalid="Boolean(errors.password)"
                 :aria-describedby="
-                    form.errors.password ? 'password-error' : undefined
+                    errors.password ? 'password-error' : undefined
                 "
             />
-            <AuthFieldError
-                id="password-error"
-                :message="form.errors.password"
-            />
+            <AuthFieldError id="password-error" :message="errors.password" />
         </div>
 
         <div class="flex items-center gap-2">
@@ -121,11 +122,13 @@ function submit(): void {
             @update:token="form['cf-turnstile-response'] = $event ?? ''"
         />
 
+        <ThrottleCountdown :active="throttleActive" :label="throttleLabel" />
+
         <Button
             type="submit"
             size="lg"
             class="h-11 w-full"
-            :disabled="form.processing"
+            :disabled="form.processing || throttleActive"
         >
             Sign in
         </Button>

@@ -1,6 +1,13 @@
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import {
     notifyPageLoadFailure,
     registerPageErrorHandling,
@@ -10,8 +17,59 @@ vi.mock('vue-sonner', () => ({
     toast: { error: vi.fn() },
 }));
 
+type ThrottleEvent = {
+    detail: {
+        response: {
+            status: number;
+            headers: Record<string, string>;
+        };
+    };
+    preventDefault: () => void;
+};
+
+type RegisteredHandler = (event: ThrottleEvent) => void;
+
+/** The handlers the app passed to the router, kept as it registers them. */
+const handlers: Record<string, RegisteredHandler> = {};
+
+function handlerFor(name: string): RegisteredHandler {
+    const handler = handlers[name];
+
+    if (handler === undefined) {
+        throw new Error(`No handler registered for ${name}.`);
+    }
+
+    return handler;
+}
+
+function throttleEvent(
+    status: number,
+    headers: Record<string, string>,
+): ThrottleEvent {
+    return {
+        detail: { response: { status, headers } },
+        preventDefault: vi.fn(),
+    };
+}
+
 beforeEach(() => {
     vi.clearAllMocks();
+
+    for (const name of Object.keys(handlers)) {
+        delete handlers[name];
+    }
+
+    vi.spyOn(router, 'on').mockImplementation((...args) => {
+        const [name, handler] = args;
+
+        handlers[String(name)] = handler as unknown as RegisteredHandler;
+
+        return () => {};
+    });
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 describe('page load failures', () => {
@@ -39,19 +97,58 @@ describe('page load failures', () => {
     });
 
     it('handles an Inertia network error instead of leaving a blank page', () => {
-        const on = vi.spyOn(router, 'on').mockImplementation(() => () => {});
-
         registerPageErrorHandling();
 
-        expect(on).toHaveBeenCalledWith('networkError', expect.any(Function));
-
-        const handler = on.mock.calls[0]?.[1] as (event: Event) => void;
+        const handler = handlerFor('networkError');
         const event = new Event('networkError', { cancelable: true });
         const preventDefault = vi.spyOn(event, 'preventDefault');
 
-        handler(event);
+        handler(event as unknown as ThrottleEvent);
 
         expect(preventDefault).toHaveBeenCalledOnce();
         expect(toast.error).toHaveBeenCalledOnce();
+    });
+});
+
+describe('a throttled form', () => {
+    it('follows the redirect back to the screen it was submitted from', () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+
+        registerPageErrorHandling();
+
+        const event = throttleEvent(429, { location: '/login' });
+
+        handlerFor('httpException')(event);
+
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(visit).toHaveBeenCalledWith('/login', {
+            preserveScroll: true,
+        });
+    });
+
+    it('leaves a 429 with nowhere to go to the default response', () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+
+        registerPageErrorHandling();
+
+        const event = throttleEvent(429, {});
+
+        handlerFor('httpException')(event);
+
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('ignores an exception that is not a throttle', () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+
+        registerPageErrorHandling();
+
+        const event = throttleEvent(500, { location: '/login' });
+
+        handlerFor('httpException')(event);
+
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(visit).not.toHaveBeenCalled();
     });
 });

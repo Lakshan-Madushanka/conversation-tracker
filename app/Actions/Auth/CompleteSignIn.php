@@ -6,6 +6,7 @@ namespace App\Actions\Auth;
 
 use App\Actions\Account\RestoreAccount;
 use App\Models\User;
+use App\Support\AuthThrottleKeys;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -40,6 +41,10 @@ final readonly class CompleteSignIn
         Auth::guard('web')->login($user, $remember);
 
         session()->regenerate();
+
+        // The learner proved they own the account. Clear the sign-in retries
+        // that got them here so the next screen starts with a full budget.
+        AuthThrottleKeys::clearLogin($user->email, $ip);
 
         $newToken = $this->recordKnownDevice->handle(
             $user,

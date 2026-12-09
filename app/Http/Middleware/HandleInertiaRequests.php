@@ -70,6 +70,9 @@ class HandleInertiaRequests extends Middleware
             'read_aloud' => $user === null
                 ? null
                 : $this->readAloudPreference->current(...),
+            // The retry window a 429 flashed before sending the learner back
+            // to the screen they were using. Null outside a throttled answer.
+            'throttle' => session('throttle'),
         ];
     }
 }

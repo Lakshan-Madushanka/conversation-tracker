@@ -12,6 +12,7 @@ use App\Enums\SocialSignInOutcome;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\KnownDeviceCookie;
+use App\Support\SafeIntendedUrl;
 use App\Support\SocialProviders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -223,7 +224,7 @@ final class SocialAuthController extends Controller
 
         $response = $outcome === SocialSignInOutcome::CreatedUnverified
             ? redirect()->route('verification.notice')
-            : redirect()->intended(route('home'));
+            : redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
 
         if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');

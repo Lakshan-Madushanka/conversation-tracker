@@ -1,16 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Http\Middleware\AddSecurityHeaders;
+use App\Models\User;
+use App\Support\AuthThrottleKeys;
+use App\Support\BreachListVerifier;
+use App\Support\EmailPolicy;
 use App\Support\LearnerDay;
+use App\Support\PasswordPolicy;
+use App\Support\ThrottleFeedback;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Email;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -36,6 +47,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimiting();
         $this->configureInertiaExceptions();
+
+        // A breach-list outage must refuse rather than quietly pass, so the
+        // framework's forgiving verifier is replaced for the whole app. The
+        // validation provider owns that contract and registers itself lazily,
+        // and its registration clears whatever answer came before it — so it is
+        // pulled forward here and the swap is the last word.
+        $this->app->make('validator');
+
+        $this->app->instance(
+            UncompromisedVerifier::class,
+            $this->app->make(BreachListVerifier::class),
+        );
     }
 
     /**
@@ -48,33 +71,62 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for(
             'login',
             fn (Request $request): Limit => Limit::perMinute(5)
-                ->by($this->normalisedEmail($request).'|'.$request->ip()),
+                ->by(AuthThrottleKeys::login(
+                    $request->string('email')->toString(),
+                    $request->ip(),
+                ))
+                ->response(ThrottleFeedback::respond(...)),
         );
 
         RateLimiter::for(
             'register',
-            fn (Request $request): Limit => Limit::perMinute(10)->by($request->ip()),
+            fn (Request $request): Limit => Limit::perMinute(10)
+                ->by((string) $request->ip())
+                ->response(ThrottleFeedback::respond(...)),
         );
 
         RateLimiter::for('password-reset', function (Request $request): Limit {
             $token = $request->input('token');
-            $subject = is_string($token) && $token !== ''
-                ? 'reset|'.$token
-                : 'request|'.$this->normalisedEmail($request);
 
-            return Limit::perMinute(5)->by($subject.'|'.$request->ip());
+            return Limit::perMinute(5)
+                ->by(AuthThrottleKeys::passwordReset(
+                    is_string($token) ? $token : null,
+                    $request->string('email')->toString(),
+                    $request->ip(),
+                ))
+                ->response(ThrottleFeedback::respond(...));
         });
 
         RateLimiter::for(
             'verification-resend',
             fn (Request $request): Limit => Limit::perMinute(2)
-                ->by($this->accountOrIp($request)),
+                ->by(AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
         );
 
         RateLimiter::for(
             'password-confirm',
             fn (Request $request): Limit => Limit::perMinute(5)
-                ->by($this->accountOrIp($request)),
+                ->by(AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
+
+        // A borrowed session must not be able to guess the current password
+        // unthrottled, so the change route carries its own account budget.
+        RateLimiter::for(
+            'password-change',
+            fn (Request $request): Limit => Limit::perMinute(5)
+                ->by(AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
+
+        // The signed verification links on both account screens share one
+        // budget, replacing the old inline throttle with the same calm answer.
+        RateLimiter::for(
+            'verification-link',
+            fn (Request $request): Limit => Limit::perMinute(6)
+                ->by(AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
         );
 
         // The provider redirect and its callback share one budget per address
@@ -83,78 +135,68 @@ class AppServiceProvider extends ServiceProvider
             $provider = $request->route('provider');
 
             return Limit::perMinute(10)
-                ->by('social|'.(is_string($provider) ? $provider : 'unknown').'|'.$request->ip())
-                ->response(fn () => back()->with(
-                    'status',
-                    'Too many sign-in attempts. Please wait a minute and try again.',
-                ));
+                ->by(AuthThrottleKeys::social(
+                    is_string($provider) ? $provider : null,
+                    $request->ip(),
+                ))
+                ->response(ThrottleFeedback::respond(...));
         });
 
         // A second-factor guess is keyed by the account waiting behind it, not
         // just the address, so one learner cannot spend another's budget.
         RateLimiter::for('two-factor', function (Request $request): Limit {
             $pendingUserId = data_get(session('two_factor'), 'user_id');
-            $user = $request->user();
-
-            $subject = is_int($pendingUserId)
-                ? 'pending|'.$pendingUserId
-                : ($user === null ? 'guest' : 'user|'.$user->getAuthIdentifier());
 
             return Limit::perMinute(5)
-                ->by('two-factor|'.$subject.'|'.$request->ip())
-                ->response(fn () => back()->withErrors([
-                    'code' => 'Too many attempts. Please wait a minute and try again.',
-                ]));
+                ->by(AuthThrottleKeys::twoFactor(
+                    is_int($pendingUserId) ? $pendingUserId : null,
+                    $this->user($request),
+                    $request->ip(),
+                ))
+                ->response(ThrottleFeedback::respond(...));
         });
     }
 
-    protected function normalisedEmail(Request $request): string
-    {
-        return Str::lower((string) $request->input('email'));
-    }
-
-    protected function accountOrIp(Request $request): string
+    private function user(Request $request): ?User
     {
         $user = $request->user();
 
-        return $user === null
-            ? 'guest|'.$request->ip()
-            : 'user|'.$user->getAuthIdentifier();
+        return $user instanceof User ? $user : null;
     }
 
     /**
      * A missing, forbidden or temporarily unavailable page renders a friendly
      * Inertia error page instead of the framework's default. The original status
      * is kept, and a failed progress read never shows invented numbers.
+     *
+     * An answer rendered here never returns through the web middleware stack, so
+     * the hardening headers are put on it by hand. Without this, a refused page
+     * would be the one page a learner could frame.
      */
     protected function configureInertiaExceptions(): void
     {
         Inertia::handleExceptionsUsing(function ($exceptionResponse) {
-            if ($exceptionResponse->request->expectsJson()) {
-                return null;
-            }
-
-            if (
-                $exceptionResponse->exception instanceof NotFoundHttpException
-            ) {
-                return $exceptionResponse->render('errors/404');
-            }
-
-            // A refusal says only that this account may not go further. It keeps
-            // the 403, so a learner is never told whether the thing exists.
-            if (
-                $exceptionResponse->exception instanceof AccessDeniedHttpException
-            ) {
-                return $exceptionResponse->render('errors/Forbidden');
-            }
-
-            if (in_array($exceptionResponse->statusCode(), [500, 503], true)) {
-                return $exceptionResponse->render('errors/Unavailable', [
+            $page = match (true) {
+                $exceptionResponse->request->expectsJson() => null,
+                $exceptionResponse->exception instanceof ThrottleRequestsException => $exceptionResponse->render('errors/TooManyRequests', [
+                    'retry_after' => $exceptionResponse->exception->getHeaders()['Retry-After'] ?? 60,
+                ]),
+                $exceptionResponse->exception instanceof NotFoundHttpException => $exceptionResponse->render('errors/404'),
+                // A refusal says only that this account may not go further. It keeps
+                // the 403, so a learner is never told whether the thing exists.
+                $exceptionResponse->exception instanceof AccessDeniedHttpException => $exceptionResponse->render('errors/Forbidden'),
+                in_array($exceptionResponse->statusCode(), [500, 503], true) => $exceptionResponse->render('errors/Unavailable', [
                     'status' => $exceptionResponse->statusCode(),
-                ]);
-            }
+                ]),
+                default => null,
+            };
 
-            return null;
+            $response = $page?->toResponse($exceptionResponse->request)
+                ?? $exceptionResponse->response;
+
+            AddSecurityHeaders::apply($exceptionResponse->request, $response);
+
+            return $response;
         });
     }
 
@@ -169,14 +211,7 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : Password::min(8),
-        );
+        Password::defaults(fn (): Password => PasswordPolicy::rule());
+        Email::defaults(fn (): Email => EmailPolicy::owned());
     }
 }

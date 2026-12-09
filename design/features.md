@@ -18,7 +18,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F4  | Review and re-practice                   | 🟢                | ✅     |
 | F5  | Progress and motivation                  | 🟢                | ✅     |
 | F6  | Import from spreadsheets                 | 🟢                | 🔜     |
-| F7  | Export and backup                        | 🟢                | 🔜     |
+| F7  | Export and backup                        | 🟢                | ✅     |
 | F8  | Voice and pronunciation                  | ⚪                | 🔜     |
 | F9  | Reminders                                | ⚪                |        |
 | F10 | Sharing                                  | ⚪                |        |
@@ -26,7 +26,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F12 | Learning goals and levels                | ⚪                |        |
 | F13 | Custom reviews                           | ⚪                |        |
 | F14 | Notebooks                                | Planned extension | ✅     |
-| F15 | Accounts and multi-user                  | 🟢                | 🔜     |
+| F15 | Accounts and multi-user                  | 🟢                | ✅     |
 | F16 | Admin account management                 | 🟢                | 🔜     |
 
 ---
@@ -376,6 +376,8 @@ These are not part of the first version. They are listed so the design leaves ro
 - Record answers and listen back to their own speaking.
 - Hear words and sentences read aloud with correct pronunciation.
 
+Read-aloud already ships for saved learning text — session reading, review attempts and Collections — with a pause control and a reduced-motion-aware highlight. Recording, side-by-side comparison and per-voice settings remain future work.
+
 **Possible flow:** The learner taps the microphone on an answer, speaks, plays the recording back, and compares it with a spoken version of the natural answer.
 
 **Possible UI:** a round microphone button beside each answer, and a small play bar for the recording next to the natural answer.
@@ -490,7 +492,7 @@ Notebooks are named containers for language found outside conversations. They re
 
 ## F15. Accounts and multi-user 🟢
 
-**Status:** planned. [The multi-user specification](features/feature-Multi-user%20authentication%20and%20accounts.md) records the agreed behaviour, stages, and acceptance criteria; this section does not claim it is implemented.
+**Status:** shipped. [The multi-user specification](features/feature-Multi-user%20authentication%20and%20accounts.md) records the agreed behaviour; the launch quality gate passed on 9 December 2026 and the evidence is in [the quality report](quality-reports/quality-report-multi-user-authentication.md). The admin account-management screens ([F16](features/feature-Admin%20account%20management.md)) remain planned.
 
 Every learner now signs in and sees only their own data. Accounts support email/password and Google sign-in, email verification, password recovery, optional TOTP two-factor authentication, active-session management, connected accounts, and deletion with a 7-day recovery window. Existing features keep their study rules; they gain an owner, so sessions, notebooks, collections, reviews, progress and exports are private to the signed-in learner. The whole-database backup is an admin-only capability because it contains every account.
 

@@ -62,7 +62,11 @@ function linkIntent(): array
 }
 
 beforeEach(function (): void {
-    config(['services.social.providers' => ['google']]);
+    config([
+        'services.social.providers' => ['google'],
+        'services.google.client_id' => 'test-client-id',
+        'services.google.client_secret' => 'test-client-secret',
+    ]);
 });
 
 it('shows the connected provider and the first-password state', function (): void {
@@ -105,6 +109,25 @@ it('asks for the password before starting a connection', function (): void {
 
     $this->get(route('settings.security.social.connect', ['provider' => 'google']))
         ->assertRedirect(route('password.confirm'));
+});
+
+it('stays in the app when a listed provider has no credentials', function (): void {
+    config([
+        'services.google.client_id' => null,
+        'services.google.client_secret' => null,
+    ]);
+
+    $learner = User::factory()->create();
+    $this->actingAs($learner)
+        ->withSession(['auth.password_confirmed_at' => time()]);
+
+    $this->get(route('settings.security.social.connect', ['provider' => 'google']))
+        ->assertRedirect(route('settings.security'))
+        ->assertSessionHas(
+            'status',
+            'Google sign-in is not available right now. Use your email and password instead.',
+        )
+        ->assertSessionMissing('social.intent');
 });
 
 it('links a verified Google identity to the signed-in learner', function (): void {

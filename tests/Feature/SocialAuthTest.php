@@ -64,7 +64,11 @@ function socialIntent(string $intent = 'login'): array
 }
 
 beforeEach(function (): void {
-    config(['services.social.providers' => ['google']]);
+    config([
+        'services.social.providers' => ['google'],
+        'services.google.client_id' => 'test-client-id',
+        'services.google.client_secret' => 'test-client-secret',
+    ]);
 });
 
 it('starts a Google redirect and remembers the guest sign-in intent', function (): void {
@@ -77,6 +81,22 @@ it('starts a Google redirect and remembers the guest sign-in intent', function (
             'social.intent' => 'login',
             'social.provider' => 'google',
         ]);
+});
+
+it('stays in the app when a listed provider has no credentials', function (): void {
+    config([
+        'services.google.client_id' => null,
+        'services.google.client_secret' => null,
+    ]);
+    asGuest();
+
+    $this->get(route('social.redirect', ['provider' => 'google']))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas(
+            'status',
+            'Google sign-in is not available right now. Use your email and password instead.',
+        )
+        ->assertSessionMissing('social.intent');
 });
 
 it('answers an unlisted provider as missing', function (): void {

@@ -16,10 +16,10 @@ import {
 /**
  * The one place a fresh set of recovery codes is shown.
  *
- * The codes exist in plaintext for this dialog alone, so leaving it is a
- * deliberate act: Escape and a click outside are refused, and only the
- * acknowledgement button closes it. Copying goes through the clipboard when the
- * browser allows it and says so plainly when it does not.
+ * The codes exist in plaintext for this page alone, so leaving the dialog is a
+ * deliberate act: Escape, a click outside and the usual close cross are all
+ * refused, and only the acknowledgement button closes it. Copying goes through
+ * the clipboard when the browser allows it and says so plainly when it does not.
  */
 const props = defineProps<{
     /** Whether the codes are on screen. */
@@ -63,7 +63,7 @@ async function copyCodes(): Promise<void> {
     >
         <DialogContent
             class="sm:max-w-md"
-            show-close-button
+            :show-close-button="false"
             @escape-key-down.prevent
             @interact-outside.prevent
         >
@@ -71,8 +71,8 @@ async function copyCodes(): Promise<void> {
                 <DialogTitle>Save your recovery codes</DialogTitle>
                 <DialogDescription>
                     Each code lets you sign in once if you lose your
-                    authenticator app. These codes will not be shown again once
-                    you close this message, so copy them or write them down.
+                    authenticator app. These codes stay on this page only, so
+                    copy them or write them down before you leave.
                 </DialogDescription>
             </DialogHeader>
 

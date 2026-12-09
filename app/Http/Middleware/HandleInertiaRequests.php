@@ -54,13 +54,16 @@ class HandleInertiaRequests extends Middleware
             'turnstile' => [
                 'site_key' => config('services.turnstile.site_key'),
             ],
-            // The providers offered for social sign-in, in configuration
-            // order. A provider that is not listed is never shown.
+            // The providers listed for social sign-in, in configuration
+            // order. A provider that is not listed is never shown. A listed
+            // provider without credentials stays visible where a connection
+            // may need disconnecting, but is marked as not available.
             'social' => [
                 'providers' => collect(SocialProviders::enabled())
                     ->map(fn (string $label, string $key): array => [
                         'key' => $key,
                         'label' => $label,
+                        'available' => SocialProviders::hasCredentials($key),
                     ])
                     ->values()
                     ->all(),

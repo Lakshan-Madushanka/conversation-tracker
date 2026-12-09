@@ -118,6 +118,17 @@ describe('the recovery codes dialog', () => {
         expect(wrapper.emitted('update:open')).toEqual([[false]]);
     });
 
+    it('offers no way out except saying the codes are saved', async () => {
+        mountDialog(true);
+        await flushPromises();
+
+        const closers = [
+            ...document.querySelectorAll('[data-slot="dialog-close"]'),
+        ].map((button) => button.textContent?.trim());
+
+        expect(closers).toEqual(['I’ve saved my codes']);
+    });
+
     it('does not let the escape key hide the codes', async () => {
         const wrapper = mountDialog(true);
         await flushPromises();

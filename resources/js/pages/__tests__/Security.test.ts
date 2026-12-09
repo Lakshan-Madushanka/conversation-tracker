@@ -19,7 +19,11 @@ import type {
 } from '@/types';
 
 const inertia = vi.hoisted(() => ({
-    providers: [] as Array<{ key: string; label: string }>,
+    providers: [] as Array<{
+        key: string;
+        label: string;
+        available: boolean;
+    }>,
     errors: {} as Record<string, string>,
     deletes: [] as string[],
 }));
@@ -100,7 +104,7 @@ function buttonWith(text: string): HTMLButtonElement | undefined {
 }
 
 beforeEach(() => {
-    inertia.providers = [{ key: 'google', label: 'Google' }];
+    inertia.providers = [{ key: 'google', label: 'Google', available: true }];
     inertia.errors = {};
     inertia.deletes.length = 0;
 });
@@ -135,6 +139,28 @@ describe('the connected accounts card', () => {
             .find((anchor) => anchor.text().includes('Connect Google'));
 
         expect(link?.attributes('href')).toBe(connectSocial.url('google'));
+    });
+
+    it('does not offer to connect a provider that cannot be used', () => {
+        inertia.providers = [
+            { key: 'google', label: 'Google', available: false },
+        ];
+
+        const wrapper = mountSecurity();
+
+        expect(wrapper.text()).toContain('Not available right now.');
+        expect(wrapper.text()).not.toContain('Connect Google');
+    });
+
+    it('still lets a learner disconnect a provider that is no longer usable', () => {
+        inertia.providers = [
+            { key: 'google', label: 'Google', available: false },
+        ];
+
+        const wrapper = mountSecurity({ social_accounts: [GOOGLE] });
+
+        expect(wrapper.text()).toContain('aiko@example.com');
+        expect(wrapper.text()).toContain('Disconnect');
     });
 
     it('shows the calm refusal when the last sign-in method cannot go', () => {

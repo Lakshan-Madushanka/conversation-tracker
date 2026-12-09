@@ -1,6 +1,11 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { useSettingsNav, type NavItem } from '@/lib/navigation';
+import {
+    useMobileMoreNav,
+    useSettingsNav,
+    useSidebarNav,
+    type NavItem,
+} from '@/lib/navigation';
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
@@ -13,15 +18,22 @@ const inertia = vi.hoisted(() => ({
 }));
 
 /** Mounts nothing: a composable only needs an active component instance. */
-function navFor(user: { role: string } | null): string[] {
+function labelsFor(
+    useNav: () => { value: NavItem[] },
+    user: { role: string } | null,
+): string[] {
     inertia.user = user;
 
     const wrapper = mount({
-        setup: () => ({ items: useSettingsNav() }),
+        setup: () => ({ items: useNav() }),
         template: '<div />',
     });
 
     return (wrapper.vm.items as NavItem[]).map((item) => item.label);
+}
+
+function navFor(user: { role: string } | null): string[] {
+    return labelsFor(useSettingsNav, user);
 }
 
 describe('the Settings navigation', () => {
@@ -48,5 +60,33 @@ describe('the Settings navigation', () => {
 
     it('offers no backup to a page that names no account', () => {
         expect(navFor(null)).not.toContain('Backup');
+    });
+});
+
+describe('the admin account list link', () => {
+    it('is absent from a learner’s sidebar and More sheet', () => {
+        const sidebar = labelsFor(useSidebarNav, { role: 'learner' });
+        const more = labelsFor(useMobileMoreNav, { role: 'learner' });
+
+        expect(sidebar).not.toContain('Accounts');
+        expect(more).not.toContain('Accounts');
+    });
+
+    it('is absent when the page names no account', () => {
+        expect(labelsFor(useSidebarNav, null)).not.toContain('Accounts');
+        expect(labelsFor(useMobileMoreNav, null)).not.toContain('Accounts');
+    });
+
+    it('sits just before Settings for an admin on both navigations', () => {
+        const sidebar = labelsFor(useSidebarNav, { role: 'admin' });
+        const more = labelsFor(useMobileMoreNav, { role: 'admin' });
+
+        expect(sidebar).toContain('Accounts');
+        expect(more).toContain('Accounts');
+
+        expect(sidebar.indexOf('Accounts')).toBe(
+            sidebar.indexOf('Settings') - 1,
+        );
+        expect(more.indexOf('Accounts')).toBe(more.indexOf('Settings') - 1);
     });
 });

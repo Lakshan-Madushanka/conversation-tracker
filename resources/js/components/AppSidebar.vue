@@ -7,14 +7,16 @@ import AppLogo from '@/components/AppLogo.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { useSidebar } from '@/composables/useSidebar';
-import { sidebarNav, useActiveHref } from '@/lib/navigation';
+import { useActiveHref, useSidebarNav } from '@/lib/navigation';
 
 const { collapsed, toggleSidebar } = useSidebar();
 
 const { activeWithin } = useActiveHref();
 
+const navItems = useSidebarNav();
+
 const activeHref = computed(() =>
-    activeWithin(sidebarNav.map((item) => item.href)),
+    activeWithin(navItems.value.map((item) => item.href)),
 );
 
 const sidebarClass = computed(() => {
@@ -59,7 +61,7 @@ const sidebarClass = computed(() => {
             :class="collapsed ? 'px-2' : 'px-3'"
         >
             <Link
-                v-for="item in sidebarNav"
+                v-for="item in navItems"
                 :key="item.href"
                 :href="item.href"
                 :aria-current="activeHref === item.href ? 'page' : undefined"

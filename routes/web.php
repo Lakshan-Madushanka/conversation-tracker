@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -318,6 +319,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         // The on/off choice for automatic daily backups, made for the installation.
         Route::put('/settings/backup/schedule', [BackupScheduleController::class, 'update'])
             ->name('settings.backup.schedule.update');
+    });
+
+    // The admin account list. Identity and status only: no admin screen reads
+    // another learner's sessions, notebooks, reviews or progress.
+    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
+        Route::get('/', AdminAccountsController::class)->name('accounts.index');
     });
 
     // Account and security. The confirmation link is signed and short-lived,

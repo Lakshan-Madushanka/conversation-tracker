@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Every admin screen answers a verified learner with 403.
+ *
+ * The walk is driven by the routes themselves, so a new admin route joins the
+ * guard the moment it is registered rather than when someone remembers to add
+ * it to a list here. Parameterised routes are covered by the feature that owns
+ * them, which can build a model for the address.
+ */
+it('refuses a verified learner every parameterless admin screen', function (): void {
+    $adminScreens = collect(Route::getRoutes())
+        ->filter(fn ($route): bool => in_array('GET', $route->methods(), true)
+            && ! str_contains($route->uri(), '{')
+            && in_array('admin', $route->gatherMiddleware(), true));
+
+    expect($adminScreens)->not->toBeEmpty();
+
+    $this->actingAs(User::factory()->create());
+
+    foreach ($adminScreens as $route) {
+        $this->get('/'.$route->uri())->assertForbidden();
+    }
+});

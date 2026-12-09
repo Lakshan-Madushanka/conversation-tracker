@@ -4,7 +4,9 @@ import { usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { redirect as socialRedirect } from '@/routes/social';
 
-const providers = computed(() => usePage().props.social.providers);
+const providers = computed(() =>
+    usePage().props.social.providers.filter((provider) => provider.available),
+);
 </script>
 
 <template>

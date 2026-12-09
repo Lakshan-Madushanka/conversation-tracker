@@ -19,7 +19,7 @@ it('renders the guest auth pages without any learning props', function (string $
             ->where('auth.user', null)
             ->where('read_aloud', null)
             ->where('social.providers', [
-                ['key' => 'google', 'label' => 'Google'],
+                ['key' => 'google', 'label' => 'Google', 'available' => false],
             ])
             ->missing('progress')
             ->missing('sessions')

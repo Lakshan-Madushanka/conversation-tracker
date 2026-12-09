@@ -15,6 +15,26 @@ it('offers the providers configured for this app, in order', function (): void {
         ->and(SocialProviders::isEnabled('github'))->toBeFalse();
 });
 
+it('knows whether a provider can start a round trip', function (): void {
+    config([
+        'services.google.client_id' => 'an-id',
+        'services.google.client_secret' => 'a-secret',
+    ]);
+
+    expect(SocialProviders::hasCredentials('google'))->toBeTrue();
+
+    config(['services.google.client_secret' => null]);
+
+    expect(SocialProviders::hasCredentials('google'))->toBeFalse();
+
+    config([
+        'services.google.client_id' => '',
+        'services.google.client_secret' => 'a-secret',
+    ]);
+
+    expect(SocialProviders::hasCredentials('google'))->toBeFalse();
+});
+
 it('names a later provider from its key without a schema change', function (): void {
     config(['services.social.providers' => ['google', 'github', 'microsoft_entra']]);
 

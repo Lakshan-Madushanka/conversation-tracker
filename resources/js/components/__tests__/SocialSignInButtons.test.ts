@@ -11,7 +11,11 @@ import SocialSignInButtons from '@/components/SocialSignInButtons.vue';
 import { redirect as socialRedirect } from '@/routes/social';
 
 const social = vi.hoisted(() => ({
-    providers: [] as Array<{ key: string; label: string }>,
+    providers: [] as Array<{
+        key: string;
+        label: string;
+        available: boolean;
+    }>,
 }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
@@ -44,10 +48,21 @@ describe('the social sign-in buttons', () => {
         expect(mounted.text()).toBe('');
     });
 
+    it('does not offer a provider that cannot start a round trip', () => {
+        social.providers = [
+            { key: 'google', label: 'Google', available: false },
+        ];
+
+        mounted = mount(SocialSignInButtons);
+
+        expect(mounted.find('a').exists()).toBe(false);
+        expect(mounted.text()).toBe('');
+    });
+
     it('offers one full-width button per configured provider', () => {
         social.providers = [
-            { key: 'google', label: 'Google' },
-            { key: 'github', label: 'Github' },
+            { key: 'google', label: 'Google', available: true },
+            { key: 'github', label: 'Github', available: true },
         ];
 
         mounted = mount(SocialSignInButtons);

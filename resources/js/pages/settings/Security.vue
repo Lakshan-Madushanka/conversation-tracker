@@ -863,7 +863,7 @@ function signOutOthers(): void {
                             >
                                 Disconnect
                             </Button>
-                            <template v-else>
+                            <template v-else-if="provider.available">
                                 <Button variant="outline" size="sm" as-child>
                                     <a :href="connectSocial.url(provider.key)">
                                         Connect {{ provider.label }}
@@ -873,6 +873,9 @@ function signOutOthers(): void {
                                     You'll be asked for your password.
                                 </p>
                             </template>
+                            <p v-else class="text-xs text-muted-foreground">
+                                Not available right now.
+                            </p>
                         </div>
                     </li>
                 </ul>

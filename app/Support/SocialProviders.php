@@ -39,6 +39,23 @@ final class SocialProviders
         return array_key_exists($provider, self::enabled());
     }
 
+    /**
+     * Whether the provider has the credentials needed to start a round trip.
+     *
+     * A listed provider without credentials is never offered as a way in: the
+     * round trip would leave the app for the provider's own error page. A
+     * learner who connected the provider earlier can still see it and
+     * disconnect it.
+     */
+    public static function hasCredentials(string $provider): bool
+    {
+        $clientId = config('services.'.$provider.'.client_id');
+        $clientSecret = config('services.'.$provider.'.client_secret');
+
+        return is_string($clientId) && $clientId !== ''
+            && is_string($clientSecret) && $clientSecret !== '';
+    }
+
     public static function label(string $provider): string
     {
         return match ($provider) {

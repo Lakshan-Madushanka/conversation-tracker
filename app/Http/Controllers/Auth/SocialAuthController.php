@@ -36,6 +36,13 @@ final class SocialAuthController extends Controller
     {
         abort_unless(SocialProviders::isEnabled($provider), 404);
 
+        if (! SocialProviders::hasCredentials($provider)) {
+            return redirect()->route('login')->with(
+                'status',
+                $this->unavailableMessage($provider),
+            );
+        }
+
         session()->put([
             'social.intent' => 'login',
             'social.provider' => $provider,
@@ -47,6 +54,13 @@ final class SocialAuthController extends Controller
     public function connect(Request $request, string $provider): SymfonyRedirectResponse
     {
         abort_unless(SocialProviders::isEnabled($provider), 404);
+
+        if (! SocialProviders::hasCredentials($provider)) {
+            return redirect()->route('settings.security')->with(
+                'status',
+                $this->unavailableMessage($provider),
+            );
+        }
 
         $request->session()->put([
             'social.intent' => 'link',
@@ -235,6 +249,12 @@ final class SocialAuthController extends Controller
         }
 
         return $response;
+    }
+
+    private function unavailableMessage(string $provider): string
+    {
+        return SocialProviders::label($provider)
+            .' sign-in is not available right now. Use your email and password instead.';
     }
 
     private function fail(string $intent, string $message): RedirectResponse

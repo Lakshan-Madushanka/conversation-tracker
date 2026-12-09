@@ -26,6 +26,7 @@ declare module '@inertiajs/core' {
                 providers: Array<{
                     key: string;
                     label: string;
+                    available: boolean;
                 }>;
             };
             sidebarOpen: boolean;

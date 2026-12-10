@@ -6,8 +6,10 @@ namespace App\Actions\Auth;
 
 use App\Actions\Account\RestoreAccount;
 use App\Models\User;
+use App\Support\AccountSuspension;
 use App\Support\AuthThrottleKeys;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The one place a sign-in actually completes.
@@ -36,6 +38,12 @@ final readonly class CompleteSignIn
         ?string $ip,
         bool $notifyDevice = true,
     ): array {
+        if ($user->isSuspended()) {
+            throw ValidationException::withMessages([
+                'email' => AccountSuspension::MESSAGE,
+            ]);
+        }
+
         $restored = $restore && $this->restoreAccount->handle($user);
 
         Auth::guard('web')->login($user, $remember);

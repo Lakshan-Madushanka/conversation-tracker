@@ -325,6 +325,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     // another learner's sessions, notebooks, reviews or progress.
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', AdminAccountsController::class)->name('accounts.index');
+
+        Route::post('/accounts/{account}/suspend', [AdminAccountsController::class, 'suspend'])
+            ->name('accounts.suspend');
+        Route::post('/accounts/{account}/reinstate', [AdminAccountsController::class, 'reinstate'])
+            ->name('accounts.reinstate');
     });
 
     // Account and security. The confirmation link is signed and short-lived,

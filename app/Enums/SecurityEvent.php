@@ -36,6 +36,10 @@ enum SecurityEvent: string
 
     case TwoFactorRecoveryCodesRegenerated = 'two_factor_recovery_codes_regenerated';
 
+    case AccountSuspended = 'account_suspended';
+
+    case AccountReinstated = 'account_reinstated';
+
     /** The subject line of the notice email. */
     public function subject(): string
     {
@@ -52,6 +56,8 @@ enum SecurityEvent: string
             self::TwoFactorEnabled => 'Two-factor authentication was turned on',
             self::TwoFactorDisabled => 'Two-factor authentication was turned off',
             self::TwoFactorRecoveryCodesRegenerated => 'Your recovery codes were regenerated',
+            self::AccountSuspended => 'Your account is not active',
+            self::AccountReinstated => 'Your account is active again',
         };
     }
 }

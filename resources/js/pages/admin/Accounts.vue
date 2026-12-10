@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { SearchIcon, UsersIcon } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -22,7 +31,11 @@ import {
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { shortDate } from '@/lib/format';
-import { index as adminAccountsIndex } from '@/routes/admin/accounts';
+import {
+    index as adminAccountsIndex,
+    reinstate as reinstateAccount,
+    suspend as suspendAccount,
+} from '@/routes/admin/accounts';
 import type { AdminAccountFilters, AdminAccountRow } from '@/types';
 import type { LaravelPaginator } from '@/types/types';
 
@@ -31,6 +44,7 @@ defineOptions({ layout: AppLayout });
 const props = defineProps<{
     accounts: LaravelPaginator<AdminAccountRow>;
     filters: AdminAccountFilters;
+    status?: string | null;
 }>();
 
 /**
@@ -41,9 +55,27 @@ const props = defineProps<{
  * anyone who is not an admin.
  */
 
+const page = usePage();
+const currentUserId = computed(() => page.props.auth.user?.id ?? null);
+
 const search = ref<string>(props.filters.q);
 const role = ref<string>(props.filters.role ?? '');
 const status = ref<string>(props.filters.status);
+
+const selected = ref<AdminAccountRow | null>(null);
+const dialogOpen = ref(false);
+
+const suspendForm = useForm({
+    confirm: '',
+});
+
+watch(dialogOpen, (open) => {
+    if (!open) {
+        selected.value = null;
+        suspendForm.reset();
+        suspendForm.clearErrors();
+    }
+});
 
 const roleChoices = [
     { value: '', label: 'All roles' },
@@ -75,8 +107,25 @@ const countLabel = computed(() => {
     const from = props.accounts.from ?? 0;
     const to = props.accounts.to ?? 0;
 
-    return `Showing ${from}–${to} of ${props.accounts.total} accounts`;
+    return `Showing ${from}�?"${to} of ${props.accounts.total} accounts`;
 });
+
+const isOwnAccount = computed(() => selected.value?.id === currentUserId.value);
+
+const canSuspend = computed(
+    () =>
+        selected.value !== null &&
+        !isOwnAccount.value &&
+        selected.value.status === 'active',
+);
+
+const canReinstate = computed(
+    () =>
+        selected.value !== null &&
+        !isOwnAccount.value &&
+        (selected.value.status === 'suspended' ||
+            selected.value.status === 'pending_deletion'),
+);
 
 /**
  * Read the list again with the chosen search and filters, keeping the page
@@ -110,10 +159,10 @@ function visit(
         query.status = chosenStatus;
     }
 
-    const page = next.page ?? 1;
+    const pageNumber = next.page ?? 1;
 
-    if (page > 1) {
-        query.page = page;
+    if (pageNumber > 1) {
+        query.page = pageNumber;
     }
 
     router.get(
@@ -151,6 +200,43 @@ function clearFilters(): void {
     visit({ q: '', role: '', status: 'all', page: 1 });
 }
 
+function openActions(account: AdminAccountRow): void {
+    selected.value = account;
+    suspendForm.reset();
+    suspendForm.clearErrors();
+    dialogOpen.value = true;
+}
+
+function submitSuspend(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    suspendForm.post(suspendAccount.url(selected.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogOpen.value = false;
+        },
+    });
+}
+
+function submitReinstate(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    router.post(
+        reinstateAccount.url(selected.value.id),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                dialogOpen.value = false;
+            },
+        },
+    );
+}
+
 /** The colour a status wears, chosen for meaning rather than decoration. */
 function statusVariant(
     accountStatus: AdminAccountRow['status'],
@@ -167,7 +253,7 @@ function statusVariant(
 }
 
 function createdLabel(account: AdminAccountRow): string {
-    return account.created_at === null ? '—' : shortDate(account.created_at);
+    return account.created_at === null ? '�?"' : shortDate(account.created_at);
 }
 
 function signInLabel(account: AdminAccountRow): string {
@@ -185,6 +271,14 @@ function signInLabel(account: AdminAccountRow): string {
             title="Accounts"
             description="Who can sign in, and where each account stands. Identity and status only."
         />
+
+        <p
+            v-if="props.status"
+            role="status"
+            class="mb-4 rounded-lg bg-muted px-3 py-2 text-sm"
+        >
+            {{ props.status }}
+        </p>
 
         <form
             class="mb-4 rounded-xl border bg-card p-4"
@@ -314,6 +408,17 @@ function signInLabel(account: AdminAccountRow): string {
                             <dd>{{ signInLabel(account) }}</dd>
                         </div>
                     </dl>
+
+                    <div class="mt-4">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="w-full"
+                            @click="openActions(account)"
+                        >
+                            Manage account
+                        </Button>
+                    </div>
                 </li>
             </ul>
 
@@ -329,6 +434,7 @@ function signInLabel(account: AdminAccountRow): string {
                             <TableHead>Status</TableHead>
                             <TableHead>Created</TableHead>
                             <TableHead>Last sign-in</TableHead>
+                            <TableHead class="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -351,6 +457,16 @@ function signInLabel(account: AdminAccountRow): string {
                             </TableCell>
                             <TableCell>{{ createdLabel(account) }}</TableCell>
                             <TableCell>{{ signInLabel(account) }}</TableCell>
+                            <TableCell class="text-right">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="openActions(account)"
+                                >
+                                    Manage
+                                </Button>
+                            </TableCell>
                         </TableRow>
                     </TableBody>
                 </Table>
@@ -389,5 +505,114 @@ function signInLabel(account: AdminAccountRow): string {
                 <Button v-else variant="outline" disabled>Next</Button>
             </nav>
         </template>
+
+        <Dialog v-model:open="dialogOpen">
+            <DialogContent v-if="selected">
+                <DialogHeader>
+                    <DialogTitle>Manage account</DialogTitle>
+                    <DialogDescription>
+                        {{ selected.name }} ({{ selected.email }})
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="space-y-4 text-sm">
+                    <p class="text-muted-foreground">
+                        Status:
+                        <span class="font-medium text-foreground">{{
+                            selected.status_label
+                        }}</span>
+                    </p>
+
+                    <p v-if="isOwnAccount" class="text-muted-foreground">
+                        You cannot change your own account from here.
+                    </p>
+
+                    <div v-else-if="canSuspend" class="space-y-3">
+                        <p class="text-muted-foreground">
+                            Suspending this account signs them out and prevents
+                            sign-in until an admin reinstates it. Their data is
+                            not deleted.
+                        </p>
+
+                        <form class="space-y-3" @submit.prevent="submitSuspend">
+                            <div class="space-y-1.5">
+                                <Label for="suspend-confirm">
+                                    Type {{ selected.email }} to confirm
+                                </Label>
+                                <Input
+                                    id="suspend-confirm"
+                                    v-model="suspendForm.confirm"
+                                    type="text"
+                                    autocomplete="off"
+                                    :aria-invalid="
+                                        Boolean(suspendForm.errors.confirm)
+                                    "
+                                    :aria-describedby="
+                                        suspendForm.errors.confirm
+                                            ? 'suspend-confirm-error'
+                                            : undefined
+                                    "
+                                />
+                                <p
+                                    v-if="suspendForm.errors.confirm"
+                                    id="suspend-confirm-error"
+                                    role="alert"
+                                    class="text-sm text-destructive"
+                                >
+                                    {{ suspendForm.errors.confirm }}
+                                </p>
+                            </div>
+
+                            <DialogFooter class="gap-2">
+                                <DialogClose as-child>
+                                    <Button type="button" variant="outline">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    type="submit"
+                                    variant="destructive"
+                                    :disabled="suspendForm.processing"
+                                >
+                                    Suspend account
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </div>
+
+                    <div v-else-if="canReinstate" class="space-y-3">
+                        <p class="text-muted-foreground">
+                            Reinstating this account restores sign-in. It does
+                            not change their password, connected accounts, or
+                            two-factor settings.
+                        </p>
+
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button type="button" variant="outline">
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button type="button" @click="submitReinstate">
+                                Reinstate account
+                            </Button>
+                        </DialogFooter>
+                    </div>
+
+                    <div v-else class="space-y-3">
+                        <p class="text-muted-foreground">
+                            No actions are available for this account.
+                        </p>
+                        <DialogFooter>
+                            <DialogClose as-child>
+                                <Button type="button" variant="outline">
+                                    Close
+                                </Button>
+                            </DialogClose>
+                        </DialogFooter>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

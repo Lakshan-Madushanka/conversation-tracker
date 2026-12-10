@@ -11,6 +11,7 @@ use App\Actions\Auth\SignInWithSocialAccount;
 use App\Enums\SocialSignInOutcome;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AccountSuspension;
 use App\Support\KnownDeviceCookie;
 use App\Support\SafeIntendedUrl;
 use App\Support\SocialProviders;
@@ -273,6 +274,7 @@ final class SocialAuthController extends Controller
                 .SocialProviders::label($provider).' under Settings → Security.',
             SocialSignInOutcome::MissingEmail => SocialProviders::label($provider)
                 .' did not share an email address. Create an account with your email instead.',
+            SocialSignInOutcome::Suspended => AccountSuspension::MESSAGE,
             SocialSignInOutcome::Unusable => 'This account cannot be signed in right now. Try signing in with your password.',
             default => 'That sign-in could not be completed. Please try again.',
         };

@@ -96,7 +96,7 @@ final class SecurityNotice extends Notification
             ])),
             SecurityEvent::SocialAccountConnected => [
                 ($this->provider ?? 'A sign-in provider').' was connected to your account on '.$when.'.',
-                'You can disconnect it from Settings → Security.',
+                'You can disconnect it from Settings > Security.',
             ],
             SecurityEvent::SocialAccountDisconnected => [
                 ($this->provider ?? 'A sign-in provider').' was disconnected from your account on '.$when.'.',
@@ -112,6 +112,15 @@ final class SecurityNotice extends Notification
             SecurityEvent::TwoFactorRecoveryCodesRegenerated => [
                 'Your two-factor recovery codes were regenerated on '.$when.'.',
                 'The previous codes no longer work.',
+            ],
+            SecurityEvent::AccountSuspended => [
+                'Your account was made inactive on '.$when.'.',
+                'You were signed out of your devices and cannot sign in while it is inactive.',
+                'If this was unexpected, contact support.',
+            ],
+            SecurityEvent::AccountReinstated => [
+                'Your account is active again as of '.$when.'.',
+                'You can sign in as before.',
             ],
         };
     }

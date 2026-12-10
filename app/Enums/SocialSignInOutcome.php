@@ -22,5 +22,7 @@ enum SocialSignInOutcome
 
     case MissingEmail;
 
+    case Suspended;
+
     case Unusable;
 }

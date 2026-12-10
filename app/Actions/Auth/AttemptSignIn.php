@@ -80,7 +80,7 @@ final readonly class AttemptSignIn
     private function suspendedFailure(): ValidationException
     {
         return ValidationException::withMessages([
-            'email' => AccountSuspension::MESSAGE,
+            'email' => AccountSuspension::message(),
         ]);
     }
 }

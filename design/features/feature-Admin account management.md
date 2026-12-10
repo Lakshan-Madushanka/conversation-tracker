@@ -17,7 +17,7 @@ Every change an admin makes to someone else's account is emailed to that account
 - **Metadata, never content.** The admin surface reads `users` and the per-account sign-in records only. No query in this feature joins from a learning table, and no requirement asks for one. Usage counts, study volume and "is this account active" questions stay out because they are answered by reading a learner's work.
 - **One admin area at `/admin`, separate from Settings.** Settings belongs to every learner; putting a management table inside it blurs which screen is whose. The area has its own routes, navigation entry and layout heading. The whole-database backup screen stays where F15 puts it (its own Settings page, hidden from learners) in this iteration.
 - **Reversible lock, not a delete.** Suspension sets `users.suspended_at`. It revokes sign-in immediately and changes nothing else — no data is hidden, moved or marked for purge, and the 7-day deletion window is neither started nor extended by it.
-- **A suspended account is refused after its credentials pass.** The refusal is reachable only by someone who already holds the correct password, so the sign-in screen still never reveals whether an address is registered. The message says the account is not active and to contact support; it never says why or by whom.
+- **A suspended account is refused after its credentials pass.** The refusal is reachable only by someone who already holds the correct password, so the sign-in screen still never reveals whether an address is registered. The message says the account is not active and names the deployment's configured contact address (`mail.from.address`); it never says why or by whom.
 - **Every admin write notifies the account and records the act.** Each action sends one security notice and appends one row to an audit table. A learner can always answer "who changed this, and when?" from their inbox, and the operator can answer it from the database.
 - **Admins cannot act on their own account, and the last active admin cannot be suspended or demoted.** Self-service already exists in Settings with the learner's own credentials; keeping admin actions aimed outward means every recorded cross-account change has an actor and a target who are different people.
 - **An admin cannot purge an account early.** F15's rule that a deletion is never applied ahead of its window stays with the scheduled command. Inside the window an admin may reinstate the account; that is the only deletion-related action offered.
@@ -103,7 +103,7 @@ Every change an admin makes to someone else's account is emailed to that account
 
 18. An admin can suspend an account with a typed confirmation. Suspension sets the timestamp, revokes every session, known device token and remember token for that account, and takes effect immediately.
 19. A suspended account cannot authenticate by password, provider callback, or a previously valid remember cookie. Its unverified-email and password-reset screens stay reachable so the learner can still fix their own state.
-20. The sign-in form refuses a suspended account only after the credentials are correct, with a message that the account is not active and to contact support. The same refusal appears for the same reason on every entry point.
+20. The sign-in form refuses a suspended account only after the credentials are correct, with a message that the account is not active and names the deployment's configured contact address (`mail.from.address`). The same refusal appears for the same reason on every entry point.
 21. Suspension and reinstatement each send a security notice. Suspension never sends a notice for a failed sign-in attempt.
 22. Suspension changes no study data, starts no deletion, and does not alter an existing deletion request's purge date.
 23. An admin can reinstate a suspended account, restoring sign-in exactly as it was: same password, same providers, same two-factor state.
@@ -213,9 +213,9 @@ These are ordered, reviewable stages. The tests are acceptance requirements, not
 - F15's isolation suite still passes with an admin signed in: an admin cannot read another learner's row through any learner route.
 - Rector, Pint, PHPStan, the full Pest suite, `npm run check` and `npm run types:check` pass, and [F15](feature-Multi-user%20authentication%20and%20accounts.md), [spec.md](../spec.md) and [features.md](../features.md) describe this feature as built.
 
-## Open questions
+## Resolved questions
 
-1. **Where does "contact support" point?** The suspension message needs a real destination — a published address, a form, or nothing at all. It is currently worded as "contact support".
-2. **Should an admin-initiated reset link count against the learner's own `password-reset` throttle?** Sharing it protects against abuse; keeping them separate lets an operator always help a learner who has already exhausted their own requests.
-3. **Does the audit table earn a viewer screen later?** Only if disputes turn out to need an in-app answer rather than a database read; nothing here assumes one.
-4. **Should the whole-database backup move into `/admin`?** F15 places it in Settings for now. One admin surface would be tidier, but only once the backup steps are actually built.
+1. **Where does "contact support" point?** The suspension refusal names the deployment's configured contact address (`config('mail.from.address')`). This is a real destination the operator already controls, and it keeps the message concrete without adding a support system.
+2. **Should an admin-initiated reset link count against the learner's own `password-reset` throttle?** Yes. The admin action uses the existing password broker, so it shares the same token, expiry and throttle. The throttle is short (60 seconds) and the admin area is already gated and rate-limited, so sharing it prevents abuse without blocking real support work. The admin action surfaces a throttled response as a calm error instead of pretending the link was sent.
+3. **Does the audit table earn a viewer screen later?** Not in this version. The table is the source of record and the email notice is the learner-facing record; add a viewer only if real disputes need an in-app answer rather than a database read.
+4. **Should the whole-database backup move into `/admin`?** Not now. The backup is already built and admin-gated in Settings (`/settings/backup`), so moving it would churn routes and links without changing access. Consolidate it under `/admin` only if the admin area becomes the single operator surface in a later iteration.

@@ -40,7 +40,7 @@ final readonly class CompleteSignIn
     ): array {
         if ($user->isSuspended()) {
             throw ValidationException::withMessages([
-                'email' => AccountSuspension::MESSAGE,
+                'email' => AccountSuspension::message(),
             ]);
         }
 

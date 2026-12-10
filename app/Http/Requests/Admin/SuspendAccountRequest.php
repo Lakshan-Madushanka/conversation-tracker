@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin;
 
+use Closure;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -24,7 +25,7 @@ final class SuspendAccountRequest extends FormRequest
     }
 
     /**
-     * @return list<\Closure(Validator): void>
+     * @return list<Closure(Validator):void>
      */
     public function after(): array
     {

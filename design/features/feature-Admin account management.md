@@ -8,7 +8,7 @@ The line this feature never crosses is study content. An admin sees identity and
 
 Every change an admin makes to someone else's account is emailed to that account at the time it happens. The learner always learns that the person running the service touched their sign-in.
 
-**Status:** planned. This document defines intended behaviour and acceptance criteria; it is not evidence that an admin area exists.
+**Status:** shipped. The admin account-management surface (Steps 1–4) is implemented, hardened, and verified by automated tests (gate, list, actions, throttle/CSRF/noindex/privacy guards, and isolation regressions).
 
 **Relationship to [F15](feature-Multi-user%20authentication%20and%20accounts.md):** F15 recorded that an admin's only cross-account capability is the whole-database backup. That decision is narrowed here: an admin also gets account status and sign-in method management. The rest of F15's exclusions stand — no per-learner export on someone's behalf, no browsing another learner's data, no impersonation.
 

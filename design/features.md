@@ -27,7 +27,7 @@ The Notebook extension below is planned behaviour, not a claim of completed impl
 | F13 | Custom reviews                           | ⚪                |        |
 | F14 | Notebooks                                | Planned extension | ✅     |
 | F15 | Accounts and multi-user                  | 🟢                | ✅     |
-| F16 | Admin account management                 | 🟢                | 🔜     |
+| F16 | Admin account management                 | 🟢                | ✅     |
 
 ---
 
@@ -514,7 +514,7 @@ Every learner now signs in and sees only their own data. Accounts support email/
 
 ## F16. Admin account management 🟢
 
-**Status:** planned. [The admin account specification](features/feature-Admin%20account%20management.md) records the agreed behaviour, stages, and acceptance criteria; this section does not claim it is implemented.
+**Status:** shipped. [The admin account specification](features/feature-Admin%20account%20management.md) records the agreed behaviour, stages, and acceptance criteria. The admin gate, account list/actions, notifications/audit, and Step 4 hardening (write throttling, CSRF/web guard coverage, noindex, no study-content leakage, and isolation regressions) are implemented and covered by automated tests.
 
 A small area only an admin can open, for the ordinary jobs that used to need database access: find an account, change its role, lock it and unlock it, and help a learner who cannot sign in. The admin sees who an account is and what state it is in — never what it contains. Every change is emailed to the account it touched and recorded.
 

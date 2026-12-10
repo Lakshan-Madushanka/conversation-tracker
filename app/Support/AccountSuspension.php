@@ -14,5 +14,14 @@ namespace App\Support;
  */
 final class AccountSuspension
 {
-    public const string MESSAGE = 'This account is not active. Contact support.';
+    public static function message(): string
+    {
+        $address = config('mail.from.address');
+
+        if (is_string($address) && $address !== '' && $address !== 'hello@example.com') {
+            return "This account is not active. Contact {$address}.";
+        }
+
+        return 'This account is not active. Contact support.';
+    }
 }

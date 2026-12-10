@@ -47,7 +47,7 @@ final class TwoFactorChallengeController extends Controller
             BeginTwoFactorChallenge::clear();
 
             return redirect()->route('login')->withErrors([
-                'email' => AccountSuspension::MESSAGE,
+                'email' => AccountSuspension::message(),
             ]);
         }
 
@@ -74,7 +74,7 @@ final class TwoFactorChallengeController extends Controller
             BeginTwoFactorChallenge::clear();
 
             return redirect()->route('login')->withErrors([
-                'email' => AccountSuspension::MESSAGE,
+                'email' => AccountSuspension::message(),
             ]);
         }
 

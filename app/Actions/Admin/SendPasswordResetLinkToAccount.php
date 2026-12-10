@@ -26,7 +26,19 @@ final class SendPasswordResetLinkToAccount
             ]);
         }
 
-        Password::sendResetLink(['email' => $target->email]);
+        $status = Password::sendResetLink(['email' => $target->email]);
+
+        if ($status === Password::RESET_THROTTLED) {
+            throw ValidationException::withMessages([
+                'email' => 'A reset link was sent recently. Please wait a moment before trying again.',
+            ]);
+        }
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            throw ValidationException::withMessages([
+                'email' => 'The reset link could not be sent right now. Please try again.',
+            ]);
+        }
 
         AdminAccountAction::query()->create([
             'actor_id' => $actor->getKey(),

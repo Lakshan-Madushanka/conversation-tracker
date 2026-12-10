@@ -25,10 +25,19 @@ final class EnsureUserIsAdmin
     {
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->role->isAdmin() || $user->isSuspended()) {
+        if (! $user instanceof User) {
+            // A guest belongs at sign-in, not here. The auth middleware owns
+            // this on the normal stack, but this gate stays safe on its own.
+            return redirect()->guest(route('login'));
+        }
+
+        if (! $user->role->isAdmin() || $user->isSuspended()) {
             abort(403);
         }
 
-        return $next($request);
+        $response = $next($request);
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
     }
 }

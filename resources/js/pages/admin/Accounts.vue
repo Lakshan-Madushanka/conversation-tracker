@@ -373,7 +373,9 @@ function signInLabel(account: AdminAccountRow): string {
 
 <template>
     <div>
-        <Head title="Accounts" />
+        <Head title="Accounts">
+            <meta name="robots" content="noindex, nofollow" head-key="robots" />
+        </Head>
 
         <PageHeader
             title="Accounts"
@@ -627,6 +629,14 @@ function signInLabel(account: AdminAccountRow): string {
                 </DialogHeader>
 
                 <div class="space-y-4 text-sm">
+                    <p
+                        v-if="props.status"
+                        role="status"
+                        class="rounded-lg bg-muted px-3 py-2 text-sm"
+                    >
+                        {{ props.status }}
+                    </p>
+
                     <p class="text-muted-foreground">
                         Status:
                         <span class="font-medium text-foreground">{{

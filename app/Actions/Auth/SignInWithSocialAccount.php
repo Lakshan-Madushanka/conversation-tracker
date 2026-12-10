@@ -67,6 +67,10 @@ final readonly class SignInWithSocialAccount
      */
     private function signInLinked(User $user): array
     {
+        if ($user->isSuspended()) {
+            return ['outcome' => SocialSignInOutcome::Suspended, 'user' => null];
+        }
+
         if (! $user->isPendingDeletion()) {
             return ['outcome' => SocialSignInOutcome::SignedIn, 'user' => $user];
         }

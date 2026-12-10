@@ -9,6 +9,7 @@ use App\Actions\Auth\CompleteSignIn;
 use App\Actions\Auth\VerifyTwoFactorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\TwoFactorChallengeRequest;
+use App\Support\AccountSuspension;
 use App\Support\KnownDeviceCookie;
 use App\Support\SafeIntendedUrl;
 use Illuminate\Http\RedirectResponse;
@@ -36,8 +37,18 @@ final class TwoFactorChallengeController extends Controller
             return redirect()->route('home');
         }
 
-        if (BeginTwoFactorChallenge::pending() === null) {
+        $pending = BeginTwoFactorChallenge::pending();
+
+        if ($pending === null) {
             return redirect()->route('login')->with('status', self::EXPIRED_MESSAGE);
+        }
+
+        if ($pending['user']->isSuspended()) {
+            BeginTwoFactorChallenge::clear();
+
+            return redirect()->route('login')->withErrors([
+                'email' => AccountSuspension::MESSAGE,
+            ]);
         }
 
         return Inertia::render('auth/TwoFactorChallenge', [
@@ -57,6 +68,14 @@ final class TwoFactorChallengeController extends Controller
 
         if ($pending === null) {
             return redirect()->route('login')->with('status', self::EXPIRED_MESSAGE);
+        }
+
+        if ($pending['user']->isSuspended()) {
+            BeginTwoFactorChallenge::clear();
+
+            return redirect()->route('login')->withErrors([
+                'email' => AccountSuspension::MESSAGE,
+            ]);
         }
 
         $code = $request->string('code')->toString();

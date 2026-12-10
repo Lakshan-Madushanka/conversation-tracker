@@ -6,6 +6,7 @@ namespace App\Actions\Auth;
 
 use App\Models\User;
 use App\Support\AccountDeletionRules;
+use App\Support\AccountSuspension;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,6 +46,10 @@ final readonly class AttemptSignIn
                 throw $this->genericFailure();
             }
 
+            if ($user->isSuspended()) {
+                throw $this->suspendedFailure();
+            }
+
             return ['user' => $user, 'restore' => true];
         }
 
@@ -58,6 +63,10 @@ final readonly class AttemptSignIn
             throw $this->genericFailure();
         }
 
+        if ($user->isSuspended()) {
+            throw $this->suspendedFailure();
+        }
+
         return ['user' => $user, 'restore' => false];
     }
 
@@ -65,6 +74,13 @@ final readonly class AttemptSignIn
     {
         return ValidationException::withMessages([
             'email' => 'These credentials do not match our records.',
+        ]);
+    }
+
+    private function suspendedFailure(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'email' => AccountSuspension::MESSAGE,
         ]);
     }
 }

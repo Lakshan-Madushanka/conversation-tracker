@@ -32,8 +32,13 @@ import {
 import AppLayout from '@/layouts/AppLayout.vue';
 import { shortDate } from '@/lib/format';
 import {
+    demote as demoteAccount,
     index as adminAccountsIndex,
+    markEmailVerified as markEmailVerifiedAccount,
+    promote as promoteAccount,
     reinstate as reinstateAccount,
+    resetSignInMethods as resetSignInMethodsAccount,
+    sendPasswordReset as sendPasswordResetAccount,
     suspend as suspendAccount,
 } from '@/routes/admin/accounts';
 import type { AdminAccountFilters, AdminAccountRow } from '@/types';
@@ -69,11 +74,41 @@ const suspendForm = useForm({
     confirm: '',
 });
 
+const promoteForm = useForm<{
+    current_password: string;
+    role?: string;
+}>({
+    current_password: '',
+});
+
+const demoteForm = useForm<{
+    current_password: string;
+    confirm: string;
+    role?: string;
+}>({
+    current_password: '',
+    confirm: '',
+});
+
+const resetSignInForm = useForm<{
+    current_password: string;
+    confirm: string;
+}>({
+    current_password: '',
+    confirm: '',
+});
+
 watch(dialogOpen, (open) => {
     if (!open) {
         selected.value = null;
         suspendForm.reset();
         suspendForm.clearErrors();
+        promoteForm.reset();
+        promoteForm.clearErrors();
+        demoteForm.reset();
+        demoteForm.clearErrors();
+        resetSignInForm.reset();
+        resetSignInForm.clearErrors();
     }
 });
 
@@ -107,7 +142,7 @@ const countLabel = computed(() => {
     const from = props.accounts.from ?? 0;
     const to = props.accounts.to ?? 0;
 
-    return `Showing ${from}�?"${to} of ${props.accounts.total} accounts`;
+    return `Showing ${from}–${to} of ${props.accounts.total} accounts`;
 });
 
 const isOwnAccount = computed(() => selected.value?.id === currentUserId.value);
@@ -235,6 +270,79 @@ function submitReinstate(): void {
             },
         },
     );
+}
+
+function submitPromote(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    promoteForm.post(promoteAccount.url(selected.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogOpen.value = false;
+        },
+    });
+}
+
+function submitDemote(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    demoteForm.post(demoteAccount.url(selected.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogOpen.value = false;
+        },
+    });
+}
+
+function submitSendPasswordReset(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    router.post(
+        sendPasswordResetAccount.url(selected.value.id),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                dialogOpen.value = false;
+            },
+        },
+    );
+}
+
+function submitMarkEmailVerified(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    router.post(
+        markEmailVerifiedAccount.url(selected.value.id),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                dialogOpen.value = false;
+            },
+        },
+    );
+}
+
+function submitResetSignInMethods(): void {
+    if (selected.value === null) {
+        return;
+    }
+
+    resetSignInForm.post(resetSignInMethodsAccount.url(selected.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogOpen.value = false;
+        },
+    });
 }
 
 /** The colour a status wears, chosen for meaning rather than decoration. */
@@ -507,7 +615,10 @@ function signInLabel(account: AdminAccountRow): string {
         </template>
 
         <Dialog v-model:open="dialogOpen">
-            <DialogContent v-if="selected">
+            <DialogContent
+                v-if="selected"
+                class="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+            >
                 <DialogHeader>
                     <DialogTitle>Manage account</DialogTitle>
                     <DialogDescription>
@@ -527,90 +638,346 @@ function signInLabel(account: AdminAccountRow): string {
                         You cannot change your own account from here.
                     </p>
 
-                    <div v-else-if="canSuspend" class="space-y-3">
-                        <p class="text-muted-foreground">
-                            Suspending this account signs them out and prevents
-                            sign-in until an admin reinstates it. Their data is
-                            not deleted.
-                        </p>
+                    <template v-else>
+                        <!-- Suspend / Reinstate (existing) -->
+                        <div v-if="canSuspend" class="space-y-3">
+                            <p class="text-muted-foreground">
+                                Suspending this account signs them out and
+                                prevents sign-in until an admin reinstates it.
+                                Their data is not deleted.
+                            </p>
 
-                        <form class="space-y-3" @submit.prevent="submitSuspend">
-                            <div class="space-y-1.5">
-                                <Label for="suspend-confirm">
-                                    Type {{ selected.email }} to confirm
-                                </Label>
-                                <Input
-                                    id="suspend-confirm"
-                                    v-model="suspendForm.confirm"
-                                    type="text"
-                                    autocomplete="off"
-                                    :aria-invalid="
-                                        Boolean(suspendForm.errors.confirm)
-                                    "
-                                    :aria-describedby="
-                                        suspendForm.errors.confirm
-                                            ? 'suspend-confirm-error'
-                                            : undefined
-                                    "
-                                />
-                                <p
-                                    v-if="suspendForm.errors.confirm"
-                                    id="suspend-confirm-error"
-                                    role="alert"
-                                    class="text-sm text-destructive"
-                                >
-                                    {{ suspendForm.errors.confirm }}
-                                </p>
-                            </div>
+                            <form
+                                class="space-y-3"
+                                @submit.prevent="submitSuspend"
+                            >
+                                <div class="space-y-1.5">
+                                    <Label for="suspend-confirm">
+                                        Type {{ selected.email }} to confirm
+                                    </Label>
+                                    <Input
+                                        id="suspend-confirm"
+                                        v-model="suspendForm.confirm"
+                                        type="text"
+                                        autocomplete="off"
+                                        :aria-invalid="
+                                            Boolean(suspendForm.errors.confirm)
+                                        "
+                                        :aria-describedby="
+                                            suspendForm.errors.confirm
+                                                ? 'suspend-confirm-error'
+                                                : undefined
+                                        "
+                                    />
+                                    <p
+                                        v-if="suspendForm.errors.confirm"
+                                        id="suspend-confirm-error"
+                                        role="alert"
+                                        class="text-sm text-destructive"
+                                    >
+                                        {{ suspendForm.errors.confirm }}
+                                    </p>
+                                </div>
+
+                                <DialogFooter class="gap-2">
+                                    <DialogClose as-child>
+                                        <Button type="button" variant="outline"
+                                            >Cancel</Button
+                                        >
+                                    </DialogClose>
+                                    <Button
+                                        type="submit"
+                                        variant="destructive"
+                                        :disabled="suspendForm.processing"
+                                    >
+                                        Suspend account
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </div>
+
+                        <div v-else-if="canReinstate" class="space-y-3">
+                            <p class="text-muted-foreground">
+                                Reinstating this account restores sign-in. It
+                                does not change their password, connected
+                                accounts, or two-factor settings.
+                            </p>
 
                             <DialogFooter class="gap-2">
                                 <DialogClose as-child>
-                                    <Button type="button" variant="outline">
-                                        Cancel
-                                    </Button>
+                                    <Button type="button" variant="outline"
+                                        >Cancel</Button
+                                    >
                                 </DialogClose>
-                                <Button
-                                    type="submit"
-                                    variant="destructive"
-                                    :disabled="suspendForm.processing"
-                                >
-                                    Suspend account
+                                <Button type="button" @click="submitReinstate">
+                                    Reinstate account
                                 </Button>
                             </DialogFooter>
-                        </form>
-                    </div>
+                        </div>
 
-                    <div v-else-if="canReinstate" class="space-y-3">
-                        <p class="text-muted-foreground">
-                            Reinstating this account restores sign-in. It does
-                            not change their password, connected accounts, or
-                            two-factor settings.
-                        </p>
+                        <!-- Role changes -->
+                        <div
+                            v-if="selected.status !== 'pending_deletion'"
+                            class="space-y-3 border-t pt-4"
+                        >
+                            <p class="font-medium">Role</p>
+                            <div
+                                v-if="selected.role === 'learner'"
+                                class="space-y-2"
+                            >
+                                <p class="text-muted-foreground">
+                                    Promote this learner to admin.
+                                </p>
+                                <form
+                                    class="space-y-2"
+                                    @submit.prevent="submitPromote"
+                                >
+                                    <div class="space-y-1.5">
+                                        <Label for="promote-password"
+                                            >Your current password</Label
+                                        >
+                                        <Input
+                                            id="promote-password"
+                                            v-model="
+                                                promoteForm.current_password
+                                            "
+                                            type="password"
+                                            autocomplete="current-password"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    promoteForm.errors
+                                                        .current_password,
+                                                )
+                                            "
+                                        />
+                                        <p
+                                            v-if="
+                                                promoteForm.errors
+                                                    .current_password
+                                            "
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{
+                                                promoteForm.errors
+                                                    .current_password
+                                            }}
+                                        </p>
+                                        <p
+                                            v-if="promoteForm.errors.role"
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{ promoteForm.errors.role }}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="submit"
+                                        :disabled="promoteForm.processing"
+                                        >Promote to admin</Button
+                                    >
+                                </form>
+                            </div>
+                            <div v-else class="space-y-2">
+                                <p class="text-muted-foreground">
+                                    Demote this admin to learner. This requires
+                                    typing their email and your password.
+                                </p>
+                                <form
+                                    class="space-y-2"
+                                    @submit.prevent="submitDemote"
+                                >
+                                    <div class="space-y-1.5">
+                                        <Label for="demote-password"
+                                            >Your current password</Label
+                                        >
+                                        <Input
+                                            id="demote-password"
+                                            v-model="
+                                                demoteForm.current_password
+                                            "
+                                            type="password"
+                                            autocomplete="current-password"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    demoteForm.errors
+                                                        .current_password,
+                                                )
+                                            "
+                                        />
+                                        <p
+                                            v-if="
+                                                demoteForm.errors
+                                                    .current_password
+                                            "
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{
+                                                demoteForm.errors
+                                                    .current_password
+                                            }}
+                                        </p>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <Label for="demote-confirm"
+                                            >Type {{ selected.email }} to
+                                            confirm</Label
+                                        >
+                                        <Input
+                                            id="demote-confirm"
+                                            v-model="demoteForm.confirm"
+                                            type="text"
+                                            autocomplete="off"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    demoteForm.errors.confirm,
+                                                )
+                                            "
+                                        />
+                                        <p
+                                            v-if="demoteForm.errors.confirm"
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{ demoteForm.errors.confirm }}
+                                        </p>
+                                        <p
+                                            v-if="demoteForm.errors.role"
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{ demoteForm.errors.role }}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="submit"
+                                        variant="destructive"
+                                        :disabled="demoteForm.processing"
+                                        >Demote to learner</Button
+                                    >
+                                </form>
+                            </div>
+                        </div>
 
-                        <DialogFooter class="gap-2">
-                            <DialogClose as-child>
-                                <Button type="button" variant="outline">
-                                    Cancel
+                        <!-- Other actions -->
+                        <div class="space-y-3 border-t pt-4">
+                            <p class="font-medium">Help them sign in</p>
+                            <div
+                                v-if="selected.status !== 'pending_deletion'"
+                                class="flex flex-wrap gap-2"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    @click="submitSendPasswordReset"
+                                >
+                                    Send password reset link
                                 </Button>
-                            </DialogClose>
-                            <Button type="button" @click="submitReinstate">
-                                Reinstate account
-                            </Button>
-                        </DialogFooter>
-                    </div>
-
-                    <div v-else class="space-y-3">
-                        <p class="text-muted-foreground">
-                            No actions are available for this account.
-                        </p>
-                        <DialogFooter>
-                            <DialogClose as-child>
-                                <Button type="button" variant="outline">
-                                    Close
+                                <Button
+                                    v-if="!selected.verified"
+                                    type="button"
+                                    variant="outline"
+                                    @click="submitMarkEmailVerified"
+                                >
+                                    Mark email verified
                                 </Button>
-                            </DialogClose>
-                        </DialogFooter>
-                    </div>
+                            </div>
+                            <div class="space-y-2">
+                                <p class="text-muted-foreground">
+                                    Reset sign-in methods: ends
+                                    sessions/devices, rotates remember token,
+                                    removes 2FA and recovery codes. Requires
+                                    your password and typing their email.
+                                </p>
+                                <form
+                                    class="space-y-2"
+                                    @submit.prevent="submitResetSignInMethods"
+                                >
+                                    <div class="space-y-1.5">
+                                        <Label for="reset-password"
+                                            >Your current password</Label
+                                        >
+                                        <Input
+                                            id="reset-password"
+                                            v-model="
+                                                resetSignInForm.current_password
+                                            "
+                                            type="password"
+                                            autocomplete="current-password"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    resetSignInForm.errors
+                                                        .current_password,
+                                                )
+                                            "
+                                        />
+                                        <p
+                                            v-if="
+                                                resetSignInForm.errors
+                                                    .current_password
+                                            "
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{
+                                                resetSignInForm.errors
+                                                    .current_password
+                                            }}
+                                        </p>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <Label for="reset-confirm"
+                                            >Type {{ selected.email }} to
+                                            confirm</Label
+                                        >
+                                        <Input
+                                            id="reset-confirm"
+                                            v-model="resetSignInForm.confirm"
+                                            type="text"
+                                            autocomplete="off"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    resetSignInForm.errors
+                                                        .confirm,
+                                                )
+                                            "
+                                        />
+                                        <p
+                                            v-if="
+                                                resetSignInForm.errors.confirm
+                                            "
+                                            role="alert"
+                                            class="text-sm text-destructive"
+                                        >
+                                            {{ resetSignInForm.errors.confirm }}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="submit"
+                                        variant="destructive"
+                                        :disabled="resetSignInForm.processing"
+                                        >Reset sign-in methods</Button
+                                    >
+                                </form>
+                            </div>
+                        </div>
+                    </template>
+
+                    <DialogFooter
+                        v-if="
+                            isOwnAccount ||
+                            (!canSuspend &&
+                                !canReinstate &&
+                                selected.status === 'pending_deletion')
+                        "
+                    >
+                        <DialogClose as-child>
+                            <Button type="button" variant="outline"
+                                >Close</Button
+                            >
+                        </DialogClose>
+                    </DialogFooter>
                 </div>
             </DialogContent>
         </Dialog>

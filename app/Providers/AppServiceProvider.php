@@ -155,6 +155,14 @@ class AppServiceProvider extends ServiceProvider
                 ))
                 ->response(ThrottleFeedback::respond(...));
         });
+
+        RateLimiter::for('admin-writes', function (Request $request): Limit {
+            $user = $this->user($request);
+
+            return Limit::perMinute(10)
+                ->by('admin-writes:'.($user?->getKey() ?? 'guest').':'.($request->ip() ?? ''))
+                ->response(ThrottleFeedback::respond(...));
+        });
     }
 
     private function user(Request $request): ?User

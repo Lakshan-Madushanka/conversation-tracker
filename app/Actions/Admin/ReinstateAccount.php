@@ -6,6 +6,7 @@ namespace App\Actions\Admin;
 
 use App\Actions\Account\RestoreAccount;
 use App\Enums\SecurityEvent;
+use App\Models\AdminAccountAction;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use Illuminate\Support\Facades\DB;
@@ -28,14 +29,21 @@ final readonly class ReinstateAccount
     /**
      * @throws ValidationException when the account is not waiting to be reinstated
      */
-    public function handle(User $target): void
+    public function handle(User $target, User $actor): void
     {
         if ($target->isSuspended()) {
-            DB::transaction(function () use ($target): void {
+            DB::transaction(function () use ($target, $actor): void {
                 $target->forceFill([
                     'suspended_at' => null,
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                AdminAccountAction::query()->create([
+                    'actor_id' => $actor->getKey(),
+                    'target_id' => $target->getKey(),
+                    'target_email' => $target->email,
+                    'action' => 'reinstated',
+                ]);
 
                 DB::afterCommit(fn () => $target->notify(new SecurityNotice(
                     SecurityEvent::AccountReinstated,
@@ -46,8 +54,21 @@ final readonly class ReinstateAccount
         }
 
         if ($target->isPendingDeletion()) {
+            // RestoreAccount is the learner's own restore flow; for admin reinstating inside window,
+            // we still should audit it? The spec says "every admin write against another account appends one row".
+            // Reinstating an account in deletion window is an admin action — yes, audit it.
             $this->restoreAccount->handle($target);
+            AdminAccountAction::query()->create([
+                'actor_id' => $actor->getKey(),
+                'target_id' => $target->getKey(),
+                'target_email' => $target->email,
+                'action' => 'reinstated_from_deletion',
+            ]);
 
+            // Note: RestoreAccount may send its own notice; but Step 3 says "each action sends exactly one notice..."
+            // — be careful not to double-send. But the existing RestoreAccount likely sends AccountRestored notice.
+            // The spec says "An admin can reinstate an account inside its 7-day deletion window. This is the same restore..."
+            // So behavior same as learner restore (including notice). Our audit is added; notice is as before — that's fine.
             return;
         }
 

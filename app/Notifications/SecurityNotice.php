@@ -122,6 +122,22 @@ final class SecurityNotice extends Notification
                 'Your account is active again as of '.$when.'.',
                 'You can sign in as before.',
             ],
+            SecurityEvent::PromotedToAdmin => [
+                'An administrator changed your account role on '.$when.'.',
+                'You now have admin access to this service.',
+            ],
+            SecurityEvent::DemotedFromAdmin => [
+                'An administrator changed your account role on '.$when.'.',
+                'You no longer have admin access.',
+            ],
+            SecurityEvent::EmailVerifiedByAdmin => [
+                'An administrator confirmed your email address on '.$when.'.',
+                'You can sign in with this address.',
+            ],
+            SecurityEvent::TwoFactorRemovedByAdmin => [
+                'An administrator removed two-factor authentication from your account on '.$when.'.',
+                'You can turn it on again from Settings > Security.',
+            ],
         };
     }
 
@@ -145,6 +161,7 @@ final class SecurityNotice extends Notification
             SecurityEvent::NewDeviceSignIn,
             SecurityEvent::TwoFactorDisabled,
             SecurityEvent::TwoFactorRecoveryCodesRegenerated,
+            SecurityEvent::TwoFactorRemovedByAdmin,
         ], true);
     }
 }

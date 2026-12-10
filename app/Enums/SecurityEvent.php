@@ -40,6 +40,14 @@ enum SecurityEvent: string
 
     case AccountReinstated = 'account_reinstated';
 
+    case PromotedToAdmin = 'promoted_to_admin';
+
+    case DemotedFromAdmin = 'demoted_from_admin';
+
+    case EmailVerifiedByAdmin = 'email_verified_by_admin';
+
+    case TwoFactorRemovedByAdmin = 'two_factor_removed_by_admin';
+
     /** The subject line of the notice email. */
     public function subject(): string
     {
@@ -58,6 +66,10 @@ enum SecurityEvent: string
             self::TwoFactorRecoveryCodesRegenerated => 'Your recovery codes were regenerated',
             self::AccountSuspended => 'Your account is not active',
             self::AccountReinstated => 'Your account is active again',
+            self::PromotedToAdmin => 'Your account role was changed',
+            self::DemotedFromAdmin => 'Your account role was changed',
+            self::EmailVerifiedByAdmin => 'Your email address was confirmed',
+            self::TwoFactorRemovedByAdmin => 'Two-factor authentication was removed',
         };
     }
 }

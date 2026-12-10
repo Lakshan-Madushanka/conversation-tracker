@@ -323,13 +323,23 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     // The admin account list. Identity and status only: no admin screen reads
     // another learner's sessions, notebooks, reviews or progress.
-    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
+    Route::middleware(['admin', 'throttle:admin-writes'])->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', AdminAccountsController::class)->name('accounts.index');
 
         Route::post('/accounts/{account}/suspend', [AdminAccountsController::class, 'suspend'])
             ->name('accounts.suspend');
         Route::post('/accounts/{account}/reinstate', [AdminAccountsController::class, 'reinstate'])
             ->name('accounts.reinstate');
+        Route::post('/accounts/{account}/promote', [AdminAccountsController::class, 'promote'])
+            ->name('accounts.promote');
+        Route::post('/accounts/{account}/demote', [AdminAccountsController::class, 'demote'])
+            ->name('accounts.demote');
+        Route::post('/accounts/{account}/send-password-reset', [AdminAccountsController::class, 'sendPasswordReset'])
+            ->name('accounts.sendPasswordReset');
+        Route::post('/accounts/{account}/mark-email-verified', [AdminAccountsController::class, 'markEmailVerified'])
+            ->name('accounts.markEmailVerified');
+        Route::post('/accounts/{account}/reset-sign-in-methods', [AdminAccountsController::class, 'resetSignInMethods'])
+            ->name('accounts.resetSignInMethods');
     });
 
     // Account and security. The confirmation link is signed and short-lived,

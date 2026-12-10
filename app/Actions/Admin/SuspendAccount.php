@@ -6,6 +6,7 @@ namespace App\Actions\Admin;
 
 use App\Enums\SecurityEvent;
 use App\Enums\UserRole;
+use App\Models\AdminAccountAction;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,7 @@ final class SuspendAccount
             ]);
         }
 
-        DB::transaction(function () use ($target): void {
+        DB::transaction(function () use ($target, $actor): void {
             $target->forceFill([
                 'suspended_at' => now(),
                 'remember_token' => Str::random(60),
@@ -58,6 +59,13 @@ final class SuspendAccount
 
             DB::table('sessions')->where('user_id', $target->getKey())->delete();
             $target->knownDevices()->delete();
+
+            AdminAccountAction::query()->create([
+                'actor_id' => $actor->getKey(),
+                'target_id' => $target->getKey(),
+                'target_email' => $target->email,
+                'action' => 'suspended',
+            ]);
 
             DB::afterCommit(fn () => $target->notify(new SecurityNotice(
                 SecurityEvent::AccountSuspended,

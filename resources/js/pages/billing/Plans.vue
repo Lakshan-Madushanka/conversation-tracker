@@ -74,6 +74,53 @@ const scheduledPlanLabel = computed(
         props.subscription.scheduled_plan,
 );
 
+const planMeta: Record<
+    string,
+    { bestFor: string; feel: string; estimate: string }
+> = {
+    starter: {
+        bestFor: 'Getting started',
+        feel: 'Light weekly practice to build the habit.',
+        estimate: 'Good for a few guided conversations each month.',
+    },
+    plus: {
+        bestFor: 'Regular practice',
+        feel: 'Steady practice with better value per credit.',
+        estimate: 'Room for regular conversations and topic ideas.',
+    },
+    pro: {
+        bestFor: 'Daily improvement',
+        feel: 'Frequent practice with the best value per credit.',
+        estimate: 'Built for daily practice and lots of feedback.',
+    },
+};
+
+const includedFeatures = [
+    'Everything in Free: sessions, notebooks, Collections, and your data export',
+    'Smart review & exercises for the words and mistakes you collect',
+    'Progress insights with streaks and activity tracking',
+    'Guided conversation practice with interactive dialogues',
+    'Instant feedback with clear corrections and better phrasing',
+    'Conversation topic ideas when you are not sure what to practice',
+    'Speak or type your answers, whichever feels comfortable',
+    'Smart session notes that turn practice into saved feedback',
+    'A face-to-face style speaking partner for natural practice',
+] as const;
+
+function metaFor(plan: BillingPlan): {
+    bestFor: string;
+    feel: string;
+    estimate: string;
+} {
+    return (
+        planMeta[plan.value] ?? {
+            bestFor: 'Practice',
+            feel: 'Practice credits for interactive features.',
+            estimate: 'A monthly set of practice credits.',
+        }
+    );
+}
+
 function isUpgrade(plan: BillingPlan): boolean {
     return (
         currentPlanIndex.value !== -1 &&
@@ -145,7 +192,7 @@ const anyError = computed(() => {
 
         <PageHeader
             title="Plans & Premium"
-            description="Review and Progress stay open while you are subscribed or inside the free trial. Everything else keeps working, always."
+            description="Practice more than notes. Review what you learn, track your progress, and get ready for guided conversation practice."
         />
 
         <p
@@ -240,8 +287,8 @@ const anyError = computed(() => {
                     Try Premium free for {{ trial.days }} days
                 </CardTitle>
                 <CardDescription>
-                    {{ trial.credits }} trial credits, no card, once per
-                    account. Review and Progress open at once.
+                    {{ trial.credits }} practice credits, no card, once per
+                    account. Smart review and Progress open at once.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -280,9 +327,45 @@ const anyError = computed(() => {
             </CardContent>
         </Card>
 
+        <!-- Shared benefits -->
+        <section aria-labelledby="included-heading" class="mb-4">
+            <Card>
+                <CardHeader>
+                    <CardTitle class="flex items-center gap-2 text-base">
+                        <SparklesIcon class="size-4" aria-hidden="true" />
+                        Included in every Premium plan
+                    </CardTitle>
+                    <CardDescription>
+                        The same learning tools on Starter, Plus and Pro. The
+                        plans differ in how many practice credits you get.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ul class="grid gap-2 text-sm sm:grid-cols-2">
+                        <li
+                            v-for="feature in includedFeatures"
+                            :key="feature"
+                            class="flex items-start gap-2"
+                        >
+                            <CheckIcon
+                                class="mt-0.5 size-4 shrink-0 text-primary"
+                                aria-hidden="true"
+                            />
+                            <span>{{ feature }}</span>
+                        </li>
+                    </ul>
+                </CardContent>
+            </Card>
+        </section>
+
         <!-- The catalogue -->
         <section aria-labelledby="plan-catalogue-heading">
-            <h2 id="plan-catalogue-heading" class="sr-only">Choose a plan</h2>
+            <h2
+                id="plan-catalogue-heading"
+                class="mb-3 text-lg font-semibold tracking-tight"
+            >
+                Choose a plan
+            </h2>
 
             <div class="grid gap-4 sm:grid-cols-3">
                 <Card
@@ -293,47 +376,93 @@ const anyError = computed(() => {
                     }"
                 >
                     <CardHeader>
-                        <CardTitle class="flex items-center gap-2 text-base">
-                            {{ plan.label }}
+                        <div class="flex flex-wrap items-center gap-2">
+                            <CardTitle class="text-base">
+                                {{ plan.label }}
+                            </CardTitle>
                             <Badge v-if="plan.current" variant="secondary">
                                 Current
                             </Badge>
                             <Badge v-else-if="plan.scheduled" variant="outline">
                                 Scheduled
                             </Badge>
-                        </CardTitle>
+                            <Badge
+                                v-else-if="plan.value === 'plus'"
+                                variant="secondary"
+                            >
+                                Most popular
+                            </Badge>
+                            <Badge
+                                v-else-if="plan.value === 'pro'"
+                                variant="outline"
+                            >
+                                Best value
+                            </Badge>
+                        </div>
                         <CardDescription>
+                            {{ metaFor(plan).bestFor }}
+                        </CardDescription>
+                        <p class="mt-2">
                             <span
                                 class="text-2xl font-semibold text-foreground"
                             >
                                 {{ plan.price }}
                             </span>
-                            <span class="text-sm"> / month</span>
-                        </CardDescription>
+                            <span class="text-sm text-muted-foreground">
+                                / month
+                            </span>
+                        </p>
                     </CardHeader>
 
-                    <CardContent class="space-y-2 text-sm">
-                        <p class="flex items-start gap-2">
-                            <CheckIcon
-                                class="mt-0.5 size-4 shrink-0 text-primary"
-                                aria-hidden="true"
-                            />
-                            {{ plan.credits.toLocaleString() }} credits each
-                            month
-                        </p>
-                        <p class="flex items-start gap-2">
-                            <CheckIcon
-                                class="mt-0.5 size-4 shrink-0 text-primary"
-                                aria-hidden="true"
-                            />
-                            Worth {{ plan.credit_value }} per AI credit
-                        </p>
-                        <p class="flex items-start gap-2">
-                            <CheckIcon
-                                class="mt-0.5 size-4 shrink-0 text-primary"
-                                aria-hidden="true"
-                            />
-                            Review, Progress and AI Mode
+                    <CardContent class="space-y-3 text-sm">
+                        <ul class="space-y-2">
+                            <li class="flex items-start gap-2">
+                                <CheckIcon
+                                    class="mt-0.5 size-4 shrink-0 text-primary"
+                                    aria-hidden="true"
+                                />
+                                <span>
+                                    <strong class="font-medium text-foreground">
+                                        {{ plan.credits.toLocaleString() }}
+                                        practice credits
+                                    </strong>
+                                    each month
+                                </span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <CheckIcon
+                                    class="mt-0.5 size-4 shrink-0 text-primary"
+                                    aria-hidden="true"
+                                />
+                                <span>
+                                    Worth {{ plan.credit_value }} per practice
+                                    credit
+                                </span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <CheckIcon
+                                    class="mt-0.5 size-4 shrink-0 text-primary"
+                                    aria-hidden="true"
+                                />
+                                <span>{{ metaFor(plan).feel }}</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <CheckIcon
+                                    class="mt-0.5 size-4 shrink-0 text-primary"
+                                    aria-hidden="true"
+                                />
+                                <span>
+                                    Review, Progress and upcoming interactive
+                                    practice
+                                </span>
+                            </li>
+                        </ul>
+
+                        <p
+                            class="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
+                        >
+                            {{ metaFor(plan).estimate }} Estimates depend on
+                            current model rates and how you practice.
                         </p>
                     </CardContent>
 
@@ -390,6 +519,21 @@ const anyError = computed(() => {
                 </Card>
             </div>
         </section>
+
+        <!-- Trust details -->
+        <ul
+            class="mt-6 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2"
+        >
+            <li>No card needed for the free trial.</li>
+            <li>
+                Credits renew monthly; unused plan credits do not roll over.
+            </li>
+            <li>
+                When credits run out, only interactive practice pauses — your
+                notes, sessions and export keep working.
+            </li>
+            <li>Upgrade now, downgrade at renewal, cancel anytime.</li>
+        </ul>
 
         <!-- Checkout acceptance, shared by every plan button -->
         <Card v-if="!subscribed" class="mt-4">

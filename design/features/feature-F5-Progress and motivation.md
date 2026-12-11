@@ -2,11 +2,13 @@
 
 ## Summary
 
-Progress and motivation gives the learner an honest, encouraging view of what their practice is adding up to. It shows the **streak**, total **practice days**, finished **sessions**, and the **words, phrases, and grammar points** collected in finished sessions. A practice day is a day on which the learner completed at least one conversation — a question with an answer and a natural version — even inside a session they have not finished yet. It also shows how the learner's **common mistakes** are changing over recent weeks, a **weekly summary**, and one small highlight to celebrate. The Home screen shows the same streak and practice-day numbers, so the two screens cannot disagree.
+Progress and motivation gives the learner an honest, encouraging view of what their practice is adding up to. It shows the **streak**, total **practice days**, finished **sessions**, and the **words, phrases, and grammar points** collected in finished sessions. A practice day is a day on which the learner completed at least one conversation — a question with an answer and a natural version — even inside a session they have not finished yet. It also shows how the learner's **common mistakes** are changing over recent weeks, a **weekly summary**, and one small highlight to celebrate. When Premium is active, the Home screen shows the same streak and practice-day numbers, so the two screens cannot disagree; free learners do not see the Home streak.
 
 The session-derived measures in this feature are part of the first version. Notebook entries are not sessions and do not create session totals, practice days, or streaks. Practice in a daily, Review a bit more, or Quick review appears as **separate review-activity reporting**: items practised, review days, and reviews finished, kept apart from every session-derived number. A **daily activity** chart on Home shows one calendar month at a time: how many conversations were completed and how many reviews were finished on each local day. It changes no Progress measure.
 
 This document specifies F5 and does not claim that the feature is implemented or tested. It is written to be planned and reviewed in detail before implementation.
+
+**Premium:** as of [Premium mode](feature-F17-Premium.md), the Progress page, its reporting, the Home streak and the Home activity chart are a **Premium** feature. Access requires an active subscription or trial. Free learners keep recent sessions and the quick-start button on Home, but not the streak or the activity summary. The measures in this document are unchanged once access is granted.
 
 ## Goals
 
@@ -115,7 +117,7 @@ This document specifies F5 and does not claim that the feature is implemented or
 - The daily-activity chart covers **one month at a time** by design. Week views, date ranges, multi-month ranges, and month-to-month comparisons are not introduced.
 - Progress is a **read-only view**. It does not repair data, create missing sessions, or change a learner's marks.
 - The app needs an internet connection; offline progress is not introduced here.
-- The app contains **no AI** and does not generate meanings, grades, or progress claims.
+- Progress itself uses **no AI**; it derives its numbers from stored practice. Premium's AI Mode ([Premium mode](feature-F17-Premium.md)) is a separate feature and does not change these measures.
 
 ### Dependencies
 

@@ -21,7 +21,7 @@ Every change an admin makes to someone else's account is emailed to that account
 - **Every admin write notifies the account and records the act.** Each action sends one security notice and appends one row to an audit table. A learner can always answer "who changed this, and when?" from their inbox, and the operator can answer it from the database.
 - **Admins cannot act on their own account, and the last active admin cannot be suspended or demoted.** Self-service already exists in Settings with the learner's own credentials; keeping admin actions aimed outward means every recorded cross-account change has an actor and a target who are different people.
 - **An admin cannot purge an account early.** F15's rule that a deletion is never applied ahead of its window stays with the scheduled command. Inside the window an admin may reinstate the account; that is the only deletion-related action offered.
-- **No new roles.** Learner and Admin remain the whole model. There is no moderator, support or billing role.
+- **No new roles.** Learner and Admin remain the whole model. There is no moderator, support or billing role. Premium's finance and audit area ([Premium mode](feature-F17-Premium.md)) uses these same two roles; it adds no auditor or billing role and no access to study content.
 - **No new packages.** The feature uses the auth primitives, notification and rate limiter that F15 already installed, plus the existing shadcn-vue and Wayfinder conventions.
 
 ### Assumptions
@@ -132,7 +132,7 @@ Every change an admin makes to someone else's account is emailed to that account
 37. Reading, searching, exporting or editing another learner's sessions, notebooks, collections, reviews, progress or settings — including through the whole-database backup, which remains F15's point-in-time file and never a browsing tool.
 38. An admin generating a per-learner F7 export for someone else.
 39. Purging an account ahead of its deletion window, or deleting an account on its owner's behalf.
-40. Additional roles, per-account quotas, billing, admin dashboards and charts, and a support ticket queue.
+40. Additional roles, per-account quotas, and a support ticket queue. Billing, finance reporting and admin dashboards belong to [Premium mode](feature-F17-Premium.md), not this feature.
 
 ## Technical
 

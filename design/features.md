@@ -2,32 +2,36 @@
 
 A plain-language specification of the app's intended behaviour, written so anyone on the team can follow it. Each feature gives a short description, what the learner can do, a **step-by-step user flow** showing how it feels to use, and a **UI overview** describing what the screen looks like.
 
-The Notebook extension below is planned behaviour, not a claim of completed implementation or testing. Its detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md). Priority labels do not report implementation status.
+The Notebook extension and Premium mode below are planned behaviour, not a claim of completed implementation or testing. Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). Priority labels do not report implementation status.
 
 **Priority key:** 🟢 First version · ⚪ Idea for the future
+**Tier key:** Free · Premium · Admin · — (not assigned yet)
+
+**Premium note:** the free app stays manual and AI-free. **Premium mode** ([F17](features/feature-F17-Premium.md)) adds an opt-in AI path, Review, Progress and billing. AI exists only inside Premium, and every paid AI call goes through one metered gateway. Marking a feature **Premium** means free learners do not get that feature; the app is not yet in production, so the gate applies from launch with no migration or grandfathering. **Data export is not Premium**: it stays available to every learner for data-portability reasons. Free learners keep recent sessions on Home, but not the streak or activity chart.
 
 ---
 
 ## Summary
 
-| #   | Feature                                  | Priority          | Status |
-| --- | ---------------------------------------- | ----------------- | ------ |
-| F1  | Practice sessions (copy and paste entry) | 🟢                | ✅     |
-| F2  | Library of saved sessions                | 🟢                | ✅     |
-| F3  | Collections                              | 🟢                | ✅     |
-| F4  | Review and re-practice                   | 🟢                | ✅     |
-| F5  | Progress and motivation                  | 🟢                | ✅     |
-| F6  | Import from spreadsheets                 | 🟢                | 🔜     |
-| F7  | Export and backup                        | 🟢                | ✅     |
-| F8  | Voice and pronunciation                  | ⚪                | 🔜     |
-| F9  | Reminders                                | ⚪                |        |
-| F10 | Sharing                                  | ⚪                |        |
-| F11 | Smart sorting of pasted chats            | ⚪                |        |
-| F12 | Learning goals and levels                | ⚪                |        |
-| F13 | Custom reviews                           | ⚪                |        |
-| F14 | Notebooks                                | Planned extension | ✅     |
-| F15 | Accounts and multi-user                  | 🟢                | ✅     |
-| F16 | Admin account management                 | 🟢                | ✅     |
+| #   | Feature                                  | Tier         | Priority          | Status |
+| --- | ---------------------------------------- | ------------ | ----------------- | ------ |
+| F1  | Practice sessions (copy and paste entry) | Free         | 🟢                | ✅     |
+| F2  | Library of saved sessions                | Free         | 🟢                | ✅     |
+| F3  | Collections                              | Free         | 🟢                | ✅     |
+| F4  | Review and re-practice                   | Premium      | 🟢                | ✅     |
+| F5  | Progress and motivation                  | Premium      | 🟢                | ✅     |
+| F6  | Import from spreadsheets                 | Free         | 🟢                | 🔜     |
+| F7  | Export and backup                        | Free / Admin | 🟢                | ✅     |
+| F8  | Voice and pronunciation                  | —            | ⚪                | 🔜     |
+| F9  | Reminders                                | —            | ⚪                |        |
+| F10 | Sharing                                  | —            | ⚪                |        |
+| F11 | Smart sorting of pasted chats            | Premium      | ⚪                |        |
+| F12 | Learning goals and levels                | —            | ⚪                |        |
+| F13 | Custom reviews                           | Premium      | ⚪                |        |
+| F14 | Notebooks                                | Free         | Planned extension | ✅     |
+| F15 | Accounts and multi-user                  | Free         | 🟢                | ✅     |
+| F16 | Admin account management                 | Admin        | 🟢                | ✅     |
+| F17 | Premium mode                             | Premium      | 🟢                | 🔜     |
 
 ---
 
@@ -186,6 +190,8 @@ _Screen: Collections_
 
 ## F4. Review and Re-Practice 🟢
 
+**Tier:** Premium. Review and its exercises are available only while a subscription or trial is active ([F17](features/feature-F17-Premium.md)). The free app keeps recording, notebooks, Library and Collections. The gate applies from launch, since the app is not yet in production.
+
 Turns eligible saved material from finished, non-archived sessions and from notebooks into short exercises, and brings harder items back more often. Notebook vocabulary, phrases, and grammar notes use their own scoped content and daily-review schedules; mistakes and past questions remain session-sourced. A learner with notebooks but no sessions can still review.
 
 **Quick review** is the unsaved chooser described here. **Custom reviews (F13)** are saved sets with isolated attempts. Daily and Quick ratings affect the scoped item's schedule, never another notebook's or a session's same-spelling item. The shared topic filter includes notebook topics, and source actions open the notebook or session as appropriate.
@@ -260,6 +266,8 @@ _Screen: Exercise_
 
 ## F5. Progress and Motivation 🟢
 
+**Tier:** Premium. The Progress page and its reporting are available only while a subscription or trial is active ([F17](features/feature-F17-Premium.md)). Free learners keep recent sessions and the quick-start button on Home, but not the streak or the activity summary.
+
 Shows session-derived totals, streaks, and weekly summaries, plus a **daily activity chart on Home** for one month at a time. The Notebook extension also includes a separate **daily/Quick review-activity area**: items practised, review days, and reviews finished, kept apart from session content totals.
 
 **What the learner can see**
@@ -274,7 +282,7 @@ Shows session-derived totals, streaks, and weekly summaries, plus a **daily acti
 
 **Review-activity decision (confirmed 16 November 2026):** items practised, review days, and reviews finished. Leaving a review part-way counts its items and that day; deleting a session or notebook never lowers the numbers; custom attempts never contribute. Do not invent a “words learned” formula, change session-derived totals/streaks, or copy custom-attempt ratings into Progress. See [Notebook Progress requirements](features/feature-Notebooks.md#open-questions).
 
-**Daily activity on Home (confirmed 30 November 2026):** one calendar month at a time. **Conversations completed** uses the same completion moment as practice days and the streak, counting finished, unfinished, and archived sessions but never notebook entries. **Reviews finished** uses the same rule as the review-activity measure: ordinary sittings that reached the finish screen and still hold at least one rating, bucketed by the local day they finished; saved custom attempts never appear. Previous/next month and a direct month picker are offered, future months are not, and the card changes no Progress number.
+**Daily activity on Home (confirmed 30 November 2026):** one calendar month at a time. **Conversations completed** uses the same completion moment as practice days and the streak, counting finished, unfinished, and archived sessions but never notebook entries. **Reviews finished** uses the same rule as the review-activity measure: ordinary sittings that reached the finish screen and still hold at least one rating, bucketed by the local day they finished; saved custom attempts never appear. Previous/next month and a direct month picker are offered, future months are not, and the card changes no Progress number. The card is **Premium**; free learners keep recent sessions on Home but not the streak or this chart.
 
 **User flow**
 
@@ -361,6 +369,8 @@ _Screen: Import (inside Settings)_
 
 ## F7. Export and Backup 🟢
 
+**Tier:** Free for the learner's own export — it is never gated, for data-portability reasons. The admin whole-database backup remains admin-only and is not a paid tier ([F17](features/feature-F17-Premium.md)).
+
 Lets each signed-in learner download their own data as a personal backup in a common format that opens in a spreadsheet. An export described as **all data** must include notebooks as well as sessions, scoped study state, review history, and custom-review attempt snapshots; a narrower export must say what it includes. An admin can also back up the whole database from Settings: copies are stored on the server (the five most recent), downloadable again from a list, and can be made automatically each day. One last-export date per learner covers the spreadsheet, and one system last-backup date covers whole-database copies. Restoring from a backup is not part of this feature. The whole-database backup is admin-only, on its own Settings screen, because it contains every account; learners never see it.
 
 **Full specification:** [Export and backup](feature-F7-Export%20and%20backup.md).
@@ -376,7 +386,7 @@ These are not part of the first version. They are listed so the design leaves ro
 - Record answers and listen back to their own speaking.
 - Hear words and sentences read aloud with correct pronunciation.
 
-Read-aloud already ships for saved learning text — session reading, review attempts and Collections — with a pause control and a reduced-motion-aware highlight. Recording, side-by-side comparison and per-voice settings remain future work.
+Read-aloud already ships for saved learning text — session reading, review attempts and Collections — with a pause control and a reduced-motion-aware highlight. Browser text-to-speech and in-browser speech-to-text ship inside **Premium AI Mode** ([F17](features/feature-F17-Premium.md)) to speak questions and take spoken answers. Recording, side-by-side comparison and per-voice pronunciation coaching remain future work.
 
 **Possible flow:** The learner taps the microphone on an answer, speaks, plays the recording back, and compares it with a spoken version of the natural answer.
 
@@ -401,7 +411,7 @@ Read-aloud already ships for saved learning text — session reading, review att
 ### F11. Smart Sorting of Pasted Chats ⚪
 
 - Paste a whole tutor chat once and have the app split it into answers, mistakes, vocabulary, and natural versions automatically.
-- Requires adding AI, which has a small running cost, so it is deliberately left out of the first version.
+- AI now exists, but only inside **Premium** ([F17](features/feature-F17-Premium.md)), where it is metered through the AI gateway. A one-paste smart sort could live there; the free core stays manual. Not built yet.
 
 **Possible flow:** The learner pastes the full chat into one box and taps **"Sort it for me."** The app fills in all the boxes, and the learner checks and saves.
 
@@ -422,18 +432,23 @@ Read-aloud already ships for saved learning text — session reading, review att
 
 The app is built with a modern, single-codebase web stack:
 
-| Technology       | Role in the app                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Laravel**      | The backend. Handles saving sessions, collections, and progress, as well as importing and exporting data.                                                        |
-| **Inertia**      | The bridge between backend and frontend. Lets the app feel like a fast, smooth single-page app without a separate API.                                           |
-| **Vue**          | The frontend. Builds the interactive screens, such as the session editor, review exercises, and progress views.                                                  |
-| **Tailwind CSS** | Styling. Gives the app a clean, consistent, responsive look on phone, tablet, and computer.                                                                      |
-| **shadcn-vue**   | Free, ready-made interface pieces such as buttons, cards, tabs, dialogs, and forms. Built on Tailwind, so they can be restyled freely to fit the app.            |
-| **Tiptap**       | A free, open-source rich text editor for Vue. Gives the app simple formatting (bold, italic, lists) in longer text boxes, such as questions, answers, and notes. |
+| Technology                       | Role in the app                                                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Laravel**                      | The backend. Handles saving sessions, collections, and progress, as well as importing and exporting data.                                                                          |
+| **Inertia**                      | The bridge between backend and frontend. Lets the app feel like a fast, smooth single-page app without a separate API.                                                             |
+| **Vue**                          | The frontend. Builds the interactive screens, such as the session editor, review exercises, and progress views.                                                                    |
+| **Tailwind CSS**                 | Styling. Gives the app a clean, consistent, responsive look on phone, tablet, and computer.                                                                                        |
+| **shadcn-vue**                   | Free, ready-made interface pieces such as buttons, cards, tabs, dialogs, and forms. Built on Tailwind, so they can be restyled freely to fit the app.                              |
+| **Tiptap**                       | A free, open-source rich text editor for Vue. Gives the app simple formatting (bold, italic, lists) in longer text boxes, such as questions, answers, and notes.                   |
+| **Laravel Cashier (Stripe)**     | Premium-only billing. Handles plans, checkout, the 7-day generic trial, subscriptions and invoices; card data stays in Stripe.                                                     |
+| **Laravel AI SDK**               | Premium-only AI gateway. Calls Gemini or OpenAI through one metered `AiGateway`; the free core never calls it.                                                                     |
+| **TalkingHead + browser speech** | Premium-only AI Mode. A swappable, licensed 3D avatar (Three.js) speaks with `speechSynthesis`; in-browser Whisper (`transformers.js`) turns speech into text. All in the browser. |
 
 ---
 
 ## F13. Custom reviews ⚪
+
+**Tier:** Premium. Saved reviews belong with the Premium Review area ([F17](features/feature-F17-Premium.md)); if built, they require an active subscription or trial like daily and Quick review.
 
 **Description:** Saved, named practice sets built from the learner's chosen scoped items, with Empty/Draft/Finished status, repeatable attempts, and snapshot history. Membership is fixed unless explicitly edited, an identity follows a source edit under the shared rules, or a source item is permanently deleted. A saved review is not a live subscription to its source notebook. Custom attempts remain separate from daily/Quick practice: they never change item marks, daily ratings or schedules, statuses, streaks, or Progress.
 
@@ -544,8 +559,28 @@ A small area only an admin can open, for the ordinary jobs that used to need dat
 
 ---
 
+## F17. Premium mode 🟢
+
+**Status:** planned. [The Premium mode specification](features/feature-F17-Premium.md) records the agreed behaviour, assumptions and phases. This section does not claim it is implemented.
+
+Premium mode is an optional paid tier. The free app stays manual and AI-free: recording sessions by copy/paste, notebooks, Library and Collections remain free.
+
+**What it includes**
+
+- **Plans and trial:** Starter ($5 / 500 credits), Plus ($12 / 1,500 credits), Pro ($25 / 4,000 credits), card-free 7-day trial (250 credits, once per account), top-ups ($1 / 75 credits when the limit is hit), and a clear agreement before trial or checkout.
+- **Premium-gated features:** Review and exercises (F4) and Progress (F5), including the Home streak and activity chart. Access requires an active subscription or trial (`subscribed('default') || onGenericTrial()`). Non-premium features — including the learner's Data Export, which stays free for portability — remain available when access ends.
+- **AI Mode (premium only):** suggest a topic, then run an AI role-play that generates questions, speaks them with an avatar and word highlighting, accepts typed or spoken answers, and auto-fills structured feedback. Audio stays in the browser; only text is saved.
+- **Credits and limits:** a credit ledger (no rollover; top-ups expire at period end), an `AiGateway` that checks balance, calls the AI, records true usage and deducts credits. At 0 credits, only AI locks and a top-up is offered.
+- **Billing and credit history:** learners see invoices, top-ups, plan changes, grants, usage and balance in credits (never the platform-charge split).
+- **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation and CSV export. Admin-only, policy-protected.
+
+**Full details:** [Premium mode](features/feature-F17-Premium.md).
+
+---
+
 ## Not Included in the First Version
 
-- Any built-in AI or automatic tutor. Practice conversations happen elsewhere.
-- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup and the account tools in [F16](features/feature-Admin%20account%20management.md), never their sessions, notebooks or reviews.
+- Any built-in AI in the **free** core. The free app stays manual; practice conversations happen elsewhere. AI exists only inside **Premium** ([F17](features/feature-F17-Premium.md)), metered through the AI gateway.
+- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), and the Premium finance/audit area — never a learner's sessions, notebooks or reviews.
 - Sharing one learner's material with another person.
+- Tax/VAT handling, multiple currencies, annual plans, coupons, and refunds from the UI (Stripe handles refunds).

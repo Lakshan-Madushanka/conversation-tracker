@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
+use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
 use App\Http\Controllers\CustomReviewAttemptController;
@@ -26,6 +28,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryBulkController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NotebooksController;
+use App\Http\Controllers\PlansController;
 use App\Http\Controllers\PracticeSessionController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReadAloudPreferenceController;
@@ -33,10 +36,14 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\StoredDatabaseBackupController;
+use App\Http\Controllers\StripeWebhookController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TopicController;
+use App\Http\Controllers\TrialController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\TwoFactorSetupController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Cashier\Http\Controllers\PaymentController as CashierPaymentController;
 
 // The landing page is the one app address a guest can open. It shows the
 // guest welcome, sends an unverified learner to the verification screen, and
@@ -93,6 +100,15 @@ Route::middleware('guest')->group(function (): void {
 Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])
     ->middleware('throttle:social')
     ->name('social.callback');
+
+// Stripe reaches these two addresses without a session: the signed webhook that
+// reports money events, and the payment page 3-D Secure returns to. The
+// webhook verifies Stripe's signature itself and stores the event id, so a
+// replayed delivery changes nothing.
+Route::post('/stripe/webhook', [StripeWebhookController::class, 'handleWebhook'])
+    ->name('cashier.webhook');
+Route::get('/stripe/payment/{id}', [CashierPaymentController::class, 'show'])
+    ->name('cashier.payment');
 
 // Signed-in screens that do not yet need a verified address.
 Route::middleware('auth')->group(function (): void {
@@ -262,32 +278,62 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->whereNumber('notebook')
         ->name('notebooks.review.store');
 
-    // Review and re-practice. The sitting is named in the exercise page's address,
-    // so a refresh returns to the next item not yet rated and a finished review
-    // shows its summary.
-    Route::get('/review', [ReviewController::class, 'index'])->name('review.index');
-    Route::post('/review', [ReviewController::class, 'store'])->name('review.store');
+    // Review, its exercises and Progress are Premium. Without an active
+    // subscription or a running trial the learner is sent to the plans with a
+    // calm explanation, and everything free keeps working.
+    Route::middleware('premium')->group(function (): void {
+        // Review and re-practice. The sitting is named in the exercise page's address,
+        // so a refresh returns to the next item not yet rated and a finished review
+        // shows its summary.
+        Route::get('/review', [ReviewController::class, 'index'])->name('review.index');
+        Route::post('/review', [ReviewController::class, 'store'])->name('review.store');
 
-    // A custom review keeps its choices in the address and never saves them, so the
-    // count shown is read the same way the started sitting is built.
-    Route::get('/review/custom', [CustomReviewController::class, 'index'])->name('review.custom');
-    Route::post('/review/custom', [CustomReviewController::class, 'store'])->name('review.customStore');
+        // A custom review keeps its choices in the address and never saves them, so the
+        // count shown is read the same way the started sitting is built.
+        Route::get('/review/custom', [CustomReviewController::class, 'index'])->name('review.custom');
+        Route::post('/review/custom', [CustomReviewController::class, 'store'])->name('review.customStore');
 
-    Route::get('/review/session', [ReviewController::class, 'show'])->name('review.session');
-    Route::post('/review/{review}/rate', [ReviewController::class, 'rate'])->name('review.rate');
-    Route::post('/review/{review}/finish-early', [ReviewController::class, 'finishEarly'])->name('review.finishEarly');
+        Route::get('/review/session', [ReviewController::class, 'show'])->name('review.session');
+        Route::post('/review/{review}/rate', [ReviewController::class, 'rate'])->name('review.rate');
+        Route::post('/review/{review}/finish-early', [ReviewController::class, 'finishEarly'])->name('review.finishEarly');
 
-    // The finish screen's status suggestions. Both answers name the item and the run
-    // they were made from, and only ever change the item's own status.
-    Route::post('/review/{review}/suggestion/confirm', [ReviewSuggestionController::class, 'confirm'])->name('review.suggestionConfirm');
-    Route::post('/review/{review}/suggestion/decline', [ReviewSuggestionController::class, 'decline'])->name('review.suggestionDecline');
-    Route::delete('/review/{review}/rating', [ReviewController::class, 'undo'])->name('review.undo');
+        // The finish screen's status suggestions. Both answers name the item and the run
+        // they were made from, and only ever change the item's own status.
+        Route::post('/review/{review}/suggestion/confirm', [ReviewSuggestionController::class, 'confirm'])->name('review.suggestionConfirm');
+        Route::post('/review/{review}/suggestion/decline', [ReviewSuggestionController::class, 'decline'])->name('review.suggestionDecline');
+        Route::delete('/review/{review}/rating', [ReviewController::class, 'undo'])->name('review.undo');
 
-    // A past sitting, read as a result: what it held and how it went, with nothing
-    // to rate.
-    Route::get('/review/{review}/results', [ReviewController::class, 'results'])->name('review.results');
+        // A past sitting, read as a result: what it held and how it went, with nothing
+        // to rate.
+        Route::get('/review/{review}/results', [ReviewController::class, 'results'])->name('review.results');
 
-    Route::get('/progress', ProgressController::class)->name('progress.index');
+        Route::get('/progress', ProgressController::class)->name('progress.index');
+    });
+
+    // Plans, the agreement and subscription changes. These stay open to a
+    // learner whose Premium access has ended, because they are the way back.
+    Route::get('/plans', PlansController::class)->name('plans.index');
+    Route::get('/agreement', [AgreementController::class, 'show'])->name('agreement.show');
+    Route::post('/agreement', [AgreementController::class, 'store'])
+        ->middleware('throttle:agreement')
+        ->name('agreement.store');
+
+    Route::post('/billing/trial', TrialController::class)
+        ->middleware('throttle:trial-start')
+        ->name('billing.trial');
+    Route::post('/billing/checkout', CheckoutController::class)
+        ->middleware('throttle:billing-writes')
+        ->name('billing.checkout');
+
+    Route::post('/billing/plan', [SubscriptionController::class, 'update'])
+        ->middleware('throttle:billing-writes')
+        ->name('billing.plan.update');
+    Route::post('/billing/cancel', [SubscriptionController::class, 'cancel'])
+        ->middleware('throttle:billing-writes')
+        ->name('billing.cancel');
+    Route::post('/billing/resume', [SubscriptionController::class, 'resume'])
+        ->middleware('throttle:billing-writes')
+        ->name('billing.resume');
 
     Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])

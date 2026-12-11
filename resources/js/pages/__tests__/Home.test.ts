@@ -84,6 +84,7 @@ describe('the Home page', () => {
         const wrapper = mount(Home, {
             props: {
                 recentSessions: [],
+                premium: true,
                 progress: {
                     words: 12,
                     phrases: 4,
@@ -102,7 +103,9 @@ describe('the Home page', () => {
     });
 
     it('starts from zeros before anything is practised', () => {
-        const wrapper = mount(Home, { props: { recentSessions: [] } });
+        const wrapper = mount(Home, {
+            props: { recentSessions: [], premium: true },
+        });
 
         expect(wrapper.text()).toContain('0 days');
         expect(wrapper.text()).toContain('Complete a conversation to begin');
@@ -112,6 +115,7 @@ describe('the Home page', () => {
         const wrapper = mount(Home, {
             props: {
                 recentSessions: [],
+                premium: true,
                 dailyActivity: dailyActivity(),
             },
         });
@@ -126,6 +130,7 @@ describe('the Home page', () => {
         const wrapper = mount(Home, {
             props: {
                 recentSessions: [],
+                premium: true,
                 dailyActivity: dailyActivity(),
             },
         });
@@ -154,6 +159,7 @@ describe('the Home page', () => {
         const wrapper = mount(Home, {
             props: {
                 recentSessions: [],
+                premium: true,
                 progress: {
                     words: 0,
                     phrases: 0,
@@ -177,6 +183,7 @@ describe('the Home page', () => {
         const wrapper = mount(Home, {
             props: {
                 recentSessions: [],
+                premium: true,
                 progress: {
                     words: 0,
                     phrases: 0,

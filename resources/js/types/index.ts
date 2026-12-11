@@ -2,6 +2,7 @@ export * from './account';
 export * from './admin';
 export * from './auth';
 export * from './backup';
+export * from './billing';
 export * from './collections';
 export * from './custom-review';
 export * from './practice';

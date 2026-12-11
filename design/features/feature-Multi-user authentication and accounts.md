@@ -27,6 +27,7 @@ A final gate closes the work. Once accounts and the admin tools are built, the w
 - **Security notices cover both sensitive changes and new-device sign-ins.** A sign-in from a device new to the account sends a notice; a known device sends none.
 - **Admins cannot generate a per-learner export on someone else's behalf.** The whole-database copy is their only read across accounts.
 - **Minimum role model:** Learner and Admin. Admin covers the whole-database backup and its schedule, plus the account-status and sign-in-help tools defined by [Admin account management](feature-Admin%20account%20management.md). Admins never browse another learner's study data.
+- **Premium billing is per learner.** Subscriptions, trials, credit grants, usage, agreements and financial transactions each belong to one account. The admin finance and audit area defined by [Premium mode](feature-F17-Premium.md) reads billing and aggregate rows, never another learner's study content.
 - **A launch quality gate closes the feature.** Speed, clarity, consistency, accessibility and security are checked over the whole app on seeded data after the admin tools land, and each security control is signed off with evidence in `design/quality-reports/` rather than assumed from a passing suite.
 - **Dev stage, no backfill:** ownership columns land in a fresh schema; the local database is reset and reseeded. Historical quality reports that describe a single-user app remain historical records.
 
@@ -44,7 +45,7 @@ A final gate closes the work. Once accounts and the admin tools are built, the w
 - Session word/phrase and mistake identities stay text-derived. Isolation comes from an owner on every identity-keyed lookup and unique index, not from changing the identity strings.
 - Child rows (questions, feedback entries, review items, ratings, attempt items) are reached through an owned parent. Only root and identity-keyed tables carry `user_id`.
 - One signed-in account per browser session. Multiple tabs of the same account are allowed; "sign out other sessions" ends other devices, not other tabs on this device.
-- The app still has no AI and no sharing. This feature adds neither.
+- The app still has **no AI in its free core and no sharing**. This feature adds neither; Premium ([Premium mode](feature-F17-Premium.md)) adds AI separately.
 
 ### Dependencies
 

@@ -9,6 +9,8 @@ Export and backup gives the learner two dependable ways to keep their own data f
 
 **Status:** planned. This document defines the intended behaviour and acceptance criteria; it is not evidence that export or backup has been implemented.
 
+**Premium:** as of [Premium mode](feature-F17-Premium.md), the learner's own spreadsheet export is **available to every learner and is not gated**, because gating it would conflict with data-portability rights. The **whole-database backup remains admin-only and is not a paid tier**; it is unaffected by a learner's subscription. The scope, format and safety rules in this document are unchanged.
+
 ### Assumptions
 
 - The app is **multi-user**. An **export** belongs to the signed-in learner and contains only their data. A **whole-database backup** belongs to the app as a whole, so it is an **admin-only** capability; regular learners never see it. See [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) and [Admin account management](feature-Admin%20account%20management.md).

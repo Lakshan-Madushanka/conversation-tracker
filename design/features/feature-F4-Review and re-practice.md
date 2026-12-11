@@ -8,6 +8,8 @@ Notebook integration is a **planned requirement**, aligned with [Notebooks](feat
 
 Every day the Home screen suggests a **short review of about five minutes** with the items most worth revisiting. The learner can also choose their own review by topic, by collection, or from starred items only. Reviews are calm and pressure-free: no timers, no scores, and no judgment, just a steady way to make new words and corrected mistakes stick.
 
+**Premium:** as of [Premium mode](feature-F17-Premium.md), Review and its exercises are a **Premium** feature. Access requires an active subscription or trial; the free app keeps recording, notebooks, Library and Collections. The rules in this document are unchanged once access is granted.
+
 ### Assumptions
 
 - The app is **multi-user**: each signed-in learner owns the data this document describes and sees only their own. The single-learner wording below describes one learner's experience; see [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).

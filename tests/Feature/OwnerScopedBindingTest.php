@@ -36,10 +36,10 @@ function bindingRowsFor(User $learner): array
 }
 
 it('answers 404 on every bound route when another learner guesses an id', function (): void {
-    $owner = User::factory()->create();
+    $owner = User::factory()->premium()->create();
     $rows = bindingRowsFor($owner);
 
-    $intruder = User::factory()->create();
+    $intruder = User::factory()->premium()->create();
     $this->actingAs($intruder);
 
     $this->get(route('sessions.show', $rows['session']))->assertNotFound();
@@ -53,7 +53,7 @@ it('answers 404 on every bound route when another learner guesses an id', functi
 });
 
 it('opens the same routes for the learner who owns the rows', function (): void {
-    $owner = User::factory()->create();
+    $owner = User::factory()->premium()->create();
     $rows = bindingRowsFor($owner);
 
     $this->get(route('sessions.show', $rows['session']))->assertOk();

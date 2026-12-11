@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\DatabaseBackupController;
 use App\Http\Controllers\ExportController;
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\EnsurePremiumAccess;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -35,6 +36,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // reaches it carries this alias rather than its own inline check.
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+            'premium' => EnsurePremiumAccess::class,
+        ]);
+
+        // Stripe posts to the webhook without a session or a CSRF token; its
+        // signature is the authentication for that address.
+        $middleware->validateCsrfTokens(except: [
+            'stripe/*',
         ]);
 
         // The export screen reads these markers itself to learn that a file

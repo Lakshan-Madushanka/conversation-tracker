@@ -21,8 +21,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function customReviewIsolationLearners(): array
 {
-    $a = User::factory()->create();
-    $b = User::factory()->create();
+    $a = User::factory()->premium()->create();
+    $b = User::factory()->premium()->create();
 
     test()->actingAs($a);
 

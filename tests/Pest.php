@@ -36,7 +36,7 @@ pest()->extend(TestCase::class)
 */
 
 pest()->beforeEach(function (): void {
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->premium()->create());
 })->in('Feature');
 
 /*

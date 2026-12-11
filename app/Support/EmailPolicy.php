@@ -44,6 +44,37 @@ final class EmailPolicy
             ->preventSpoofing();
     }
 
+    /**
+     * Whether the address sits on a domain the trial blocklist names.
+     *
+     * The match is exact and covers subdomains, so a signup on a listed
+     * throwaway service cannot unlock the card-free trial.
+     */
+    public static function isDisposableDomain(?string $email): bool
+    {
+        $domain = strtolower((string) strrchr((string) $email, '@'));
+
+        if ($domain === '') {
+            return false;
+        }
+
+        $domain = ltrim($domain, '@');
+
+        foreach ((array) config('billing.disposable_email_domains', []) as $listed) {
+            if (! is_string($listed) || $listed === '') {
+                continue;
+            }
+
+            $listed = strtolower($listed);
+
+            if ($domain === $listed || str_ends_with($domain, '.'.$listed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function strict(): bool
     {
         return app()->isProduction();

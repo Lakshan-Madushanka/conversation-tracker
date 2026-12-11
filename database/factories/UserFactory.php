@@ -130,4 +130,19 @@ class UserFactory extends Factory
             $user->forceFill(['deletion_requested_at' => now()]);
         });
     }
+
+    /**
+     * Give the account an active Premium trial.
+     *
+     * The generic trial is the access Cashier reads; trial_used_at marks it as
+     * consumed so the once-per-account rule holds. Review and Progress tests
+     * use this because those screens are Premium-gated.
+     */
+    public function premium(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'trial_ends_at' => now()->addDays(7),
+            'trial_used_at' => now(),
+        ]);
+    }
 }

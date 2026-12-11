@@ -34,6 +34,8 @@ return [
         'days' => 7,
         'credits' => 250,
         'credit_value' => '0.01',
+        // The day-5 notice: sent when this many days are left.
+        'reminder_days' => 2,
     ],
 
     /*

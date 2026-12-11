@@ -33,6 +33,19 @@ enum Plan: string
         return (int) config('billing.plans.'.$this->value.'.price_cents');
     }
 
+    /** The monthly price as it is shown to the learner, e.g. "$12.00". */
+    public function formattedPrice(): string
+    {
+        $cents = $this->priceCents();
+
+        return '$'.intdiv($cents, 100).'.'.str_pad(
+            (string) ($cents % 100),
+            2,
+            '0',
+            STR_PAD_LEFT,
+        );
+    }
+
     /** How many credits the plan grants each billing period. */
     public function credits(): int
     {

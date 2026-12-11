@@ -76,6 +76,14 @@ class HandleInertiaRequests extends Middleware
             // The retry window a 429 flashed before sending the learner back
             // to the screen they were using. Null outside a throttled answer.
             'throttle' => session('throttle'),
+            // A calm note a redirect left behind, such as a started trial or a
+            // plan change. `locked` explains why a Premium screen stepped
+            // aside and points at the plans.
+            'flash' => [
+                'success' => session('success'),
+                'error' => session('error'),
+                'locked' => (bool) session('premium_locked'),
+            ],
         ];
     }
 }

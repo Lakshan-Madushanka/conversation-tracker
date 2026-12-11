@@ -12,6 +12,7 @@ import {
     LibraryIcon,
     SettingsIcon,
     ShieldCheckIcon,
+    SparklesIcon,
     SquarePenIcon,
     UploadIcon,
     UserIcon,
@@ -21,6 +22,7 @@ import { home } from '@/routes';
 import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
+import { index as plansIndex } from '@/routes/plans';
 import { index as progressIndex } from '@/routes/progress';
 import { index as reviewIndex } from '@/routes/review';
 import {
@@ -63,6 +65,7 @@ export const sidebarNav: NavItem[] = [
     { label: 'Review', href: reviewIndex.url(), icon: GraduationCapIcon },
     { label: 'Progress', href: progressIndex.url(), icon: ChartLineIcon },
     { label: 'Settings', href: settingsIndex.url(), icon: SettingsIcon },
+    { label: 'Plans', href: plansIndex.url(), icon: SparklesIcon },
 ];
 
 /** The four destinations always visible on the mobile bottom bar. */
@@ -79,6 +82,7 @@ export const mobileMoreNav: NavItem[] = [
     sidebarNav[4],
     sidebarNav[6],
     sidebarNav[7],
+    sidebarNav[8],
 ];
 
 export const settingsNav: NavItem[] = [

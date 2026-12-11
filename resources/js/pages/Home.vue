@@ -40,8 +40,11 @@ withDefaults(
         recentSessions?: SessionCardData[];
         /** Today's review suggestion, or the "You've reviewed today" state. */
         todayReview?: TodayReviewData;
+        /** Whether the Premium streak and activity chart are open. */
+        premium?: boolean;
     }>(),
     {
+        premium: false,
         progress: () => ({
             words: 0,
             phrases: 0,
@@ -92,34 +95,38 @@ withDefaults(
         <!-- Today's review suggestion -->
         <ReviewSuggestionCard :suggestion="todayReview" />
 
-        <!-- Streak + practice days -->
-        <section class="mt-6" aria-labelledby="home-practice-heading">
-            <h2 id="home-practice-heading" class="sr-only">Practice summary</h2>
-            <div class="grid grid-cols-2 gap-3 sm:gap-4">
-                <StatTile
-                    label="Current streak"
-                    :value="`${progress.current_streak} ${progress.current_streak === 1 ? 'day' : 'days'}`"
-                    :icon="FlameIcon"
-                    :hint="
-                        progress.current_streak === 0
-                            ? 'Complete a conversation to begin'
-                            : 'Keep it going!'
-                    "
-                />
-                <StatTile
-                    label="Total practice days"
-                    :value="progress.practice_days"
-                    :icon="TrophyIcon"
-                    hint="Days with a complete conversation"
-                />
-            </div>
-        </section>
+        <!-- Streak, practice days and the activity chart are Premium. -->
+        <template v-if="premium">
+            <section class="mt-6" aria-labelledby="home-practice-heading">
+                <h2 id="home-practice-heading" class="sr-only">
+                    Practice summary
+                </h2>
+                <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <StatTile
+                        label="Current streak"
+                        :value="`${progress.current_streak} ${progress.current_streak === 1 ? 'day' : 'days'}`"
+                        :icon="FlameIcon"
+                        :hint="
+                            progress.current_streak === 0
+                                ? 'Complete a conversation to begin'
+                                : 'Keep it going!'
+                        "
+                    />
+                    <StatTile
+                        label="Total practice days"
+                        :value="progress.practice_days"
+                        :icon="TrophyIcon"
+                        hint="Days with a complete conversation"
+                    />
+                </div>
+            </section>
 
-        <DailyActivityCard
-            v-if="dailyActivity"
-            class="mt-6"
-            :activity="dailyActivity"
-        />
+            <DailyActivityCard
+                v-if="dailyActivity"
+                class="mt-6"
+                :activity="dailyActivity"
+            />
+        </template>
 
         <!-- Recent sessions: the link to the Library is always here, so the
             full list is one step away even before anything is finished. -->

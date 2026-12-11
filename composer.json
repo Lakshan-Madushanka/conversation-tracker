@@ -12,6 +12,7 @@
         "php": "^8.3",
         "bacon/bacon-qr-code": "3.1",
         "inertiajs/inertia-laravel": "^3.0",
+        "laravel/cashier": "16.12",
         "laravel/framework": "^13.17",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",

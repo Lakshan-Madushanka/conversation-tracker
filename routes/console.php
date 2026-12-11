@@ -27,3 +27,11 @@ Schedule::command('backup:database-daily')
 Schedule::command('accounts:purge')
     ->dailyAt('03:17')
     ->withoutOverlapping();
+
+/*
+ * The day-5 trial notice. The command re-checks the window and whether a
+ * notice was already sent, so a missed or repeated run stays harmless.
+ */
+Schedule::command('billing:notify-trials-ending')
+    ->dailyAt('09:00')
+    ->withoutOverlapping();

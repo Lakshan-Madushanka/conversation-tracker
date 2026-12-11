@@ -24,6 +24,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Email;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Cashier\Cashier;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -37,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
         // One learner's clock for the whole process, so every piece of the
         // app reads the same moment and tests can pin it in one place.
         $this->app->singleton(LearnerDay::class);
+
+        // The webhook and payment routes are declared with the app's own
+        // middleware, so Cashier must not register its own copies.
+        Cashier::ignoreRoutes();
     }
 
     /**
@@ -163,6 +168,30 @@ class AppServiceProvider extends ServiceProvider
                 ->by('admin-writes:'.($user?->getKey() ?? 'guest').':'.($request->ip() ?? ''))
                 ->response(ThrottleFeedback::respond(...));
         });
+
+        // Starting a subscription or the trial is a money path, so a borrowed
+        // session cannot hammer Stripe. The trial has its own tighter budget
+        // because the trial is once per account.
+        RateLimiter::for(
+            'trial-start',
+            fn (Request $request): Limit => Limit::perMinute(3)
+                ->by('trial:'.AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
+
+        RateLimiter::for(
+            'billing-writes',
+            fn (Request $request): Limit => Limit::perMinute(10)
+                ->by('billing:'.AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
+
+        RateLimiter::for(
+            'agreement',
+            fn (Request $request): Limit => Limit::perMinute(5)
+                ->by('agreement:'.AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
     }
 
     private function user(Request $request): ?User

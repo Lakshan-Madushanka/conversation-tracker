@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Enums\Plan;
 use App\Enums\UserRole;
 use App\Support\AccountDeletionRules;
+use App\Support\EmailPolicy;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Laravel\Cashier\Billable;
 
 /**
  * @property int $id
@@ -26,6 +29,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $email_verified_at
  * @property CarbonImmutable|null $deletion_requested_at
  * @property CarbonImmutable|null $suspended_at
+ * @property string|null $stripe_id
+ * @property string|null $pm_type
+ * @property string|null $pm_last_four
+ * @property Carbon|null $trial_ends_at
+ * @property Carbon|null $trial_used_at
+ * @property Carbon|null $trial_ending_notified_at
+ * @property Plan|null $pending_plan
  * @property string|null $password
  * @property UserRole $role
  * @property string|null $remember_token
@@ -48,7 +58,7 @@ use Illuminate\Support\Carbon;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Billable, HasFactory, Notifiable;
 
     /**
      * Mirror the database default so a freshly created account already reports
@@ -72,6 +82,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'deletion_requested_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
+            'trial_ends_at' => 'datetime',
+            'trial_used_at' => 'datetime',
+            'trial_ending_notified_at' => 'datetime',
+            'pending_plan' => Plan::class,
             'password' => 'hashed',
             'role' => UserRole::class,
             'two_factor_secret' => 'encrypted',
@@ -91,6 +105,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function knownDevices(): HasMany
     {
         return $this->hasMany(KnownDevice::class);
+    }
+
+    /** @return HasMany<UserAgreement, $this> */
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(UserAgreement::class);
     }
 
     /** Whether the learner can still sign in with a password of their own. */
@@ -143,5 +163,68 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasPendingEmailChange(): bool
     {
         return $this->pending_email !== null;
+    }
+
+    /**
+     * Whether Premium features are open.
+     *
+     * This is deliberately the single definition: an active subscription or
+     * the generic card-free trial, nothing else. An expired trial or a
+     * cancelled subscription that has run out closes it. The trial is checked
+     * first because it needs no subscription query.
+     */
+    public function hasPremiumAccess(): bool
+    {
+        return $this->onGenericTrial() || $this->subscribed('default');
+    }
+
+    /**
+     * Whether this account has ever used the card-free trial.
+     *
+     * trial_ends_at is cleared when a subscription starts, so trial_used_at is
+     * the permanent once-per-account marker. The additional check keeps an
+     * older account that already has a generic trial from starting another.
+     */
+    public function hasUsedTrial(): bool
+    {
+        return $this->trial_used_at !== null || $this->trial_ends_at !== null;
+    }
+
+    /** Whether the card-free trial may be started right now. */
+    public function canStartTrial(): bool
+    {
+        return $this->hasVerifiedEmail()
+            && ! $this->isSuspended()
+            && ! $this->hasUsedTrial()
+            && ! $this->subscribed('default')
+            && ! EmailPolicy::isDisposableDomain($this->email);
+    }
+
+    /** The plan the active subscription is on, if its price is recognised. */
+    public function currentPlan(): ?Plan
+    {
+        return Plan::fromStripePriceId($this->subscription('default')?->stripe_price);
+    }
+
+    /** The plan a downgrade will move to at renewal, if one is scheduled. */
+    public function scheduledPlan(): ?Plan
+    {
+        return $this->pending_plan;
+    }
+
+    /** Whether the current agreement version has been accepted. */
+    public function hasAcceptedCurrentAgreement(): bool
+    {
+        return $this->hasAcceptedAgreementVersion(
+            (string) config('billing.agreement_version'),
+        );
+    }
+
+    /** Whether a specific agreement version has been accepted. */
+    public function hasAcceptedAgreementVersion(string $version): bool
+    {
+        return $this->agreements()
+            ->where('agreement_version', $version)
+            ->exists();
     }
 }

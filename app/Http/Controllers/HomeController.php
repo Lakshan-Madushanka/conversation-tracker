@@ -42,6 +42,9 @@ class HomeController extends Controller
         $continue = $sessions->continueCard();
 
         return Inertia::render('Home', [
+            // Streak and activity are Premium; the free Home keeps the
+            // recording, notebook and Library paths that never lock.
+            'premium' => $user->hasPremiumAccess(),
             'progress' => ProgressNumbersResource::make($progress->numbers($request))->resolve(),
             'dailyActivity' => HomeDailyActivityResource::make($dailyActivity->for($request))->resolve(),
             'unfinishedSession' => $continue instanceof PracticeSession

@@ -13,25 +13,25 @@ The Notebook extension and Premium mode below are planned behaviour, not a claim
 
 ## Summary
 
-| #   | Feature                                  | Tier    | Priority          | Status |
-| --- | ---------------------------------------- | ------- | ----------------- | ------ |
-| F1  | Practice sessions (copy and paste entry) | Free    | 🟢                | ✅     |
-| F2  | Library of saved sessions                | Free    | 🟢                | ✅     |
-| F3  | Collections                              | Free    | 🟢                | ✅     |
-| F4  | Review and re-practice                   | Premium | 🟢                | ✅     |
-| F5  | Progress and motivation                  | Premium | 🟢                | ✅     |
-| F6  | Import from spreadsheets                 | Free    | 🟢                | 🔜     |
+| #   | Feature                                  | Tier         | Priority          | Status |
+| --- | ---------------------------------------- | ------------ | ----------------- | ------ |
+| F1  | Practice sessions (copy and paste entry) | Free         | 🟢                | ✅     |
+| F2  | Library of saved sessions                | Free         | 🟢                | ✅     |
+| F3  | Collections                              | Free         | 🟢                | ✅     |
+| F4  | Review and re-practice                   | Premium      | 🟢                | ✅     |
+| F5  | Progress and motivation                  | Premium      | 🟢                | ✅     |
+| F6  | Import from spreadsheets                 | Free         | 🟢                | 🔜     |
 | F7  | Export and backup                        | Free / Admin | 🟢                | ✅     |
-| F8  | Voice and pronunciation                  | —       | ⚪                | 🔜     |
-| F9  | Reminders                                | —       | ⚪                |        |
-| F10 | Sharing                                  | —       | ⚪                |        |
-| F11 | Smart sorting of pasted chats            | Premium | ⚪                |        |
-| F12 | Learning goals and levels                | —       | ⚪                |        |
-| F13 | Custom reviews                           | Premium | ⚪                |        |
-| F14 | Notebooks                                | Free    | Planned extension | ✅     |
-| F15 | Accounts and multi-user                  | Free    | 🟢                | ✅     |
-| F16 | Admin account management                 | Admin   | 🟢                | ✅     |
-| F17 | Premium mode                             | Premium | 🟢                | 🔜     |
+| F8  | Voice and pronunciation                  | —            | ⚪                | 🔜     |
+| F9  | Reminders                                | —            | ⚪                |        |
+| F10 | Sharing                                  | —            | ⚪                |        |
+| F11 | Smart sorting of pasted chats            | Premium      | ⚪                |        |
+| F12 | Learning goals and levels                | —            | ⚪                |        |
+| F13 | Custom reviews                           | Premium      | ⚪                |        |
+| F14 | Notebooks                                | Free         | Planned extension | ✅     |
+| F15 | Accounts and multi-user                  | Free         | 🟢                | ✅     |
+| F16 | Admin account management                 | Admin        | 🟢                | ✅     |
+| F17 | Premium mode                             | Premium      | 🟢                | 🔜     |
 
 ---
 
@@ -432,16 +432,16 @@ Read-aloud already ships for saved learning text — session reading, review att
 
 The app is built with a modern, single-codebase web stack:
 
-| Technology       | Role in the app                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Laravel**      | The backend. Handles saving sessions, collections, and progress, as well as importing and exporting data.                                                        |
-| **Inertia**      | The bridge between backend and frontend. Lets the app feel like a fast, smooth single-page app without a separate API.                                           |
-| **Vue**          | The frontend. Builds the interactive screens, such as the session editor, review exercises, and progress views.                                                  |
-| **Tailwind CSS** | Styling. Gives the app a clean, consistent, responsive look on phone, tablet, and computer.                                                                      |
-| **shadcn-vue**   | Free, ready-made interface pieces such as buttons, cards, tabs, dialogs, and forms. Built on Tailwind, so they can be restyled freely to fit the app.            |
-| **Tiptap**       | A free, open-source rich text editor for Vue. Gives the app simple formatting (bold, italic, lists) in longer text boxes, such as questions, answers, and notes. |
-| **Laravel Cashier (Stripe)** | Premium-only billing. Handles plans, checkout, the 7-day generic trial, subscriptions and invoices; card data stays in Stripe. |
-| **Laravel AI SDK** | Premium-only AI gateway. Calls Gemini or OpenAI through one metered `AiGateway`; the free core never calls it. |
+| Technology                       | Role in the app                                                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Laravel**                      | The backend. Handles saving sessions, collections, and progress, as well as importing and exporting data.                                                                          |
+| **Inertia**                      | The bridge between backend and frontend. Lets the app feel like a fast, smooth single-page app without a separate API.                                                             |
+| **Vue**                          | The frontend. Builds the interactive screens, such as the session editor, review exercises, and progress views.                                                                    |
+| **Tailwind CSS**                 | Styling. Gives the app a clean, consistent, responsive look on phone, tablet, and computer.                                                                                        |
+| **shadcn-vue**                   | Free, ready-made interface pieces such as buttons, cards, tabs, dialogs, and forms. Built on Tailwind, so they can be restyled freely to fit the app.                              |
+| **Tiptap**                       | A free, open-source rich text editor for Vue. Gives the app simple formatting (bold, italic, lists) in longer text boxes, such as questions, answers, and notes.                   |
+| **Laravel Cashier (Stripe)**     | Premium-only billing. Handles plans, checkout, the 7-day generic trial, subscriptions and invoices; card data stays in Stripe.                                                     |
+| **Laravel AI SDK**               | Premium-only AI gateway. Calls Gemini or OpenAI through one metered `AiGateway`; the free core never calls it.                                                                     |
 | **TalkingHead + browser speech** | Premium-only AI Mode. A swappable, licensed 3D avatar (Three.js) speaks with `speechSynthesis`; in-browser Whisper (`transformers.js`) turns speech into text. All in the browser. |
 
 ---

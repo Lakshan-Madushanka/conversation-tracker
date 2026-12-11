@@ -256,20 +256,20 @@ This is a high-level implementation sequence, not a final file or schema design.
 
 ### Data this feature adds
 
-| Data                     | Owner            | Rule                                                                                       |
-| ------------------------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| `subscriptions`          | the learner      | Cashier's table; one active subscription per learner                                       |
-| `users.trial_ends_at`    | the learner      | generic trial; once per account, never cleared to grant a second trial                       |
-| `users.pending_plan`     | the learner      | a scheduled downgrade applied at renewal                                                    |
-| `user_agreements`        | the learner      | version, accepted-at and IP; append-only acceptance record                                  |
-| `ai_models`              | system           | historical rates per provider/model; a new row when a rate changes                          |
-| `credit_grants`          | the learner      | ledger rows by type with remaining credits, dollar value and expiry                         |
-| `usage`                  | the learner      | one row per AI call with tokens, charges, credits and period                                |
-| `feature_ai_settings`    | system           | provider/model, `max_tokens` and optional temperature per feature; audited writes           |
-| `financial_transactions` | system           | append-only income/outcome rows; unique `(type, stripe_ref)`                                |
-| `daily_financials`       | system           | nightly aggregate by date, plan, feature and model                                          |
-| `audit_logs`             | system           | append-only actor/action/subject rows; no update or delete path                             |
-| processed webhook ids    | system           | one row per handled Stripe event, so retries are no-ops                                     |
+| Data                     | Owner       | Rule                                                                              |
+| ------------------------ | ----------- | --------------------------------------------------------------------------------- |
+| `subscriptions`          | the learner | Cashier's table; one active subscription per learner                              |
+| `users.trial_ends_at`    | the learner | generic trial; once per account, never cleared to grant a second trial            |
+| `users.pending_plan`     | the learner | a scheduled downgrade applied at renewal                                          |
+| `user_agreements`        | the learner | version, accepted-at and IP; append-only acceptance record                        |
+| `ai_models`              | system      | historical rates per provider/model; a new row when a rate changes                |
+| `credit_grants`          | the learner | ledger rows by type with remaining credits, dollar value and expiry               |
+| `usage`                  | the learner | one row per AI call with tokens, charges, credits and period                      |
+| `feature_ai_settings`    | system      | provider/model, `max_tokens` and optional temperature per feature; audited writes |
+| `financial_transactions` | system      | append-only income/outcome rows; unique `(type, stripe_ref)`                      |
+| `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                |
+| `audit_logs`             | system      | append-only actor/action/subject rows; no update or delete path                   |
+| processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                           |
 
 ## Implementation Steps
 
@@ -360,14 +360,14 @@ Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from t
 
 These documents share the Premium integration requirements. Keep their descriptions aligned with this specification while preserving the distinction between planned behaviour and verified implementation.
 
-| Document                                                              | Required coordination                                                                                                                            |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [spec.md](../spec.md)                                                 | Replace the app-wide "no AI" decision with the free-core/Premium split, add premium screens and journeys, and record the premium decisions.       |
-| [features.md](../features.md)                                         | Add Premium mode to the summary with its own section; mark Review and Progress as premium, keep Export free; update the tech stack and the "not included" list. |
-| [Review and re-practice](feature-F4-Review%20and%20re-practice.md)    | State that the feature is premium-gated and cross-link this document.                                                                            |
-| [Progress and motivation](feature-F5-Progress%20and%20motivation.md)  | State that the Progress page is premium-gated and cross-link this document.                                                                      |
-| [Export and backup](feature-F7-Export%20and%20backup.md)              | State that the learner export stays free for portability while the admin backup remains admin-only.                                              |
-| [Admin account management](feature-Admin%20account%20management.md)   | Note the new premium admin finance/audit area and that roles stay Learner and Admin.                                                             |
-| [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                            |
+| Document                                                                                          | Required coordination                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [spec.md](../spec.md)                                                                             | Replace the app-wide "no AI" decision with the free-core/Premium split, add premium screens and journeys, and record the premium decisions.                     |
+| [features.md](../features.md)                                                                     | Add Premium mode to the summary with its own section; mark Review and Progress as premium, keep Export free; update the tech stack and the "not included" list. |
+| [Review and re-practice](feature-F4-Review%20and%20re-practice.md)                                | State that the feature is premium-gated and cross-link this document.                                                                                           |
+| [Progress and motivation](feature-F5-Progress%20and%20motivation.md)                              | State that the Progress page is premium-gated and cross-link this document.                                                                                     |
+| [Export and backup](feature-F7-Export%20and%20backup.md)                                          | State that the learner export stays free for portability while the admin backup remains admin-only.                                                             |
+| [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area and that roles stay Learner and Admin.                                                                            |
+| [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                                                          |
 
 Existing quality reports remain historical evidence. Do not rewrite their results to imply that Premium behaviour has been verified; add new evidence after implementation.

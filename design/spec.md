@@ -77,28 +77,28 @@ The free app never depends on Premium to work. A learner who never subscribes ke
 
 ## 6. Key Screens
 
-| Screen                 | Purpose                                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Home / Dashboard**   | Recent sessions and quick "Start new session" stay free. Today's review suggestion, the session-based streak and the daily activity chart are Premium. |
-| **New Session**        | Choose a topic and record questions, answers, and feedback. Premium adds an optional AI Mode that suggests topics and auto-fills. |
-| **Session Detail**     | Read back one full session in a clear, easy-to-scan layout. |
-| **Library**            | Browse and search past sessions only. |
-| **Notebooks**          | Create, search, and filter named notebooks by their shared topics and content. |
-| **Notebook**           | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning. |
-| **Collections**        | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels. |
-| **Review**             | Daily and Quick review exercises using eligible content from both sources. **Premium.** |
-| **Custom reviews**     | Saved practice sets with fixed membership, repeatable attempts, and snapshot history. |
-| **Progress**           | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished. **Premium.** |
-| **Settings**           | Account, security, preferences, import, export, and Premium billing and credit history (whole-database backup for admins only). |
-| **Sign in / Join**     | Register, verify email, sign in with password or Google, and recover a password. |
-| **Account & security** | Profile and email, password, active sessions, connected accounts, two-factor authentication, and account deletion. |
-| **Plans & upgrade**    | Compare Starter, Plus and Pro; start the card-free trial; upgrade, downgrade or cancel; accept the agreement. **Premium.** |
-| **Billing & credits**  | Invoices, top-ups, plan changes, credit grants, usage by feature, expiry and balance — shown in credits. **Premium.** |
-| **AI Mode**            | Suggest a topic, run an AI role-play with a speaking avatar, answer by typing or speaking, and auto-fill feedback. **Premium only.** |
-| **Admin · Accounts**   | Find an account and change its role, lock or unlock it, and clear what stops a learner signing in — never their study content. |
-| **Admin · Finance**    | Income, outcome, profit, margin, credit health, risk list, reconciliation and CSV export. **Admin only.** |
-| **Admin · AI settings**| Choose the model per feature, set max_tokens, edit rates and review the daily pricing sync. **Admin only.** |
-| **Admin · Audit log**  | Filter the append-only audit log by actor, action, subject and date. **Admin only.** |
+| Screen                  | Purpose                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home / Dashboard**    | Recent sessions and quick "Start new session" stay free. Today's review suggestion, the session-based streak and the daily activity chart are Premium.    |
+| **New Session**         | Choose a topic and record questions, answers, and feedback. Premium adds an optional AI Mode that suggests topics and auto-fills.                         |
+| **Session Detail**      | Read back one full session in a clear, easy-to-scan layout.                                                                                               |
+| **Library**             | Browse and search past sessions only.                                                                                                                     |
+| **Notebooks**           | Create, search, and filter named notebooks by their shared topics and content.                                                                            |
+| **Notebook**            | Edit name, topic, rich description, and one autosaving entry board; create a review or delete with an impact warning.                                     |
+| **Collections**         | Combined study index with All/Sessions/Notebooks, notebook and topic filters, scoped marks, and source-specific panels.                                   |
+| **Review**              | Daily and Quick review exercises using eligible content from both sources. **Premium.**                                                                   |
+| **Custom reviews**      | Saved practice sets with fixed membership, repeatable attempts, and snapshot history.                                                                     |
+| **Progress**            | Session-derived totals and streaks; a separate daily/Quick review-activity area counting items practised, review days, and reviews finished. **Premium.** |
+| **Settings**            | Account, security, preferences, import, export, and Premium billing and credit history (whole-database backup for admins only).                           |
+| **Sign in / Join**      | Register, verify email, sign in with password or Google, and recover a password.                                                                          |
+| **Account & security**  | Profile and email, password, active sessions, connected accounts, two-factor authentication, and account deletion.                                        |
+| **Plans & upgrade**     | Compare Starter, Plus and Pro; start the card-free trial; upgrade, downgrade or cancel; accept the agreement. **Premium.**                                |
+| **Billing & credits**   | Invoices, top-ups, plan changes, credit grants, usage by feature, expiry and balance — shown in credits. **Premium.**                                     |
+| **AI Mode**             | Suggest a topic, run an AI role-play with a speaking avatar, answer by typing or speaking, and auto-fill feedback. **Premium only.**                      |
+| **Admin · Accounts**    | Find an account and change its role, lock or unlock it, and clear what stops a learner signing in — never their study content.                            |
+| **Admin · Finance**     | Income, outcome, profit, margin, credit health, risk list, reconciliation and CSV export. **Admin only.**                                                 |
+| **Admin · AI settings** | Choose the model per feature, set max_tokens, edit rates and review the daily pricing sync. **Admin only.**                                               |
+| **Admin · Audit log**   | Filter the append-only audit log by actor, action, subject and date. **Admin only.**                                                                      |
 
 ## 7. Experience Principles
 

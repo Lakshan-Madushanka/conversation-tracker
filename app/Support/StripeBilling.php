@@ -36,6 +36,32 @@ class StripeBilling
     }
 
     /**
+     * Send the learner to Stripe Checkout for the one-off credit top-up.
+     *
+     * The session metadata marks the purpose, so the completion webhook — the
+     * only place the top-up is considered paid — knows which credit grant to
+     * fund. Card data stays in Stripe.
+     */
+    public function topup(
+        User $user,
+        string $successUrl,
+        string $cancelUrl,
+    ): RedirectResponse {
+        return $user
+            ->checkoutCharge(
+                (int) config('billing.topup.price_cents'),
+                ($user->currentPlan()?->label() ?? 'Premium').' credit top-up',
+                1,
+                [
+                    'success_url' => $successUrl,
+                    'cancel_url' => $cancelUrl,
+                    'metadata' => ['purpose' => 'topup'],
+                ],
+            )
+            ->redirect();
+    }
+
+    /**
      * Move the active subscription to another price.
      *
      * An upgrade is prorated at once. A scheduled downgrade is applied at

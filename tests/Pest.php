@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -98,5 +99,47 @@ function totpCode(string $secret, ?int $unixSeconds = null): string
     return (new Google2FA)->oathTotp(
         $secret,
         intdiv($unixSeconds ?? now()->getTimestamp(), 30),
+    );
+}
+
+/**
+ * A Stripe event body.
+ *
+ * @param  array<string, mixed>  $object
+ * @return array<string, mixed>
+ */
+function stripeEvent(string $id, string $type, array $object): array
+{
+    return [
+        'id' => $id,
+        'object' => 'event',
+        'type' => $type,
+        'data' => ['object' => $object],
+    ];
+}
+
+/** The Stripe-Signature header for a raw body, as Stripe would send it. */
+function stripeSignature(string $payload, string $secret = 'whsec_test'): string
+{
+    $timestamp = time();
+    $signature = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+
+    return 't='.$timestamp.',v1='.$signature;
+}
+
+/** Posts a raw Stripe payload to the webhook with an optional signature. */
+function postStripeWebhook(string $body, ?string $signature = null): TestResponse
+{
+    $server = ['CONTENT_TYPE' => 'application/json'];
+
+    if ($signature !== null) {
+        $server['HTTP_STRIPE_SIGNATURE'] = $signature;
+    }
+
+    return test()->call(
+        'POST',
+        route('cashier.webhook'),
+        server: $server,
+        content: $body,
     );
 }

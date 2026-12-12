@@ -20,6 +20,7 @@ final readonly class StartTrial
 {
     public function __construct(
         private AcceptAgreement $agreements,
+        private GrantTrialCredits $credits,
     ) {}
 
     /**
@@ -41,6 +42,8 @@ final readonly class StartTrial
             ])->save();
 
             $this->agreements->handle($locked, $ipAddress);
+
+            $this->credits->handle($locked);
         });
 
         $user->refresh();

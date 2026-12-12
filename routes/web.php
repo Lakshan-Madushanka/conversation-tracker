@@ -39,6 +39,7 @@ use App\Http\Controllers\StoredDatabaseBackupController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TopicController;
+use App\Http\Controllers\TopupController;
 use App\Http\Controllers\TrialController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\TwoFactorSetupController;
@@ -324,6 +325,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/billing/checkout', CheckoutController::class)
         ->middleware('throttle:billing-writes')
         ->name('billing.checkout');
+
+    // A top-up is only ever offered at the plan's credit limit; the action
+    // refuses the request when credits remain or Premium access has ended.
+    Route::post('/billing/topup', TopupController::class)
+        ->middleware('throttle:billing-writes')
+        ->name('billing.topup');
 
     Route::post('/billing/plan', [SubscriptionController::class, 'update'])
         ->middleware('throttle:billing-writes')

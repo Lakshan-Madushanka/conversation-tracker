@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\Billing\ApplyPendingPlan;
+use App\Actions\Billing\GrantInvoiceCredits;
+use App\Actions\Billing\GrantTopupCredits;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
 use App\Notifications\PaymentFailed;
@@ -66,26 +68,50 @@ final class StripeWebhookController extends CashierWebhookController
     }
 
     /**
-     * Checkout is where Stripe first knows the card. The subscription itself
-     * arrives through customer.subscription.created, which Cashier already
-     * stores, so this handler only acknowledges the successful session.
+     * A paid top-up Checkout session is the only moment those credits are
+     * real. Sessions that are not marked as top-ups belong to subscriptions,
+     * which are funded through their own invoice.
      *
      * @param  array<string, mixed>  $payload
      */
     protected function handleCheckoutSessionCompleted(array $payload): Response
     {
+        $session = is_array($payload['data']['object'] ?? null)
+            ? $payload['data']['object']
+            : [];
+
+        if (($session['metadata']['purpose'] ?? null) !== 'topup') {
+            return $this->successMethod();
+        }
+
+        $user = $this->billableFor($payload);
+
+        if ($user instanceof User) {
+            app(GrantTopupCredits::class)->handle($user, $session);
+        }
+
         return $this->successMethod();
     }
 
     /**
      * A paid invoice is the moment a period's credits belong to the learner.
-     * The credit ledger arrives with Phase 2; this handler is the single seam
-     * it will plug into, so the webhook contract is already in place.
+     * The invoice's own lines name the plan and the period, so the grant (and
+     * the expiry of the period it replaces) never depends on local timers.
      *
      * @param  array<string, mixed>  $payload
      */
     protected function handleInvoicePaid(array $payload): Response
     {
+        $user = $this->billableFor($payload);
+
+        if ($user instanceof User) {
+            $invoice = is_array($payload['data']['object'] ?? null)
+                ? $payload['data']['object']
+                : [];
+
+            app(GrantInvoiceCredits::class)->handle($user, $invoice);
+        }
+
         return $this->successMethod();
     }
 

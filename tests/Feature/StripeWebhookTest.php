@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Notifications\PaymentFailed;
 use App\Support\StripeBilling;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 
 beforeEach(function (): void {
@@ -19,48 +18,6 @@ beforeEach(function (): void {
         'billing.plans.pro.stripe_price_id' => 'price_pro',
     ]);
 });
-
-/**
- * A Stripe event body.
- *
- * @param  array<string, mixed>  $object
- * @return array<string, mixed>
- */
-function stripeEvent(string $id, string $type, array $object): array
-{
-    return [
-        'id' => $id,
-        'object' => 'event',
-        'type' => $type,
-        'data' => ['object' => $object],
-    ];
-}
-
-/** The Stripe-Signature header for a raw body, as Stripe would send it. */
-function stripeSignature(string $payload, string $secret = 'whsec_test'): string
-{
-    $timestamp = time();
-    $signature = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
-
-    return 't='.$timestamp.',v1='.$signature;
-}
-
-/** Posts a raw Stripe payload to the webhook with an optional signature. */
-function postStripeWebhook(string $body, ?string $signature = null): TestResponse
-{
-    $server = ['CONTENT_TYPE' => 'application/json'];
-
-    if ($signature !== null) {
-        $server['HTTP_STRIPE_SIGNATURE'] = $signature;
-    }
-
-    return test()->call(
-        'POST',
-        route('cashier.webhook'),
-        server: $server,
-        content: $body,
-    );
-}
 
 it('refuses a webhook without a valid signature', function (): void {
     $body = json_encode(stripeEvent('evt_unsigned', 'invoice.paid', [

@@ -1,0 +1,230 @@
+# Setup
+
+This file documents the external services the app needs credentials for. It currently covers the two that need account and dashboard setup: Cloudflare Turnstile and Stripe. Each section covers the dashboard work, the environment variables, how to test locally, and what the app does when a value is missing.
+
+`.env.example` lists every variable with a short note; this file explains how to obtain the values. Google sign-in, outgoing mail and S3 backups also read credentials from `.env`; they are optional for local work and are described inline there.
+
+## Services at a glance
+
+| Service              | Used for                                       | Environment variables                                                                                                   |
+| -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Turnstile | Bot protection on the public auth forms        | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
+| Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
+
+## Before you start
+
+```bash
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+npm install
+npm run dev
+```
+
+Set `APP_URL` to the address you open the app at. Stripe redirects and webhook URLs are built from it.
+
+## Cloudflare Turnstile
+
+Turnstile guards the login, registration, forgot-password and reset-password forms.
+
+- The widget is `resources/js/components/TurnstileWidget.vue`.
+- The public site key is shared with Inertia as `turnstile.site_key`; the widget is hidden when it is empty.
+- The server check is `App\Support\Turnstile`, used by `App\Http\Requests\Concerns\VerifiesTurnstile`.
+- The secret key never leaves the server.
+
+### 1. Create the widget
+
+1. Open the [Cloudflare dashboard](https://dash.cloudflare.com/) and go to **Turnstile**.
+2. Choose **Add widget** (Cloudflare may call it "Add site").
+3. Give it a clear name, for example "Spoken English Companion".
+4. Add the production hostname only, for example `app.example.com`. Leave `localhost` out of the production widget.
+5. Keep the widget mode as **Managed**.
+6. Choose the region. It cannot be changed after the widget is created.
+7. Copy the **Site Key** and **Secret Key**.
+
+Use a separate widget for staging and production when possible.
+
+### 2. Add the keys
+
+```ini
+TURNSTILE_SITE_KEY=your-site-key
+TURNSTILE_SECRET_KEY=your-secret-key
+```
+
+Then clear the cached configuration:
+
+```bash
+php artisan config:clear
+```
+
+### 3. Test locally
+
+The cleanest local setup is to leave both keys empty. The app skips the challenge in `local` and `testing`, so the widget is not shown at all.
+
+If you want to exercise the widget locally, use Cloudflare's official test keys. They work on any hostname, including `localhost`:
+
+```ini
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+```
+
+| Test site key              | Test secret key                       | Result                          |
+| -------------------------- | ------------------------------------- | ------------------------------- |
+| `1x00000000000000000000AA` | `1x0000000000000000000000000000000AA` | Always passes                   |
+| `2x00000000000000000000AB` | `2x0000000000000000000000000000000AA` | Always fails                    |
+| `3x00000000000000000000FF` | `1x0000000000000000000000000000000AA` | Forces an interactive challenge |
+
+See [Cloudflare's testing guide](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) for the full list. Never use test keys in production.
+
+### Behaviour when the keys are missing
+
+| Environment           | Secret key | Result                                              |
+| --------------------- | ---------- | --------------------------------------------------- |
+| `local`, `testing`    | empty      | Challenge skipped; auth forms work without a widget |
+| `local`, `testing`    | set        | Challenge verified normally                         |
+| Any other environment | empty      | Fails closed: auth submissions are rejected         |
+| Any other environment | set        | Challenge verified normally                         |
+
+The app sends the token, secret and visitor IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`, with a 3 second connect timeout and a 5 second request timeout. A failed request is rejected and logged rather than allowed through.
+
+### Troubleshooting
+
+- **No widget on the auth pages**: `TURNSTILE_SITE_KEY` is empty, or the config cache still holds the old value. Run `php artisan config:clear`.
+- **"We could not check that you are human"** in production: the secret is missing or wrong, the hostname is not allowed on the widget, the token is older than 5 minutes, or the token was already used. Turnstile tokens are single-use.
+- **Works locally but not in production**: the production build has no secret and is failing closed on purpose. Set both keys in the production environment.
+
+## Stripe
+
+Stripe (through Laravel Cashier) powers the Premium plans, the card-free trial, Checkout, plan changes, cancellation and resume.
+
+- Plans, prices and credits live in `config/billing.php`; the plan enum is `App\Enums\Plan`.
+- Checkout is `App\Actions\Billing\StartCheckout` through `App\Support\StripeBilling`.
+- The webhook endpoint is `POST /stripe/webhook` handled by `App\Http\Controllers\StripeWebhookController`.
+
+All amounts in `config/billing.php` are in USD. Keep the Stripe prices in USD too, because the app formats the configured amounts itself.
+
+### 1. Get API keys
+
+Use **test mode** while developing.
+
+1. Open the [Stripe dashboard](https://dashboard.stripe.com/) and switch test mode on.
+2. Go to **Developers → API keys**.
+3. Copy the **Publishable key** and **Secret key**.
+
+```ini
+STRIPE_KEY=pk_test_...
+STRIPE_SECRET=sk_test_...
+```
+
+### 2. Create the products and prices
+
+Create one product per plan with a single **monthly recurring** price in **USD**:
+
+| Plan    | Environment variable   | Monthly price |
+| ------- | ---------------------- | ------------- |
+| Starter | `STRIPE_PRICE_STARTER` | $5.00         |
+| Plus    | `STRIPE_PRICE_PLUS`    | $12.00        |
+| Pro     | `STRIPE_PRICE_PRO`     | $25.00        |
+
+Copy each price ID (`price_...`) into `.env`:
+
+```ini
+STRIPE_PRICE_STARTER=price_...
+STRIPE_PRICE_PLUS=price_...
+STRIPE_PRICE_PRO=price_...
+```
+
+A plan without a price ID is treated as unavailable: it stays visible but checkout is disabled. If you change a price in `config/billing.php`, change the matching Stripe price too. Changing the Stripe price ID alone does not change the amount shown on the plans page.
+
+The trial is a local, card-free trial managed by the app, so no Stripe trial settings are needed.
+
+### 3. Create the webhook endpoint
+
+The URL is:
+
+```text
+{APP_URL}/stripe/webhook
+```
+
+The route is CSRF-exempt in `bootstrap/app.php` and Cashier verifies Stripe's signature. The controller also records each event ID in `processed_webhook_events`, so a replayed delivery is acknowledged but changes nothing.
+
+In production, go to **Developers → Webhooks → Add endpoint** and subscribe it to these events:
+
+```text
+customer.subscription.created
+customer.subscription.updated
+customer.subscription.deleted
+customer.updated
+customer.deleted
+payment_method.automatically_updated
+invoice.payment_action_required
+invoice.payment_succeeded
+invoice.payment_failed
+invoice.upcoming
+```
+
+`invoice.payment_failed` sends the payment-failure notification. `invoice.upcoming` applies a scheduled downgrade before the next invoice is finalised. Those two are handled by this app rather than by Cashier's defaults, so they must be added explicitly.
+
+Copy the endpoint's **Signing secret** (`whsec_...`) into `.env`:
+
+```ini
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+Then reload the config:
+
+```bash
+php artisan config:clear
+```
+
+You can let Cashier create the endpoint instead:
+
+```bash
+php artisan cashier:webhook --url="https://app.example.com/stripe/webhook"
+```
+
+That command only subscribes to Cashier's built-in events. Add `invoice.payment_failed` and `invoice.upcoming` in the Stripe dashboard afterwards.
+
+### 4. Receive webhooks locally
+
+Install the [Stripe CLI](https://docs.stripe.com/stripe-cli), then run:
+
+```bash
+stripe login
+stripe listen --forward-to http://localhost:8000/stripe/webhook
+```
+
+The listener prints a session signing secret (`whsec_...`). Put it in `.env` as `STRIPE_WEBHOOK_SECRET` and run `php artisan config:clear`. Keep the listener running while you test. The CLI forwards all events, regardless of which events the production endpoint subscribes to.
+
+Send a test event with:
+
+```bash
+stripe trigger invoice.payment_succeeded
+```
+
+### 5. Test a payment
+
+- Use test card `4242 4242 4242 4242` with any future expiry date, any three-digit CVC and any postal code.
+- Use `4000 0025 0000 3155` when you need a payment that requires 3-D Secure. Cashier's `/stripe/payment/{id}` route is there for the incomplete-payment flow.
+- See [Stripe's test cards](https://docs.stripe.com/testing#cards) for more cases.
+
+### Behaviour when configuration is missing
+
+- **No price ID for a plan**: the plan is shown as unavailable and checkout is refused.
+- **Missing `STRIPE_KEY` or `STRIPE_SECRET`**: a configured plan still looks available, but the request to Stripe fails. Set both before offering checkout.
+- **Missing `STRIPE_WEBHOOK_SECRET`**: Cashier skips signature verification, so the webhook endpoint accepts unsigned requests. Always set it in production.
+- **Wrong `STRIPE_WEBHOOK_SECRET`**: Stripe receives a 403 and retries. Subscriptions and the local trial mirror stay out of date until it is fixed.
+- **Webhook endpoint not reachable**: plan changes, cancellations and payment results made in Stripe are not reflected locally. Cashier syncs subscription state from webhooks.
+
+### Going live checklist
+
+- [ ] Switch the Stripe dashboard to live mode and use live API keys.
+- [ ] Create live products and prices, then set the live `price_...` IDs.
+- [ ] Create the live webhook endpoint with all events listed above and set its signing secret.
+- [ ] Set `APP_URL` to the real HTTPS address.
+- [ ] Set the real Turnstile keys and restrict the widget to the production hostname.
+- [ ] Run `php artisan config:cache` (or the project's deploy command) after the production environment is set.
+
+## Keeping this file current
+
+When an implementation adds or changes a service, credential, dashboard setting or other configuration that the app needs to function, update this file in the same change. Include the new environment variables, where to get them, how to test locally, and what happens when they are missing. Add the variable to `.env.example` too.

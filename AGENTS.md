@@ -16,6 +16,12 @@
 
 - Refer /design folder for spec.md and features.md
 
+# Setup & Configuration
+
+- `SETUP.md` is the home for external-service setup instructions. It currently covers Stripe and Cloudflare Turnstile.
+- When an implementation adds or changes an integration, environment variable or required third-party setting, update `SETUP.md` in the same change. Cover what the service does for the app, where to create the credentials, the environment variables, local testing, and what happens when a value is missing.
+- Add every new variable to `.env.example` with a short comment. `SETUP.md` holds the full instructions; `.env.example` holds the current values.
+
 # TDD
 
 - Create tests beforehand where ever possible

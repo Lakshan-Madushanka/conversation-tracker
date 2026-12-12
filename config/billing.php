@@ -53,6 +53,15 @@ return [
      */
     'platform_charge_rate' => '0.60',
 
+    /*
+     * The gateway bounds every call's generated tokens. Phase 3 moves this to
+     * per-feature rows in feature_ai_settings; until then one bound covers
+     * every feature so no call can run long and drain the balance unbounded.
+     */
+    'ai' => [
+        'default_max_tokens' => 2048,
+    ],
+
     /* Financial records are kept for this many years. */
     'retention_years' => 7,
 

@@ -10,7 +10,7 @@ This file documents the external services the app needs credentials for. It curr
 | -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Cloudflare Turnstile | Bot protection on the public auth forms        | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
 | Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
-| OpenAI / Gemini      | Metered AI answers through the AI gateway      | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                       |
+| OpenAI / Gemini      | Metered AI answers through the AI gateway      | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                      |
 
 ## Before you start
 

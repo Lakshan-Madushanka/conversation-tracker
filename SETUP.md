@@ -1,6 +1,6 @@
 # Setup
 
-This file documents the external services the app needs credentials for. It currently covers the two that need account and dashboard setup: Cloudflare Turnstile and Stripe. Each section covers the dashboard work, the environment variables, how to test locally, and what the app does when a value is missing.
+This file documents the external services the app needs credentials for. It currently covers the ones that need account and dashboard setup: Cloudflare Turnstile, Stripe and the AI providers. Each section covers the dashboard work, the environment variables, how to test locally, and what the app does when a value is missing.
 
 `.env.example` lists every variable with a short note; this file explains how to obtain the values. Google sign-in, outgoing mail and S3 backups also read credentials from `.env`; they are optional for local work and are described inline there.
 
@@ -10,6 +10,7 @@ This file documents the external services the app needs credentials for. It curr
 | -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Cloudflare Turnstile | Bot protection on the public auth forms        | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
 | Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
+| OpenAI / Gemini      | Metered AI answers through the AI gateway      | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                       |
 
 ## Before you start
 
@@ -224,6 +225,38 @@ stripe trigger invoice.payment_succeeded
 - [ ] Set `APP_URL` to the real HTTPS address.
 - [ ] Set the real Turnstile keys and restrict the widget to the production hostname.
 - [ ] Run `php artisan config:cache` (or the project's deploy command) after the production environment is set.
+
+## AI providers
+
+Premium AI features run through `App\Support\AiGateway`, which talks to providers with the Laravel AI SDK (`laravel/ai`). Every call is metered against the learner's credit ledger, so two things must line up: the provider key in `.env` and a priced model row in the database.
+
+- The gateway picks the newest active row from the `ai_models` table (`is_active`, `effective_from <= now`). Its `provider` and `model` values are passed to the SDK, and `input_rate` / `output_rate` (USD per million tokens) decide what the call costs.
+- Seeded/managed via the `ai_models` table — pricing changes are new rows with a later `effective_from`, so past usage keeps the rate that was in force.
+
+### 1. Get an API key
+
+- **OpenAI**: create a key at <https://platform.openai.com/api-keys>.
+- **Google Gemini**: create a key at <https://aistudio.google.com/apikey>.
+
+Only configure the providers you actually price in `ai_models`.
+
+### 2. Set the environment variables
+
+```dotenv
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+```
+
+Run `php artisan config:clear` after changing them.
+
+### 3. Test locally
+
+Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs a key. For a real smoke test, seed an `ai_models` row for a provider whose key is set and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+
+### Behaviour when configuration is missing
+
+- **No active `ai_models` row**: the gateway refuses the call with "No priced AI model is configured yet." — nothing is charged.
+- **Missing provider key for the active model row**: the provider request fails, the exception propagates, and no usage row is written. The learner keeps their credits.
 
 ## Keeping this file current
 

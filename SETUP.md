@@ -230,8 +230,9 @@ stripe trigger invoice.payment_succeeded
 
 Premium AI features run through `App\Support\AiGateway`, which talks to providers with the Laravel AI SDK (`laravel/ai`). Every call is metered against the learner's credit ledger, so two things must line up: the provider key in `.env` and a priced model row in the database.
 
-- The gateway picks the newest active row from the `ai_models` table (`is_active`, `effective_from <= now`). Its `provider` and `model` values are passed to the SDK, and `input_rate` / `output_rate` (USD per million tokens) decide what the call costs.
-- Seeded/managed via the `ai_models` table — pricing changes are new rows with a later `effective_from`, so past usage keeps the rate that was in force.
+- Each AI feature points at a provider+model pair through the `feature_ai_settings` table, configured by an admin at **Admin → AI settings** (`/admin/ai-settings`) together with the `max_tokens` bound and optional temperature.
+- The gateway resolves the pair to the newest active `ai_models` row (`is_active`, `effective_from <= now`). Its `provider` and `model` values are passed to the SDK, and `input_rate` / `output_rate` (USD per million tokens) decide what the call costs.
+- Pricing is historical: a rate change inserts a new row with a later `effective_from`, so past usage keeps the rate that was in force. Every admin change is written to `audit_logs`.
 
 ### 1. Get an API key
 
@@ -249,13 +250,39 @@ GEMINI_API_KEY=...
 
 Run `php artisan config:clear` after changing them.
 
-### 3. Test locally
+### 3. Keep prices current with the pricing sync
 
-Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs a key. For a real smoke test, seed an `ai_models` row for a provider whose key is set and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+`php artisan ai:sync-pricing` runs daily (04:10, see `routes/console.php`) and compares the priced rows against the versioned file `pricing/ai-models.json`:
+
+```json
+{
+    "version": "2026-12-13.1",
+    "models": [
+        {
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "display_name": "GPT-5 mini",
+            "input_rate": "0.25",
+            "output_rate": "2.00",
+            "cached_input_rate": null
+        }
+    ]
+}
+```
+
+- Rates are USD per million tokens as decimal strings. The sync inserts a new `ai_models` row only when a rate actually changed; identical prices are a no-op.
+- A change larger than the jump guard (`config('billing.pricing_sync.jump_threshold')`, default 50%) or a rise from zero is **blocked**: nothing is written, the run logs a warning and mails a `PricingSyncAlert` to every admin-role user. An admin reviews it on the AI settings screen and, if the new price is correct, applies it there with **New rate**.
+- An unreadable or invalid file fails the whole run (logged, audited, admins mailed); no rates change. Pairs an admin retired are never resurrected by the sync.
+- To update prices deliberately, edit `pricing/ai-models.json`, bump `version`, and run the command — or insert the rate directly on the admin screen.
+
+### 4. Test locally
+
+Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs a key. In `local`, the database seeder creates a priced `ai_models` row and one `feature_ai_settings` row per AI feature, so the gateway works out of the box. For a real smoke test, set a provider key and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
 
 ### Behaviour when configuration is missing
 
-- **No active `ai_models` row**: the gateway refuses the call with "No priced AI model is configured yet." — nothing is charged.
+- **No `feature_ai_settings` row for a feature**: the gateway refuses the call ("No AI model is configured for the … feature yet.") — nothing is charged.
+- **Configured pair has no active `ai_models` row**: the gateway refuses the call ("The configured AI model has no active price.") — nothing is charged.
 - **Missing provider key for the active model row**: the provider request fails, the exception propagates, and no usage row is written. The learner keeps their credits.
 
 ## Keeping this file current

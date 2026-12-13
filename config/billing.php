@@ -54,12 +54,15 @@ return [
     'platform_charge_rate' => '0.60',
 
     /*
-     * The gateway bounds every call's generated tokens. Phase 3 moves this to
-     * per-feature rows in feature_ai_settings; until then one bound covers
-     * every feature so no call can run long and drain the balance unbounded.
+     * The daily ai:sync-pricing run. Neither OpenAI nor Google publishes an
+     * official pricing API, so the trusted source is the versioned JSON file
+     * committed to the repository. A rate change larger than the jump
+     * threshold (a fraction: 0.5 means 50%) is never applied automatically;
+     * it is reported to admins, who apply it by hand after review.
      */
-    'ai' => [
-        'default_max_tokens' => 2048,
+    'pricing_sync' => [
+        'source' => base_path('pricing/ai-models.json'),
+        'jump_threshold' => '0.5',
     ],
 
     /* Financial records are kept for this many years. */

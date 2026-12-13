@@ -35,3 +35,12 @@ Schedule::command('accounts:purge')
 Schedule::command('billing:notify-trials-ending')
     ->dailyAt('09:00')
     ->withoutOverlapping();
+
+/*
+ * The daily AI pricing sync. It writes only when a published rate actually
+ * changed and holds a large jump for admin review, so a repeated run is a
+ * no-op rather than a second row.
+ */
+Schedule::command('ai:sync-pricing')
+    ->dailyAt('04:10')
+    ->withoutOverlapping();

@@ -12,8 +12,11 @@ use App\Exceptions\AiAccessExpiredException;
 use App\Exceptions\AiCreditsExhaustedException;
 use App\Models\AiModel;
 use App\Models\CreditGrant;
+use App\Models\FeatureAiSetting;
 use App\Models\User;
+use App\Queries\AiModelCatalog;
 use App\Queries\CreditBalance;
+use App\Queries\FeatureAiSettings;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -21,8 +24,9 @@ use RuntimeException;
  * The one door every paid AI call walks through.
  *
  * No feature may call the AI SDK directly: this checks access and balance,
- * bounds the call with max_tokens, asks the provider through the Laravel AI
- * SDK, and records one usage row with the true cost and the credits drawn.
+ * resolves the admin-configured model and bounds for the feature, asks the
+ * provider through the Laravel AI SDK, and records one usage row with the
+ * true cost and the credits drawn.
  * A failed provider call throws before anything is written, so the learner is
  * never charged for an answer that never arrived. A call that started with
  * credits is allowed to finish; its true cost is recorded even when it
@@ -33,6 +37,8 @@ final readonly class AiGateway
     public function __construct(
         private CreditBalance $balance,
         private DrawCredits $drawCredits,
+        private FeatureAiSettings $featureSettings,
+        private AiModelCatalog $catalog,
     ) {}
 
     public function generate(
@@ -46,10 +52,16 @@ final readonly class AiGateway
             throw new AiAccessExpiredException;
         }
 
-        $model = AiModel::query()->currentlyActive()->first();
+        $setting = $this->featureSettings->for($feature);
+
+        if (! $setting instanceof FeatureAiSetting) {
+            throw new RuntimeException("No AI model is configured for the {$feature->value} feature yet.");
+        }
+
+        $model = $this->catalog->activeFor($setting->provider->value, $setting->model);
 
         if (! $model instanceof AiModel) {
-            throw new RuntimeException('No priced AI model is configured yet.');
+            throw new RuntimeException('The configured AI model has no active price.');
         }
 
         if (! $this->balance->hasCredits($user)) {
@@ -58,7 +70,8 @@ final readonly class AiGateway
 
         $response = MeteredAgent::make(
             agentInstructions: $instructions,
-            tokenLimit: $maxTokens ?? (int) config('billing.ai.default_max_tokens'),
+            tokenLimit: $maxTokens ?? $setting->max_tokens,
+            temperature: $setting->temperature,
         )->prompt($prompt, provider: $model->provider, model: $model->model);
 
         $cost = CreditCostCalculator::calculate(

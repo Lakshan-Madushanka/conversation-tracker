@@ -8,6 +8,7 @@ use App\Exceptions\AiAccessExpiredException;
 use App\Exceptions\AiCreditsExhaustedException;
 use App\Models\AiModel;
 use App\Models\CreditGrant;
+use App\Models\FeatureAiSetting;
 use App\Models\Usage;
 use App\Models\User;
 use App\Queries\CreditBalance;
@@ -41,7 +42,13 @@ function gateway(): AiGateway
 }
 
 beforeEach(function (): void {
-    AiModel::factory()->create();
+    $model = AiModel::factory()->create();
+
+    // Phase 3: the gateway resolves provider, model and the token bound from
+    // the per-feature settings, so every feature the tests call is configured.
+    foreach (AiFeature::cases() as $feature) {
+        FeatureAiSetting::factory()->feature($feature)->forModel($model)->create();
+    }
 });
 
 it('answers, records one usage row and draws the exact credits', function (): void {

@@ -22,6 +22,7 @@ final class MeteredAgent implements Agent
     public function __construct(
         private readonly string $agentInstructions,
         private readonly ?int $tokenLimit = null,
+        private readonly ?float $temperature = null,
     ) {}
 
     public function instructions(): string
@@ -33,5 +34,11 @@ final class MeteredAgent implements Agent
     public function maxTokens(): ?int
     {
         return $this->tokenLimit;
+    }
+
+    /** The feature's configured sampling, when the admin set one. */
+    public function temperature(): ?float
+    {
+        return $this->temperature;
     }
 }

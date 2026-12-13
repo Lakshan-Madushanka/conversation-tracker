@@ -7,9 +7,12 @@ namespace Database\Seeders;
 use App\Actions\Account\PromoteAccountToAdmin;
 use App\Actions\Collections\SaveItemMark;
 use App\Actions\Reviews\RecordRating;
+use App\Enums\AiFeature;
 use App\Enums\CollectionItemStatus;
 use App\Enums\FeedbackType;
 use App\Enums\ReviewRating;
+use App\Models\AiModel;
+use App\Models\FeatureAiSetting;
 use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
@@ -61,6 +64,11 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
+        // A priced model and a setting per AI feature, so the local Premium
+        // AI path resolves without opening the admin screen first. A real
+        // installation configures both through Admin · AI settings.
+        $this->seedAiPricing();
+
         // Locally the demo account is also the administrator, so the whole-database
         // backup can be opened by signing in as the same test@example.com this
         // seeder hands out. Nowhere else: a real installation promotes its first
@@ -90,6 +98,20 @@ class DatabaseSeeder extends Seeder
                 'name' => $name,
                 'email' => $email,
             ]);
+    }
+
+    /** The default local AI pricing, never overwriting an admin's choice. */
+    private function seedAiPricing(): void
+    {
+        if (AiModel::query()->doesntExist()) {
+            AiModel::factory()->create();
+        }
+
+        foreach (AiFeature::cases() as $feature) {
+            if (FeatureAiSetting::query()->where('feature', $feature->value)->doesntExist()) {
+                FeatureAiSetting::factory()->feature($feature)->create();
+            }
+        }
     }
 
     /**

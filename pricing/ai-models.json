@@ -1,0 +1,22 @@
+{
+    "version": "2026-12-13.1",
+    "note": "The trusted price list ai:sync-pricing reads daily. Neither OpenAI nor Google publishes an official pricing API, so this file is updated by hand from the providers' published price pages and its version bumped with every edit. Rates are dollars per one million tokens as decimal strings. A change larger than billing.pricing_sync.jump_threshold is held for admin review, never applied automatically.",
+    "models": [
+        {
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "display_name": "GPT-5 mini",
+            "input_rate": "0.25",
+            "output_rate": "2.00",
+            "cached_input_rate": null
+        },
+        {
+            "provider": "gemini",
+            "model": "gemini-2.5-flash",
+            "display_name": "Gemini 2.5 Flash",
+            "input_rate": "0.30",
+            "output_rate": "2.50",
+            "cached_input_rate": null
+        }
+    ]
+}

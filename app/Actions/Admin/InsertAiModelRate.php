@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Admin;
 
 use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\AiModel;
 use App\Models\User;
@@ -56,10 +57,9 @@ final readonly class InsertAiModelRate
 
         $this->recordAudit->handle(
             actorType: $actor instanceof User ? AuditActorType::Admin : AuditActorType::System,
-            action: 'ai.model.rate.inserted',
-            actorId: $actor?->getKey(),
-            subjectType: AiModel::class,
-            subjectId: $row->getKey(),
+            action: AuditAction::AiModelRateInserted,
+            actor: $actor,
+            subject: $row,
             newValues: [
                 'provider' => $provider,
                 'model' => $model,

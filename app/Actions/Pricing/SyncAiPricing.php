@@ -7,6 +7,7 @@ namespace App\Actions\Pricing;
 use App\Actions\Admin\InsertAiModelRate;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AiProvider;
+use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Enums\UserRole;
 use App\Models\AiModel;
@@ -133,7 +134,7 @@ final readonly class SyncAiPricing
 
         $this->recordAudit->handle(
             actorType: AuditActorType::System,
-            action: 'ai.pricing.sync',
+            action: AuditAction::AiPricingSync,
             newValues: [
                 'version' => $version,
                 'applied' => $applied,
@@ -201,7 +202,7 @@ final readonly class SyncAiPricing
 
         $this->recordAudit->handle(
             actorType: AuditActorType::System,
-            action: 'ai.pricing.sync',
+            action: AuditAction::AiPricingSync,
             newValues: ['failure' => $reason],
         );
 

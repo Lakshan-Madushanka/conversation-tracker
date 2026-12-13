@@ -285,6 +285,16 @@ Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs 
 - **Configured pair has no active `ai_models` row**: the gateway refuses the call ("The configured AI model has no active price.") — nothing is charged.
 - **Missing provider key for the active model row**: the provider request fails, the exception propagates, and no usage row is written. The learner keeps their credits.
 
+## Audit log
+
+The append-only audit trail is built on `spatie/laravel-activitylog`. It needs no credentials, no worker and no queue: rows are written in the same transaction as the action they describe.
+
+- `config/activitylog.php` points `activity_model` at `App\Models\AuditLog`, which stores rows on the existing `audit_logs` table and adds the `actor_type` (`user`, `admin`, `system`, `stripe`) the package cannot express.
+- Every row is written through `App\Actions\Audit\RecordAudit`. The model and a guarded query builder refuse update and delete, so a row is append-only in code.
+- The package's `activitylog:clean` command is **not scheduled**. `clean_after_days` is `2555` (seven years) to mirror `billing.retention_years`, so a deliberate manual prune cannot quietly use the package's one-year default. Pruning stays a deliberate operation, not a cron job.
+- There is no environment variable for this feature and no switch to turn logging off. A missing audit row is treated as a bug.
+- In production, give the app's database user no `UPDATE` or `DELETE` rights on `audit_logs`. The code guards stop Eloquent writes; only database privileges stop raw SQL.
+
 ## Keeping this file current
 
 When an implementation adds or changes a service, credential, dashboard setting or other configuration that the app needs to function, update this file in the same change. Include the new environment variables, where to get them, how to test locally, and what happens when they are missing. Add the variable to `.env.example` too.

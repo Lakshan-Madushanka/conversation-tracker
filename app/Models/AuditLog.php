@@ -7,42 +7,55 @@ namespace App\Models;
 use App\Enums\AuditActorType;
 use Database\Factories\AuditLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use LogicException;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * One append-only audit row.
  *
+ * This is the app's custom model for spatie/laravel-activitylog: the package
+ * supplies the writer, the subject/causer morphs and the old/new changes, and
+ * this class points it at the existing audit_logs table, adds the actor_type
+ * the package cannot express, and refuses every write after the insert.
+ *
  * Rows are written through the RecordAudit action and never updated or
- * deleted: the model offers no mutation path, and old/new values keep the
- * change itself readable for a later report.
+ * deleted. The database user should have no UPDATE or DELETE rights on the
+ * table, because raw SQL bypasses both the model and the builder.
  *
  * @property int $id
- * @property AuditActorType $actor_type
- * @property int|null $actor_id
- * @property string $action
+ * @property string|null $log_name
+ * @property string|null $description
  * @property string|null $subject_type
  * @property int|null $subject_id
- * @property array<string, mixed>|null $old_values
- * @property array<string, mixed>|null $new_values
- * @property string|null $ip_address
- * @property string|null $user_agent
+ * @property string|null $event
+ * @property string|null $causer_type
+ * @property int|null $causer_id
+ * @property AuditActorType $actor_type
+ * @property Collection<string, mixed>|null $attribute_changes
+ * @property Collection<string, mixed>|null $properties
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'actor_type',
-    'actor_id',
-    'action',
+    'log_name',
+    'description',
     'subject_type',
     'subject_id',
-    'old_values',
-    'new_values',
-    'ip_address',
-    'user_agent',
+    'event',
+    'causer_type',
+    'causer_id',
+    'actor_type',
+    'attribute_changes',
+    'properties',
 ])]
-final class AuditLog extends Model
+#[Table(name: 'audit_logs')]
+#[UseEloquentBuilder(AuditLogBuilder::class)]
+final class AuditLog extends Activity
 {
     /** @use HasFactory<AuditLogFactory> */
     use HasFactory;
@@ -54,10 +67,21 @@ final class AuditLog extends Model
     {
         return [
             'actor_type' => AuditActorType::class,
-            'actor_id' => 'integer',
             'subject_id' => 'integer',
-            'old_values' => 'array',
-            'new_values' => 'array',
+            'causer_id' => 'integer',
+            'attribute_changes' => 'collection',
+            'properties' => 'collection',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        self::updating(static function (): never {
+            throw new LogicException('Audit rows are append-only.');
+        });
+
+        self::deleting(static function (): never {
+            throw new LogicException('Audit rows are append-only.');
+        });
     }
 }

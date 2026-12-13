@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Actions\Admin\ChangeAiModelStatus;
+use App\Actions\Admin\InsertAiModelRate;
+use App\Actions\Admin\UpdateFeatureAiSetting;
+use App\Enums\AiFeature;
+use App\Enums\AiProvider;
+use App\Http\Requests\Admin\ChangeAiModelStatusRequest;
+use App\Http\Requests\Admin\InsertAiModelRateRequest;
+use App\Http\Requests\Admin\StoreAiModelRequest;
+use App\Http\Requests\Admin\UpdateFeatureAiSettingRequest;
+use App\Http\Resources\AiModelResource;
+use App\Models\AiModel;
+use App\Models\User;
+use App\Queries\AiModelCatalog;
+use App\Queries\FeatureAiSettings;
+use App\Support\NumericString;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The admin AI settings and pricing screen.
+ *
+ * An admin points each AI feature at a priced model, bounds its tokens, adds
+ * models, and changes rates by inserting a new historical row. Every write is
+ * audited with its old and new values and invalidates the cached reads the
+ * gateway charges from.
+ */
+final class AdminAiSettingsController extends Controller
+{
+    public function __invoke(
+        AiModelCatalog $catalog,
+        FeatureAiSettings $featureSettings,
+    ): Response {
+        $settings = $featureSettings->all();
+
+        $features = array_map(
+            fn (AiFeature $feature): array => [
+                'feature' => $feature->value,
+                'label' => $feature->label(),
+                'setting' => isset($settings[$feature->value]) ? [
+                    'provider' => $settings[$feature->value]->provider->value,
+                    'model' => $settings[$feature->value]->model,
+                    'max_tokens' => $settings[$feature->value]->max_tokens,
+                    'temperature' => $settings[$feature->value]->temperature,
+                ] : null,
+            ],
+            AiFeature::cases(),
+        );
+
+        $models = array_map(
+            function (array $group) use ($settings): array {
+                /** @var AiModel $latest */
+                $latest = $group['latest'];
+
+                $usedBy = [];
+
+                foreach ($settings as $setting) {
+                    if ($setting->provider->value === $latest->provider && $setting->model === $latest->model) {
+                        $usedBy[] = $setting->feature->label();
+                    }
+                }
+
+                return [
+                    'key' => $latest->provider.':'.$latest->model,
+                    'provider' => $latest->provider,
+                    'model' => $latest->model,
+                    'display_name' => $latest->display_name,
+                    'active' => $group['active'],
+                    'used_by' => $usedBy,
+                    'latest' => new AiModelResource($latest),
+                    'history' => AiModelResource::collection($group['history'])->resolve(),
+                ];
+            },
+            $catalog->groupedByPair(),
+        );
+
+        $selectable = $catalog->selectablePairs()
+            ->map(fn (AiModel $row): array => [
+                'provider' => $row->provider,
+                'model' => $row->model,
+                'label' => ($row->display_name ?? $row->model).' · '.$row->provider,
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('admin/AiSettings', [
+            'features' => $features,
+            'models' => array_values($models),
+            'selectable' => $selectable,
+            'providers' => AiProvider::cases(),
+            'status' => session('status'),
+        ]);
+    }
+
+    public function updateFeatureSetting(
+        UpdateFeatureAiSettingRequest $request,
+        string $feature,
+        UpdateFeatureAiSetting $updateFeatureAiSetting,
+    ): RedirectResponse {
+        // The parameter is resolved here rather than bound on the route, so a
+        // learner reaches the admin gate (and its 403) before any value is
+        // interpreted.
+        $aiFeature = AiFeature::tryFrom($feature);
+
+        abort_if($aiFeature === null, 404);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $updateFeatureAiSetting->handle(
+            actor: $actor,
+            feature: $aiFeature,
+            provider: AiProvider::from($request->string('provider')->toString()),
+            model: $request->string('model')->trim()->toString(),
+            maxTokens: $request->integer('max_tokens'),
+            temperature: $request->filled('temperature') ? $request->float('temperature') : null,
+        );
+
+        return back()->with('status', 'The '.$aiFeature->label().' model is saved.');
+    }
+
+    public function storeModel(
+        StoreAiModelRequest $request,
+        InsertAiModelRate $insertAiModelRate,
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $insertAiModelRate->handle(
+            provider: $request->string('provider')->toString(),
+            model: $request->string('model')->trim()->toString(),
+            inputRate: NumericString::of($request->string('input_rate')->toString()),
+            outputRate: NumericString::of($request->string('output_rate')->toString()),
+            cachedInputRate: $request->filled('cached_input_rate')
+                ? NumericString::of($request->string('cached_input_rate')->toString())
+                : null,
+            displayName: $request->filled('display_name')
+                ? $request->string('display_name')->trim()->toString()
+                : null,
+            actor: $actor,
+        );
+
+        return back()->with('status', 'The model and its first rate are saved.');
+    }
+
+    public function storeRate(
+        InsertAiModelRateRequest $request,
+        string $model,
+        InsertAiModelRate $insertAiModelRate,
+    ): RedirectResponse {
+        // Resolved after the admin gate, so a learner is refused before any
+        // row is looked up.
+        $row = AiModel::query()->find($model);
+
+        abort_if($row === null, 404);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $insertAiModelRate->handle(
+            provider: $row->provider,
+            model: $row->model,
+            inputRate: NumericString::of($request->string('input_rate')->toString()),
+            outputRate: NumericString::of($request->string('output_rate')->toString()),
+            cachedInputRate: $request->filled('cached_input_rate')
+                ? NumericString::of($request->string('cached_input_rate')->toString())
+                : null,
+            displayName: $row->display_name,
+            actor: $actor,
+        );
+
+        return back()->with('status', 'The new rate is saved. Older usage keeps the rate it was charged at.');
+    }
+
+    public function updateStatus(
+        ChangeAiModelStatusRequest $request,
+        string $model,
+        ChangeAiModelStatus $changeAiModelStatus,
+    ): RedirectResponse {
+        $row = AiModel::query()->find($model);
+
+        abort_if($row === null, 404);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $changeAiModelStatus->handle($actor, $row, $request->boolean('is_active'));
+
+        return back()->with('status', $request->boolean('is_active')
+            ? 'The model is active again.'
+            : 'The model is retired and can no longer be selected.');
+    }
+}

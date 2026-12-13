@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
+use App\Http\Controllers\AdminAiSettingsController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
@@ -394,6 +395,22 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
                 ->name('accounts.markEmailVerified');
             Route::post('/accounts/{account}/reset-sign-in-methods', [AdminAccountsController::class, 'resetSignInMethods'])
                 ->name('accounts.resetSignInMethods');
+        });
+
+        // The AI settings and pricing screen: which model each AI feature
+        // calls, its token bound, and the rate history every call charges
+        // from. Rates are historical, so a change inserts a new row.
+        Route::get('/ai-settings', AdminAiSettingsController::class)->name('aiSettings.index');
+
+        Route::middleware('throttle:admin-writes')->group(function (): void {
+            Route::put('/ai-settings/features/{feature}', [AdminAiSettingsController::class, 'updateFeatureSetting'])
+                ->name('aiSettings.features.update');
+            Route::post('/ai-settings/models', [AdminAiSettingsController::class, 'storeModel'])
+                ->name('aiSettings.models.store');
+            Route::post('/ai-settings/models/{model}/rates', [AdminAiSettingsController::class, 'storeRate'])
+                ->name('aiSettings.models.rates.store');
+            Route::put('/ai-settings/models/{model}/status', [AdminAiSettingsController::class, 'updateStatus'])
+                ->name('aiSettings.models.status.update');
         });
     });
 

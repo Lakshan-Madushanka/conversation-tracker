@@ -46,6 +46,12 @@ it('refuses a verified learner every admin account write route', function (): vo
         $uri = '/'.preg_replace('/\{[^}]+\}/', (string) $target->id, $route->uri());
         $method = strtolower(collect($route->methods())->first(fn (string $method): bool => $method !== 'HEAD') ?? 'post');
 
+        // The walk spends one shared admin-writes budget; forget the attempts
+        // so the throttle never answers before the admin gate does. The key is
+        // the limiter's own by() string, which the middleware hashes with the
+        // limiter name in front of it.
+        clearLimiter('admin-writes', 'admin-writes:'.$learner->getKey().':127.0.0.1');
+
         $this->call($method, $uri, [
             'confirm' => $target->email,
             'current_password' => 'password',

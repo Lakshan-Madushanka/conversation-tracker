@@ -70,6 +70,8 @@ describe('the admin account list link', () => {
 
         expect(sidebar).not.toContain('Accounts');
         expect(more).not.toContain('Accounts');
+        expect(sidebar).not.toContain('AI settings');
+        expect(more).not.toContain('AI settings');
     });
 
     it('is absent when the page names no account', () => {
@@ -77,7 +79,7 @@ describe('the admin account list link', () => {
         expect(labelsFor(useMobileMoreNav, null)).not.toContain('Accounts');
     });
 
-    it('sits just before Settings for an admin on both navigations', () => {
+    it('sits with the AI settings link just before Settings for an admin on both navigations', () => {
         const sidebar = labelsFor(useSidebarNav, { role: 'admin' });
         const more = labelsFor(useMobileMoreNav, { role: 'admin' });
 
@@ -85,8 +87,12 @@ describe('the admin account list link', () => {
         expect(more).toContain('Accounts');
 
         expect(sidebar.indexOf('Accounts')).toBe(
+            sidebar.indexOf('AI settings') - 1,
+        );
+        expect(sidebar.indexOf('AI settings')).toBe(
             sidebar.indexOf('Settings') - 1,
         );
-        expect(more.indexOf('Accounts')).toBe(more.indexOf('Settings') - 1);
+        expect(more.indexOf('Accounts')).toBe(more.indexOf('AI settings') - 1);
+        expect(more.indexOf('AI settings')).toBe(more.indexOf('Settings') - 1);
     });
 });

@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/vue3';
 import {
     BookOpenIcon,
     ChartLineIcon,
+    CpuIcon,
     DatabaseBackupIcon,
     DownloadIcon,
     GraduationCapIcon,
@@ -20,6 +21,7 @@ import {
 } from '@lucide/vue';
 import { home } from '@/routes';
 import { index as adminAccountsIndex } from '@/routes/admin/accounts';
+import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as plansIndex } from '@/routes/plans';
@@ -105,6 +107,13 @@ const adminAccountsNav: NavItem = {
     icon: UsersIcon,
 };
 
+/** The AI model and pricing screen, which is admin-only. */
+const adminAiSettingsNav: NavItem = {
+    label: 'AI settings',
+    href: adminAiSettingsIndex.url(),
+    icon: CpuIcon,
+};
+
 /**
  * Whether the shared page props name an admin.
  *
@@ -137,18 +146,18 @@ export function useSettingsNav(): ComputedRef<NavItem[]> {
     );
 }
 
-/** Puts the account list just before Settings, where it belongs on every nav. */
+/** Puts the admin entries just before Settings, where they belong on every nav. */
 function withAdminAccounts(items: NavItem[]): NavItem[] {
     const settingsPosition = items.findIndex(
         (item) => item.label === 'Settings',
     );
 
     if (settingsPosition === -1) {
-        return [...items, adminAccountsNav];
+        return [...items, adminAccountsNav, adminAiSettingsNav];
     }
 
     const next = [...items];
-    next.splice(settingsPosition, 0, adminAccountsNav);
+    next.splice(settingsPosition, 0, adminAccountsNav, adminAiSettingsNav);
 
     return next;
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Admin;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\SecurityEvent;
 use App\Enums\UserRole;
 use App\Models\AdminAccountAction;
@@ -20,8 +23,10 @@ use Illuminate\Validation\ValidationException;
  * The change takes effect at once: every session and known device is removed
  * and the remember token is rotated, so the account is signed out everywhere.
  */
-final class SuspendAccount
+final readonly class SuspendAccount
 {
+    public function __construct(private RecordAudit $recordAudit) {}
+
     /**
      * @throws ValidationException when the action is not allowed for this account
      */
@@ -66,6 +71,14 @@ final class SuspendAccount
                 'target_email' => $target->email,
                 'action' => 'suspended',
             ]);
+
+            $this->recordAudit->handle(
+                actorType: AuditActorType::Admin,
+                action: AuditAction::AccountSuspended,
+                actor: $actor,
+                subject: $target,
+                newValues: ['suspended_at' => $target->suspended_at?->toIso8601String()],
+            );
 
             DB::afterCommit(fn () => $target->notify(new SecurityNotice(
                 SecurityEvent::AccountSuspended,

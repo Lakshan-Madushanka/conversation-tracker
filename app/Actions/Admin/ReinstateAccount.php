@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Actions\Admin;
 
 use App\Actions\Account\RestoreAccount;
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\SecurityEvent;
 use App\Models\AdminAccountAction;
 use App\Models\User;
@@ -24,6 +27,7 @@ final readonly class ReinstateAccount
 {
     public function __construct(
         private RestoreAccount $restoreAccount,
+        private RecordAudit $recordAudit,
     ) {}
 
     /**
@@ -45,6 +49,14 @@ final readonly class ReinstateAccount
                     'action' => 'reinstated',
                 ]);
 
+                $this->recordAudit->handle(
+                    actorType: AuditActorType::Admin,
+                    action: AuditAction::AccountReinstated,
+                    actor: $actor,
+                    subject: $target,
+                    oldValues: ['suspended_at' => $target->getOriginal('suspended_at')],
+                );
+
                 DB::afterCommit(fn () => $target->notify(new SecurityNotice(
                     SecurityEvent::AccountReinstated,
                 )));
@@ -64,6 +76,14 @@ final readonly class ReinstateAccount
                 'target_email' => $target->email,
                 'action' => 'reinstated_from_deletion',
             ]);
+
+            $this->recordAudit->handle(
+                actorType: AuditActorType::Admin,
+                action: AuditAction::AccountReinstated,
+                actor: $actor,
+                subject: $target,
+                newValues: ['restored_from_deletion' => true],
+            );
 
             // Note: RestoreAccount may send its own notice; but Step 3 says "each action sends exactly one notice..."
             // — be careful not to double-send. But the existing RestoreAccount likely sends AccountRestored notice.

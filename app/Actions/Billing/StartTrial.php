@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Models\User;
 use App\Support\EmailPolicy;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +24,7 @@ final readonly class StartTrial
     public function __construct(
         private AcceptAgreement $agreements,
         private GrantTrialCredits $credits,
+        private RecordAudit $recordAudit,
     ) {}
 
     /**
@@ -44,6 +48,17 @@ final readonly class StartTrial
             $this->agreements->handle($locked, $ipAddress);
 
             $this->credits->handle($locked);
+
+            $this->recordAudit->handle(
+                actorType: AuditActorType::User,
+                action: AuditAction::BillingTrialStarted,
+                actor: $locked,
+                subject: $locked,
+                newValues: [
+                    'trial_ends_at' => $locked->trial_ends_at?->toIso8601String(),
+                    'credits' => (int) config('billing.trial.credits'),
+                ],
+            );
         });
 
         $user->refresh();

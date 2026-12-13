@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Admin;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\SecurityEvent;
 use App\Enums\UserRole;
 use App\Models\AdminAccountAction;
@@ -20,8 +23,10 @@ use Illuminate\Validation\ValidationException;
  * cross-account rules, revokes the target's sessions, records the audit row and
  * notifies the account.
  */
-final class ChangeAccountRole
+final readonly class ChangeAccountRole
 {
+    public function __construct(private RecordAudit $recordAudit) {}
+
     /**
      * @throws ValidationException when the change is not allowed
      */
@@ -55,8 +60,9 @@ final class ChangeAccountRole
             ? SecurityEvent::PromotedToAdmin
             : SecurityEvent::DemotedFromAdmin;
         $actionName = $newRole === UserRole::Admin ? 'role_promoted' : 'role_demoted';
+        $oldRole = $target->role;
 
-        DB::transaction(function () use ($target, $actor, $newRole, $event, $actionName): void {
+        DB::transaction(function () use ($target, $actor, $newRole, $event, $actionName, $oldRole): void {
             $target->forceFill([
                 'role' => $newRole,
                 'remember_token' => Str::random(60),
@@ -71,6 +77,15 @@ final class ChangeAccountRole
                 'target_email' => $target->email,
                 'action' => $actionName,
             ]);
+
+            $this->recordAudit->handle(
+                actorType: AuditActorType::Admin,
+                action: AuditAction::AccountRoleChanged,
+                actor: $actor,
+                subject: $target,
+                oldValues: ['role' => $oldRole->value],
+                newValues: ['role' => $newRole->value],
+            );
 
             DB::afterCommit(fn () => $target->notify(new SecurityNotice($event)));
         });

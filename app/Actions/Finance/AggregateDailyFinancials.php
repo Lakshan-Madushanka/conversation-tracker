@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions\Finance;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
 use App\Enums\Plan;
+use App\Models\AuditLog;
 use App\Models\CreditGrant;
 use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
@@ -44,7 +48,10 @@ use Laravel\Cashier\Subscription;
  */
 final readonly class AggregateDailyFinancials
 {
-    public function __construct(private RevenueAccrual $accrual) {}
+    public function __construct(
+        private RevenueAccrual $accrual,
+        private RecordAudit $recordAudit,
+    ) {}
 
     public function handle(CarbonImmutable $date): void
     {
@@ -57,7 +64,7 @@ final readonly class AggregateDailyFinancials
 
         $this->addTransactions($buckets, $day, $from, $to);
         $this->addUsage($buckets, $from, $to);
-        $this->addCreditMovement($buckets, $from, $to);
+        $expired = $this->addCreditMovement($buckets, $from, $to);
 
         DB::transaction(function () use ($buckets, $day): void {
             DailyFinancial::query()
@@ -86,6 +93,35 @@ final readonly class AggregateDailyFinancials
                 ]);
             }
         });
+
+        if (bccomp(NumericString::of($expired), '0', 6) !== 0) {
+            $this->auditExpiry($day, $expired);
+        }
+    }
+
+    /**
+     * One row per date records natural credit expiry, so a later re-run does
+     * not append a duplicate audit for the same day.
+     */
+    private function auditExpiry(CarbonImmutable $day, string $expired): void
+    {
+        $alreadyAudited = AuditLog::query()
+            ->where('event', AuditAction::CreditExpired->value)
+            ->where('properties->date', $day->toDateString())
+            ->exists();
+
+        if ($alreadyAudited) {
+            return;
+        }
+
+        $this->recordAudit->handle(
+            actorType: AuditActorType::System,
+            action: AuditAction::CreditExpired,
+            newValues: [
+                'date' => $day->toDateString(),
+                'credits' => $expired,
+            ],
+        );
     }
 
     /**
@@ -168,7 +204,7 @@ final readonly class AggregateDailyFinancials
         array &$buckets,
         CarbonImmutable $from,
         CarbonImmutable $to,
-    ): void {
+    ): string {
         $key = $this->key(null, null, null);
         $granted = '0.000000';
         $expired = '0.000000';
@@ -190,12 +226,14 @@ final readonly class AggregateDailyFinancials
             });
 
         if (bccomp($granted, '0', 6) === 0 && bccomp($expired, '0', 6) === 0) {
-            return;
+            return $expired;
         }
 
         $buckets[$key] ??= $this->emptyBucket(null, null, null);
         $buckets[$key]['credits_granted'] = $granted;
         $buckets[$key]['credits_expired'] = $expired;
+
+        return $expired;
     }
 
     private function key(?string $plan, ?string $feature, ?int $aiModelId): string

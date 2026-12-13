@@ -14,6 +14,7 @@ use App\Actions\Finance\RecordRefund;
 use App\Actions\Finance\RecordTopupPayment;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Models\FinancialTransaction;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
 use App\Notifications\PaymentFailed;
@@ -126,8 +127,22 @@ final class StripeWebhookController extends CashierWebhookController
                 ? $payload['data']['object']
                 : [];
 
-            app(RecordInvoicePayment::class)->handle($user, $invoice);
+            $payment = app(RecordInvoicePayment::class)->handle($user, $invoice);
             app(GrantInvoiceCredits::class)->handle($user, $invoice);
+
+            if ($payment instanceof FinancialTransaction
+                && ($invoice['billing_reason'] ?? null) === 'subscription_create') {
+                app(RecordAudit::class)->handle(
+                    actorType: AuditActorType::Stripe,
+                    action: AuditAction::BillingSubscribed,
+                    subject: $user,
+                    newValues: [
+                        'plan' => $payment->plan,
+                        'amount_cents' => $payment->amount_cents,
+                        'invoice_id' => $payment->stripe_ref,
+                    ],
+                );
+            }
         }
 
         return $this->successMethod();

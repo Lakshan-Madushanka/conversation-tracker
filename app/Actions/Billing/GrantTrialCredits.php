@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
 use App\Models\CreditGrant;
 use App\Models\User;
@@ -15,6 +18,8 @@ use App\Models\User;
  */
 final readonly class GrantTrialCredits
 {
+    public function __construct(private RecordAudit $recordAudit) {}
+
     public function handle(User $user): void
     {
         $trialAlreadyFunded = CreditGrant::query()
@@ -26,7 +31,7 @@ final readonly class GrantTrialCredits
             return;
         }
 
-        CreditGrant::query()->forceCreate([
+        $grant = CreditGrant::query()->forceCreate([
             'user_id' => $user->getKey(),
             'type' => CreditGrantType::Trial,
             'credits' => (string) config('billing.trial.credits'),
@@ -37,5 +42,18 @@ final readonly class GrantTrialCredits
                 (int) config('billing.trial.days'),
             ),
         ]);
+
+        $this->recordAudit->handle(
+            actorType: AuditActorType::User,
+            action: AuditAction::CreditGranted,
+            actor: $user,
+            subject: $grant,
+            newValues: [
+                'type' => CreditGrantType::Trial->value,
+                'credits' => $grant->credits,
+                'credit_value' => $grant->credit_value,
+                'expires_at' => $grant->expires_at->toIso8601String(),
+            ],
+        );
     }
 }

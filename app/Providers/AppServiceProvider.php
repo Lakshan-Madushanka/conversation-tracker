@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Listeners\RecordAdminLogin;
 use App\Models\User;
 use App\Support\AuthThrottleKeys;
 use App\Support\BreachListVerifier;
@@ -13,12 +14,14 @@ use App\Support\LearnerDay;
 use App\Support\PasswordPolicy;
 use App\Support\ThrottleFeedback;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Email;
@@ -52,6 +55,8 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimiting();
         $this->configureInertiaExceptions();
+
+        Event::listen(Login::class, RecordAdminLogin::class);
 
         // A breach-list outage must refuse rather than quietly pass, so the
         // framework's forgiving verifier is replaced for the whole app. The

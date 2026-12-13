@@ -23,6 +23,12 @@ enum AuditAction: string
 
     case AiPricingSync = 'ai.pricing.sync';
 
+    case FinanceReconciliation = 'finance.reconciliation.completed';
+
+    case FinanceReconciliationMismatch = 'finance.reconciliation.mismatch';
+
+    case WebhookProcessed = 'webhook.processed';
+
     /** The log the row belongs to. */
     public function channel(): string
     {
@@ -32,6 +38,9 @@ enum AuditAction: string
             self::AiModelActivated,
             self::AiModelRetired,
             self::AiPricingSync => 'admin',
+            self::FinanceReconciliation,
+            self::FinanceReconciliationMismatch => 'finance',
+            self::WebhookProcessed => 'system',
         };
     }
 
@@ -44,6 +53,9 @@ enum AuditAction: string
             self::AiModelActivated => 'AI model activated',
             self::AiModelRetired => 'AI model retired',
             self::AiPricingSync => 'AI pricing synced',
+            self::FinanceReconciliation => 'Stripe reconciliation completed',
+            self::FinanceReconciliationMismatch => 'Stripe reconciliation mismatch',
+            self::WebhookProcessed => 'Stripe webhook processed',
         };
     }
 }

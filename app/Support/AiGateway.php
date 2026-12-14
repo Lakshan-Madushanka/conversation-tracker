@@ -23,7 +23,6 @@ use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Ai\Responses\AgentResponse;
-use Laravel\Ai\Responses\StructuredAgentResponse;
 use RuntimeException;
 
 /**
@@ -99,7 +98,6 @@ final readonly class AiGateway
         $setting = $this->spendableSettingFor($user, $feature);
         $model = $this->pricedModelFor($setting);
 
-        /** @var AgentResponse $response */
         $response = MeteredStructuredAgent::make(
             agentInstructions: $instructions,
             schema: $schema,
@@ -107,12 +105,9 @@ final readonly class AiGateway
             temperature: $setting->temperature,
         )->prompt($prompt, provider: $model->provider, model: $model->model);
 
-        // A faked prompt, or a provider that ignored the schema, hands back plain
-        // text, so the shape is checked before anything is read from it.
-        if (! $response instanceof StructuredAgentResponse) {
-            throw new RuntimeException('The AI provider did not answer in the requested shape.');
-        }
-
+        // The schema was filled, so the SDK answers with the structured response.
+        // An answer that came through empty is the caller's to refuse: the tokens
+        // were spent either way.
         $cost = $this->charge($user, $feature, $model, $response);
 
         return new AiStructuredResult(

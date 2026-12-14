@@ -49,6 +49,14 @@ final class CurrentLearner
         return $id === null ? null : User::query()->find($id);
     }
 
+    /** The signed-in learner, or a loud failure when there is none. */
+    public static function require(): User
+    {
+        return self::user() ?? throw new RuntimeException(
+            'A learner is required here, but nobody is signed in.',
+        );
+    }
+
     /**
      * Run the callback as the given learner, restoring the previous answer
      * afterwards. Used by seeders and tests that act outside a request.

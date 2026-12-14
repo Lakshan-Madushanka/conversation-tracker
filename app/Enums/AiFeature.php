@@ -27,4 +27,16 @@ enum AiFeature: string
             self::FeedbackAutofill => 'Answer feedback',
         };
     }
+
+    /**
+     * Whether an admin can set how many items this feature asks the provider for.
+     *
+     * Only topic suggestion counts items today, and its count is the size of a
+     * paid call, so it belongs to the admin settings rather than the learner's
+     * request.
+     */
+    public function usesTopicCount(): bool
+    {
+        return $this === self::TopicSuggestion;
+    }
 }

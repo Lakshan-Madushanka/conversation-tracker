@@ -12,6 +12,7 @@ import {
     HouseIcon,
     LayersIcon,
     LibraryIcon,
+    ReceiptTextIcon,
     ScrollTextIcon,
     SettingsIcon,
     ShieldCheckIcon,
@@ -38,6 +39,7 @@ import {
 import {
     account as settingsAccount,
     backup as settingsBackup,
+    billing as settingsBilling,
     exportMethod as settingsExport,
     importMethod as settingsImport,
     index as settingsIndex,
@@ -95,6 +97,7 @@ export const settingsNav: NavItem[] = [
     { label: 'Account', href: settingsAccount.url(), icon: UserIcon },
     { label: 'Security', href: settingsSecurity.url(), icon: ShieldCheckIcon },
     { label: 'Preferences', href: settingsIndex.url(), icon: SettingsIcon },
+    { label: 'Billing', href: settingsBilling.url(), icon: ReceiptTextIcon },
     { label: 'Import', href: settingsImport.url(), icon: UploadIcon },
     { label: 'Export', href: settingsExport.url(), icon: DownloadIcon },
 ];

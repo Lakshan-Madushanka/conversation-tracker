@@ -22,6 +22,7 @@ use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
+use App\Http\Controllers\BillingHistoryController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
@@ -353,6 +354,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
         ->name('settings.readAloud.update');
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
+
+    // The learner's own billing and credit history: the balance they hold,
+    // what they were granted, what each AI feature drew and what the ledger
+    // recorded for them.
+    Route::get('/settings/billing', BillingHistoryController::class)->name('settings.billing');
 
     // The export screen and the workbook it hands over. A download is posted, not
     // link-clicked, because a successful one is remembered as this learner's last

@@ -12,6 +12,7 @@ import {
     HouseIcon,
     LayersIcon,
     LibraryIcon,
+    ScrollTextIcon,
     SettingsIcon,
     ShieldCheckIcon,
     SparklesIcon,
@@ -23,6 +24,7 @@ import {
 import { home } from '@/routes';
 import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
+import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
 import { index as adminFinanceIndex } from '@/routes/admin/finance';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
@@ -123,11 +125,19 @@ const adminFinanceNav: NavItem = {
     icon: BanknoteIcon,
 };
 
+/** The append-only audit viewer, which is admin-only. */
+const adminAuditLogNav: NavItem = {
+    label: 'Audit log',
+    href: adminAuditLogIndex.url(),
+    icon: ScrollTextIcon,
+};
+
 /** The admin entries that sit beside the learner's own destinations. */
 const adminNav: NavItem[] = [
     adminAccountsNav,
     adminAiSettingsNav,
     adminFinanceNav,
+    adminAuditLogNav,
 ];
 
 /**

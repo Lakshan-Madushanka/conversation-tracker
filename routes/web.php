@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\AdminAiSettingsController;
+use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminCreditHealthController;
 use App\Http\Controllers\AdminFinanceController;
 use App\Http\Controllers\AdminFinanceExportController;
@@ -436,6 +437,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/finance/credit-health/adjust', [AdminCreditHealthController::class, 'adjust'])
                 ->name('finance.creditHealth.adjust');
         });
+
+        Route::get('/audit-log', AdminAuditLogController::class)->name('auditLog.index');
     });
 
     // Account and security. The confirmation link is signed and short-lived,

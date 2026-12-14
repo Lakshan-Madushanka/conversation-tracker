@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Admin;
 
 use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\AiModel;
 use App\Models\FeatureAiSetting;
@@ -52,10 +53,9 @@ final readonly class ChangeAiModelStatus
 
         $this->recordAudit->handle(
             actorType: AuditActorType::Admin,
-            action: $isActive ? 'ai.model.activated' : 'ai.model.retired',
-            actorId: $actor->getKey(),
-            subjectType: AiModel::class,
-            subjectId: $row->getKey(),
+            action: $isActive ? AuditAction::AiModelActivated : AuditAction::AiModelRetired,
+            actor: $actor,
+            subject: $row,
             oldValues: ['is_active' => ! $isActive],
             newValues: ['is_active' => $isActive],
         );

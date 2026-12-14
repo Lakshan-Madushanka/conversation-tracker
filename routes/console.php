@@ -44,3 +44,21 @@ Schedule::command('billing:notify-trials-ending')
 Schedule::command('ai:sync-pricing')
     ->dailyAt('04:10')
     ->withoutOverlapping();
+
+/*
+ * The nightly finance aggregate. It rebuilds yesterday's report rows from the
+ * money ledger, usage and credit grants, so a late webhook is reflected by a
+ * re-run rather than by editing an aggregate.
+ */
+Schedule::command('finance:aggregate')
+    ->dailyAt('00:20')
+    ->withoutOverlapping();
+
+/*
+ * The daily Stripe reconciliation. It records the fees Stripe charged, checks
+ * the day's income, fees and refunds against the ledger, and alerts the admins
+ * when the two views disagree instead of editing history to fit.
+ */
+Schedule::command('finance:reconcile')
+    ->dailyAt('05:10')
+    ->withoutOverlapping();

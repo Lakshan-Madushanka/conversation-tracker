@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\Plan;
 use App\Models\User;
 use App\Support\StripeBilling;
@@ -21,6 +24,7 @@ final readonly class ChangePlan
 {
     public function __construct(
         private StripeBilling $billing,
+        private RecordAudit $recordAudit,
     ) {}
 
     /**
@@ -61,9 +65,27 @@ final readonly class ChangePlan
 
             $user->forceFill(['pending_plan' => null])->save();
 
+            $this->recordAudit->handle(
+                actorType: AuditActorType::User,
+                action: AuditAction::BillingPlanChanged,
+                actor: $user,
+                subject: $user,
+                oldValues: ['plan' => $current->value],
+                newValues: ['plan' => $plan->value, 'prorated' => true],
+            );
+
             return;
         }
 
         $user->forceFill(['pending_plan' => $plan])->save();
+
+        $this->recordAudit->handle(
+            actorType: AuditActorType::User,
+            action: AuditAction::BillingDowngradeScheduled,
+            actor: $user,
+            subject: $user,
+            oldValues: ['plan' => $current->value],
+            newValues: ['pending_plan' => $plan->value],
+        );
     }
 }

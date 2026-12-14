@@ -19,15 +19,16 @@ class AuditLogFactory extends Factory
     public function definition(): array
     {
         return [
-            'actor_type' => AuditActorType::Admin,
-            'actor_id' => null,
-            'action' => 'test.event',
+            'log_name' => 'admin',
+            'description' => 'Test event',
+            'event' => 'test.event',
             'subject_type' => null,
             'subject_id' => null,
-            'old_values' => null,
-            'new_values' => null,
-            'ip_address' => '127.0.0.1',
-            'user_agent' => 'Pest',
+            'causer_type' => null,
+            'causer_id' => null,
+            'actor_type' => AuditActorType::Admin,
+            'attribute_changes' => null,
+            'properties' => ['ip' => '127.0.0.1', 'user_agent' => 'Pest'],
         ];
     }
 
@@ -35,8 +36,7 @@ class AuditLogFactory extends Factory
     {
         return $this->state(fn (): array => [
             'actor_type' => AuditActorType::System,
-            'ip_address' => null,
-            'user_agent' => null,
+            'properties' => null,
         ]);
     }
 }

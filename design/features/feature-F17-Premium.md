@@ -37,7 +37,7 @@ Two boundaries keep the product honest:
 - **Reporting is hybrid.** Subscription revenue is **accrued across its billing period**; AI cost and Stripe fees are recorded **when incurred**. This gives a truthful daily and monthly margin while still reconciling against Stripe cash movements.
 - **Users see credits only**, not the `platform_charge` split.
 - **Retention is configurable; the default is 7 years.** Financial and audit records are kept for the configured period. The period is a setting that can be changed without a code change, and the default should be confirmed against local law.
-- **The audit log is append-only**, enforced by code and by a database user with no `UPDATE`/`DELETE` rights on the table. Hash chaining is deferred to a later hardening step unless a compliance rule demands it.
+- **The audit log is append-only and built on `spatie/laravel-activitylog`.** The package records each event with a subject, a causer, a stable `event`, old/new `attribute_changes` and extra `properties`; `App\Models\AuditLog` binds it to the existing `audit_logs` table and adds the `actor_type` (`user`, `admin`, `system`, `stripe`) the package cannot express. `RecordAudit` stays the only writer. Model events and a guarded query builder refuse update and delete, and the database user should have no `UPDATE`/`DELETE` rights on the table. The package's `activitylog:clean` command is never scheduled; retention is declared by `billing.retention_years` and pruning remains a deliberate future operation. Hash chaining is deferred to a later hardening step unless a compliance rule demands it.
 - **Roles stay Learner and Admin.** No `auditor` role and no billing role are added now. The finance and audit screens are admin-only and read-protected by policies.
 - **Admin UI is hand-built in Inertia**, reusing the existing shadcn-vue, mobile-first, dark-mode and accessibility patterns.
 - **Avatar stack is swappable.** The avatar is a swappable asset shipped with a recorded licence; **CC0 or CC-BY preferred**, and the chosen GLB's licence must be verified before it is added. TalkingHead (MIT, Three.js), the Web Speech API and in-browser Whisper are the other pieces.
@@ -57,6 +57,7 @@ This section records the remaining assumptions and the decisions taken while the
 
 - `laravel/cashier` for Stripe subscriptions, invoices and generic trials.
 - `laravel/ai` (Laravel AI SDK) with Gemini and OpenAI providers, called only through `AiGateway`.
+- `spatie/laravel-activitylog` (v5) for the append-only audit trail: event logging, subject/causer morphs, old/new attribute changes, per-channel logs and a customisable activity model.
 - The existing authenticated, email-verified learner from [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md).
 - The existing admin area and policies from [Admin account management](feature-Admin%20account%20management.md).
 - The existing Inertia 3 + Vue 3 + shadcn-vue, mobile-first, dark-mode and accessibility conventions, and Wayfinder for typed route helpers.
@@ -183,8 +184,8 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 46. **Income** is subscription and top-up money. Under the hybrid policy, subscription revenue is accrued across its billing period; top-up revenue is recognised when paid. **Outcome** is AI provider cost (Σ `ai_charge`), Stripe fees, refunds and disputes. **Net profit** is income minus outcome. The platform charge is margin, not a cost. Trial AI cost is shown separately as **trial acquisition cost**. Amounts are stored as integer USD cents.
 47. `financial_transactions` is append-only and records `type` (`subscription_payment`, `topup`, `refund`, `dispute`, `stripe_fee`, `manual_adjustment`), `direction` (`income` or `outcome`), `amount_cents`, `currency`, `stripe_ref`, `occurred_at` and `meta`. A unique index on `(type, stripe_ref)` makes webhook retries safe. Rows are written from webhooks.
 48. `daily_financials` is aggregated nightly by `date`, `plan`, `feature` and `ai_model_id`, holding income, AI cost, platform charge, Stripe fees, refunds, credits granted, credits used and credits expired. No transaction row is written per AI call; `usage` already holds that data.
-49. `audit_logs` is append-only and records `actor_type` (`user`, `admin`, `system`, `stripe`), `actor_id`, `action`, `subject_type`, `subject_id`, `old_values`, `new_values`, `ip_address`, `user_agent` and `created_at`. It has no update or delete path in code and, ideally, no `UPDATE`/`DELETE` rights for the database user. A hash chain is deferred.
-50. These events are audited: billing events (subscribe, cancel, resume, swap, downgrade scheduling, trial start), agreement acceptance with version and IP, credit grants, expiries and manual adjustments (a reason is mandatory), admin changes to `feature_ai_settings`, `ai_models` and pricing sync (old and new values), admin logins, financial-report views, data exports and role changes, and processed webhook event IDs.
+49. `audit_logs` is append-only and built on `spatie/laravel-activitylog`. The table uses the package schema — `log_name`, `description`, `subject_type`/`subject_id`, `event`, `causer_type`/`causer_id`, `attribute_changes`, `properties` and timestamps — plus an `actor_type` column (`user`, `admin`, `system`, `stripe`) for actors that are not accounts. `App\Models\AuditLog` is the custom activity model and `RecordAudit` is the only writer. No code path updates or deletes a row: model events and a guarded query builder refuse both, and the database user should have no `UPDATE`/`DELETE` rights on the table. The app is not yet in production, so the table is created in its final shape and existing development rows are not backfilled. The package's `activitylog:clean` command is never scheduled; retention follows `billing.retention_years` and pruning is a deliberate future operation. A hash chain is deferred.
+50. These events are audited: billing events (subscribe, cancel, resume, swap, downgrade scheduling, trial start), agreement acceptance with version and IP, credit grants, expiries and manual adjustments (a reason is mandatory), admin changes to `feature_ai_settings`, `ai_models` and pricing sync (old and new values), admin logins, financial-report views, data exports and role changes, and processed webhook event IDs. Each row stores a human label in `description`, the stable dotted action in `event`, and old/new values in `attribute_changes`.
 51. A daily reconciliation job compares `financial_transactions` with Stripe balance transactions (payouts, fees, refunds) and raises an admin alert on any missing or mismatched entry.
 
 ### Admin pages
@@ -248,7 +249,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 5. **Build `AiGateway`.** One service that checks the balance, locks the grants, calls the SDK, records `usage`, deducts credits and clamps the displayed balance. Add the cost calculator as a pure support class so it can be unit-tested.
 6. **Add feature gating.** A premium-access check (subscribed or on generic trial) and policies for Review, Progress and AI Mode. Lock those screens calmly when access has ended. Export stays ungated for portability; only its admin-backup sibling remains admin-only.
 7. **Add admin settings and pricing.** `feature_ai_settings`, selectable priced models, cached settings with invalidation, audit rows for every change, and the `ai:sync-pricing` command with its scheduler entry and failure notification.
-8. **Add finance and audit.** `financial_transactions`, `daily_financials`, `audit_logs`, the nightly aggregation, the daily reconciliation job, and the admin dashboard, margin, credit-health, risk, audit-viewer and CSV screens.
+8. **Add finance and audit.** Install `spatie/laravel-activitylog`, bind it to `App\Models\AuditLog` on the `audit_logs` table with the `actor_type` extension and append-only guards, then add `financial_transactions`, `daily_financials`, the nightly aggregation, the daily reconciliation job, and the admin dashboard, margin, credit-health, risk, audit-viewer and CSV screens.
 9. **Add the user's billing and credit history.** Cashier invoices, top-ups, plan changes, grants, usage by feature and expiry, in the existing Settings patterns.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
 11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
@@ -268,7 +269,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `feature_ai_settings`    | system      | provider/model, `max_tokens` and optional temperature per feature; audited writes |
 | `financial_transactions` | system      | append-only income/outcome rows; unique `(type, stripe_ref)`                      |
 | `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                |
-| `audit_logs`             | system      | append-only actor/action/subject rows; no update or delete path                   |
+| `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path              |
 | processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                           |
 
 ## Implementation Steps
@@ -308,6 +309,7 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 **What it delivers:** Audit logs, transactions, daily aggregates, reconciliation, reports and the learner's history.
 
 - Billing, agreement, credit and admin events each write one audit row with old and new values.
+- Audit rows are `spatie/laravel-activitylog` records on the `audit_logs` table, written only through `RecordAudit`; update and delete are refused in code.
 - `financial_transactions` is append-only and idempotent on `(type, stripe_ref)`.
 - `daily_financials` reflects the nightly aggregate; no per-call transaction row exists.
 - The daily reconciliation flags a missing or mismatched Stripe entry.

@@ -55,12 +55,12 @@ it('saves a feature setting, invalidates the cache and audits the change', funct
         ->and($setting->max_tokens)->toBe(640)
         ->and($setting->temperature)->toBe(0.7);
 
-    $audit = AuditLog::query()->where('action', 'ai.feature_setting.updated')->sole();
+    $audit = AuditLog::query()->where('event', 'ai.feature_setting.updated')->sole();
 
-    expect($audit->actor_id)->toBe($admin->id)
-        ->and($audit->old_values)->toBeNull()
-        ->and($audit->new_values['model'])->toBe('gemini-2.5-flash')
-        ->and($audit->new_values['max_tokens'])->toBe(640);
+    expect($audit->causer_id)->toBe($admin->id)
+        ->and($audit->attribute_changes['old'])->toBe([])
+        ->and($audit->attribute_changes['attributes']['model'])->toBe('gemini-2.5-flash')
+        ->and($audit->attribute_changes['attributes']['max_tokens'])->toBe(640);
 });
 
 it('refuses to point a feature at a model with no active price', function (): void {
@@ -90,7 +90,7 @@ it('adds a priced model once and refuses a duplicate pair', function (): void {
     expect($row->is_active)->toBeTrue()
         ->and($row->input_rate)->toBe('0.10000000');
 
-    expect(AuditLog::query()->where('action', 'ai.model.rate.inserted')->count())->toBe(1);
+    expect(AuditLog::query()->where('event', 'ai.model.rate.inserted')->count())->toBe(1);
 
     $this->actingAs($admin)->post(route('admin.aiSettings.models.store'), [
         'provider' => 'openai',

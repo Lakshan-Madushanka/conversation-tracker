@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\Audit\RecordAudit;
 use App\Actions\Exports\BuildExportFile;
 use App\Actions\Settings\RecordExportSuccess;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\ExportScope;
 use App\Http\Requests\ExportDownloadRequest;
+use App\Models\User;
 use App\Queries\LastExportAt;
 use App\Support\ExportWorkbook;
 use Illuminate\Http\RedirectResponse;
@@ -70,6 +74,7 @@ class ExportController extends Controller
         ExportDownloadRequest $request,
         BuildExportFile $build,
         RecordExportSuccess $record,
+        RecordAudit $recordAudit,
     ): BinaryFileResponse|RedirectResponse {
         try {
             $file = $build->handle(
@@ -88,6 +93,23 @@ class ExportController extends Controller
         // Only a workbook that was really written counts as an export, so the
         // learner's own date moves once the file exists rather than when asked.
         $record->handle();
+
+        $user = $request->user();
+
+        if ($user instanceof User) {
+            $recordAudit->handle(
+                actorType: AuditActorType::User,
+                action: AuditAction::DataExported,
+                actor: $user,
+                subject: $user,
+                newValues: [
+                    'scope' => $request->scope()->value,
+                    'file' => $file['name'],
+                    'include_unfinished' => $request->includeUnfinished(),
+                    'include_archived' => $request->includeArchived(),
+                ],
+            );
+        }
 
         $response = response()
             ->download($file['path'], $file['name'], ['Content-Type' => ExportWorkbook::MEDIA_TYPE])

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Models\User;
 use App\Support\StripeBilling;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +23,7 @@ final readonly class CancelSubscription
 {
     public function __construct(
         private StripeBilling $billing,
+        private RecordAudit $recordAudit,
     ) {}
 
     /**
@@ -38,5 +42,13 @@ final readonly class CancelSubscription
         $this->billing->cancel($user);
 
         $user->forceFill(['pending_plan' => null])->save();
+
+        $this->recordAudit->handle(
+            actorType: AuditActorType::User,
+            action: AuditAction::BillingCancelled,
+            actor: $user,
+            subject: $user,
+            newValues: ['plan' => $user->currentPlan()?->value],
+        );
     }
 }

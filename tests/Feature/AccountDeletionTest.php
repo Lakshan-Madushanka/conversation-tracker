@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\SecurityEvent;
+use App\Models\AuditLog;
 use App\Models\CustomReview;
 use App\Models\CustomReviewAttempt;
 use App\Models\CustomReviewAttemptItem;
 use App\Models\CustomReviewItem;
+use App\Models\FinancialTransaction;
 use App\Models\Notebook;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
@@ -367,6 +369,37 @@ it('purges only accounts whose window has closed, and frees their email', functi
     $reborn = User::factory()->create(['email' => 'due@example.com']);
 
     expect($reborn->email)->toBe('due@example.com');
+});
+
+it('keeps financial and audit rows while removing the person', function (): void {
+    $due = User::factory()->create(['email' => 'spent@example.com']);
+    $due->forceFill(['deletion_requested_at' => now()->subDays(8)])->save();
+
+    $payment = FinancialTransaction::factory()->create([
+        'user_id' => $due->id,
+        'amount_cents' => 1200,
+        'occurred_at' => now(),
+    ]);
+
+    $audit = AuditLog::factory()->create([
+        'causer_type' => User::class,
+        'causer_id' => $due->id,
+    ]);
+
+    $this->artisan('accounts:purge')->assertSuccessful();
+
+    expect(User::query()->whereKey($due->id)->exists())->toBeFalse()
+        ->and(FinancialTransaction::query()->whereKey($payment->id)->exists())->toBeTrue();
+
+    $payment->refresh();
+
+    expect($payment->user_id)->toBeNull()
+        ->and($payment->amount_cents)->toBe(1200);
+
+    $audit->refresh();
+
+    expect($audit->causer_id)->toBe($due->id)
+        ->and($audit->causer)->toBeNull();
 });
 
 it('registers the purge on the daily schedule', function (): void {

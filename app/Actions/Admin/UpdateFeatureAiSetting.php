@@ -7,6 +7,7 @@ namespace App\Actions\Admin;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AiFeature;
 use App\Enums\AiProvider;
+use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\AiModel;
 use App\Models\FeatureAiSetting;
@@ -62,11 +63,10 @@ final readonly class UpdateFeatureAiSetting
 
         $this->recordAudit->handle(
             actorType: AuditActorType::Admin,
-            action: 'ai.feature_setting.updated',
-            actorId: $actor->getKey(),
-            subjectType: FeatureAiSetting::class,
-            subjectId: $setting->getKey(),
-            oldValues: $existing === null ? null : [
+            action: AuditAction::AiFeatureSettingUpdated,
+            actor: $actor,
+            subject: $setting,
+            oldValues: $existing === null ? [] : [
                 'feature' => $existing->feature->value,
                 'provider' => $existing->provider->value,
                 'model' => $existing->model,

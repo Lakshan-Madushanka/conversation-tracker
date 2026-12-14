@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\Audit\RecordAudit;
 use App\Actions\Billing\ApplyPendingPlan;
 use App\Actions\Billing\GrantInvoiceCredits;
 use App\Actions\Billing\GrantTopupCredits;
+use App\Actions\Finance\RecordDispute;
+use App\Actions\Finance\RecordInvoicePayment;
+use App\Actions\Finance\RecordRefund;
+use App\Actions\Finance\RecordTopupPayment;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
+use App\Models\FinancialTransaction;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
 use App\Notifications\PaymentFailed;
@@ -64,6 +72,15 @@ final class StripeWebhookController extends CashierWebhookController
                 'updated_at' => now(),
             ]);
 
+        app(RecordAudit::class)->handle(
+            actorType: AuditActorType::Stripe,
+            action: AuditAction::WebhookProcessed,
+            newValues: [
+                'event_id' => $eventId,
+                'type' => is_string($type) ? $type : null,
+            ],
+        );
+
         return $response;
     }
 
@@ -87,6 +104,7 @@ final class StripeWebhookController extends CashierWebhookController
         $user = $this->billableFor($payload);
 
         if ($user instanceof User) {
+            app(RecordTopupPayment::class)->handle($user, $session);
             app(GrantTopupCredits::class)->handle($user, $session);
         }
 
@@ -109,8 +127,58 @@ final class StripeWebhookController extends CashierWebhookController
                 ? $payload['data']['object']
                 : [];
 
+            $payment = app(RecordInvoicePayment::class)->handle($user, $invoice);
             app(GrantInvoiceCredits::class)->handle($user, $invoice);
+
+            if ($payment instanceof FinancialTransaction
+                && ($invoice['billing_reason'] ?? null) === 'subscription_create') {
+                app(RecordAudit::class)->handle(
+                    actorType: AuditActorType::Stripe,
+                    action: AuditAction::BillingSubscribed,
+                    subject: $user,
+                    newValues: [
+                        'plan' => $payment->plan,
+                        'amount_cents' => $payment->amount_cents,
+                        'invoice_id' => $payment->stripe_ref,
+                    ],
+                );
+            }
         }
+
+        return $this->successMethod();
+    }
+
+    /**
+     * A refund is outcome money the moment Stripe reports it succeeded. The
+     * original payment is found through its intent or charge, so the row keeps
+     * its learner and plan without trusting the refund payload alone.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function handleRefundCreated(array $payload): Response
+    {
+        $refund = is_array($payload['data']['object'] ?? null)
+            ? $payload['data']['object']
+            : [];
+
+        app(RecordRefund::class)->handle($refund);
+
+        return $this->successMethod();
+    }
+
+    /**
+     * A dispute withdraws money while Stripe reviews the case, so it is
+     * recorded as outcome when it opens.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function handleChargeDisputeCreated(array $payload): Response
+    {
+        $dispute = is_array($payload['data']['object'] ?? null)
+            ? $payload['data']['object']
+            : [];
+
+        app(RecordDispute::class)->handle($dispute);
 
         return $this->successMethod();
     }

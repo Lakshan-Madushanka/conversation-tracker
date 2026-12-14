@@ -3,6 +3,12 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\AdminAiSettingsController;
+use App\Http\Controllers\AdminAuditLogController;
+use App\Http\Controllers\AdminCreditHealthController;
+use App\Http\Controllers\AdminFinanceController;
+use App\Http\Controllers\AdminFinanceExportController;
+use App\Http\Controllers\AdminFinanceMarginController;
+use App\Http\Controllers\AdminFinanceRiskController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
@@ -16,6 +22,7 @@ use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
+use App\Http\Controllers\BillingHistoryController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CollectionMarkController;
@@ -348,6 +355,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('settings.readAloud.update');
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
+    // The learner's own billing and credit history: the balance they hold,
+    // what they were granted, what each AI feature drew and what the ledger
+    // recorded for them.
+    Route::get('/settings/billing', BillingHistoryController::class)->name('settings.billing');
+
     // The export screen and the workbook it hands over. A download is posted, not
     // link-clicked, because a successful one is remembered as this learner's last
     // export rather than as a backup of anything wider.
@@ -412,6 +424,27 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::put('/ai-settings/models/{model}/status', [AdminAiSettingsController::class, 'updateStatus'])
                 ->name('aiSettings.models.status.update');
         });
+
+        // Finance and audit. Every screen and download asks its policy on the
+        // server, and opening a report is itself recorded in the trail.
+        Route::get('/finance', AdminFinanceController::class)->name('finance.index');
+        Route::get('/finance/margin', AdminFinanceMarginController::class)
+            ->name('finance.margin');
+        Route::get('/finance/credit-health', AdminCreditHealthController::class)
+            ->name('finance.creditHealth');
+        Route::get('/finance/risk', AdminFinanceRiskController::class)
+            ->name('finance.risk');
+        Route::get('/finance/exports/transactions', [AdminFinanceExportController::class, 'transactions'])
+            ->name('finance.exports.transactions');
+        Route::get('/finance/exports/daily', [AdminFinanceExportController::class, 'daily'])
+            ->name('finance.exports.daily');
+
+        Route::middleware('throttle:admin-writes')->group(function (): void {
+            Route::post('/finance/credit-health/adjust', [AdminCreditHealthController::class, 'adjust'])
+                ->name('finance.creditHealth.adjust');
+        });
+
+        Route::get('/audit-log', AdminAuditLogController::class)->name('auditLog.index');
     });
 
     // Account and security. The confirmation link is signed and short-lived,

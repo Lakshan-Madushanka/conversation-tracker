@@ -74,10 +74,10 @@ it('inserts a new row only when a rate actually changed', function (): void {
         ->and($new->input_rate)->toBe('0.30000000')
         ->and($new->model)->toBe($old->model);
 
-    $audit = AuditLog::query()->where('action', 'ai.pricing.sync')->sole();
+    $audit = AuditLog::query()->where('event', 'ai.pricing.sync')->sole();
 
     expect($audit->actor_type->value)->toBe('system')
-        ->and($audit->new_values['version'])->toBe('test-2');
+        ->and($audit->attribute_changes['attributes']['version'])->toBe('test-2');
 });
 
 it('holds a jump over the guard and tells the admins without applying it', function (): void {

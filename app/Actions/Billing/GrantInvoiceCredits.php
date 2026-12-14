@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
 use App\Enums\Plan;
 use App\Models\CreditGrant;
@@ -32,6 +35,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class GrantInvoiceCredits
 {
+    public function __construct(private RecordAudit $recordAudit) {}
+
     /** @param  array<string, mixed>  $invoice */
     public function handle(User $user, array $invoice): void
     {
@@ -81,7 +86,7 @@ final readonly class GrantInvoiceCredits
         DB::transaction(function () use ($user, $plan, $invoiceId, $periodEnd): void {
             $this->expireAllowance($user);
 
-            CreditGrant::query()->forceCreate([
+            $grant = CreditGrant::query()->forceCreate([
                 'user_id' => $user->getKey(),
                 'type' => CreditGrantType::Plan,
                 'credits' => (string) $plan->credits(),
@@ -90,6 +95,8 @@ final readonly class GrantInvoiceCredits
                 'stripe_ref' => $invoiceId,
                 'expires_at' => $periodEnd,
             ]);
+
+            $this->auditGrant($grant);
         });
     }
 
@@ -125,7 +132,7 @@ final readonly class GrantInvoiceCredits
             return;
         }
 
-        CreditGrant::query()->forceCreate([
+        $grant = CreditGrant::query()->forceCreate([
             'user_id' => $user->getKey(),
             'type' => CreditGrantType::Plan,
             'credits' => (string) $credits,
@@ -134,6 +141,24 @@ final readonly class GrantInvoiceCredits
             'stripe_ref' => $invoiceId,
             'expires_at' => $periodEnd,
         ]);
+
+        $this->auditGrant($grant);
+    }
+
+    private function auditGrant(CreditGrant $grant): void
+    {
+        $this->recordAudit->handle(
+            actorType: AuditActorType::Stripe,
+            action: AuditAction::CreditGranted,
+            subject: $grant,
+            newValues: [
+                'type' => CreditGrantType::Plan->value,
+                'credits' => $grant->credits,
+                'credit_value' => $grant->credit_value,
+                'stripe_ref' => $grant->stripe_ref,
+                'expires_at' => $grant->expires_at->toIso8601String(),
+            ],
+        );
     }
 
     /**

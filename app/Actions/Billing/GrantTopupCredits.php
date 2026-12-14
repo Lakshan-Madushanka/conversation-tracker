@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
+use App\Actions\Audit\RecordAudit;
+use App\Enums\AuditAction;
+use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
 use App\Models\CreditGrant;
 use App\Models\User;
@@ -21,6 +24,8 @@ use Carbon\CarbonImmutable;
  */
 final readonly class GrantTopupCredits
 {
+    public function __construct(private RecordAudit $recordAudit) {}
+
     /** @param  array<string, mixed>  $session */
     public function handle(User $user, array $session): void
     {
@@ -43,7 +48,7 @@ final readonly class GrantTopupCredits
 
         $credits = (string) config('billing.topup.credits');
 
-        CreditGrant::query()->forceCreate([
+        $grant = CreditGrant::query()->forceCreate([
             'user_id' => $user->getKey(),
             'type' => CreditGrantType::Topup,
             'credits' => $credits,
@@ -52,6 +57,19 @@ final readonly class GrantTopupCredits
             'stripe_ref' => $sessionId,
             'expires_at' => $this->periodEnd($user),
         ]);
+
+        $this->recordAudit->handle(
+            actorType: AuditActorType::Stripe,
+            action: AuditAction::CreditGranted,
+            subject: $grant,
+            newValues: [
+                'type' => CreditGrantType::Topup->value,
+                'credits' => $grant->credits,
+                'credit_value' => $grant->credit_value,
+                'stripe_ref' => $sessionId,
+                'expires_at' => $grant->expires_at->toIso8601String(),
+            ],
+        );
     }
 
     /**

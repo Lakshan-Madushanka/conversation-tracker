@@ -285,6 +285,38 @@ Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs 
 - **Configured pair has no active `ai_models` row**: the gateway refuses the call ("The configured AI model has no active price.") — nothing is charged.
 - **Missing provider key for the active model row**: the provider request fails, the exception propagates, and no usage row is written. The learner keeps their credits.
 
+## Finance reporting
+
+The finance screens report on money and AI cost from the local ledgers, not from a live Stripe call. Every amount is integer USD cents; credits are decimal strings kept apart from money so no float is ever involved. There is no environment variable and no switch for this feature.
+
+- `financial_transactions` is the append-only money ledger: subscription payments, top-ups, refunds, disputes, Stripe fees and manual adjustments. Rows are written by the Stripe webhook and the reconciliation run; a unique `(type, stripe_ref)` stops a replayed event from counting a payment twice. Learners never see this table directly.
+- `usage` and `credit_grants` hold what an AI call cost and what credits moved, so the report can separate paid use from trial use.
+- Two commands keep the report current. Both are registered in `routes/console.php` and must run from the server's cron (`php artisan schedule:run` every minute):
+    - `php artisan finance:aggregate` runs daily at 00:20. It rebuilds the report rows for the chosen date (yesterday by default) from the ledger, usage and grants. A late webhook is picked up by re-running the date, never by editing an aggregate.
+    - `php artisan finance:reconcile` runs daily at 05:10. It asks Stripe for the day's balance transactions, records the fees Stripe charged, and compares the day's income, fees and refunds with the ledger. A mismatch notifies every admin through `ReconciliationAlert`; it does not rewrite history.
+- Pass `--date=YYYY-MM-DD` when back-filling after an outage: `php artisan finance:aggregate --date=2026-12-01` and `php artisan finance:reconcile --date=2026-12-01`.
+- The admin screens read the aggregate: `/admin/finance` (income, outcome, net, the trend and subscriptions), `/admin/finance/margin` (plan, feature, model and provider margin), `/admin/finance/credit-health` (granted, drawn, expired, live balance, top-up revenue and the manual adjustment form) and `/admin/finance/risk` (negative-margin learners and use spikes). The transaction and daily statement can be downloaded as CSV from the same area. Each view and download is written to the audit log.
+- A learner sees only their own credits and payments at `/settings/billing`. Another learner's grants, use and payments never appear.
+- A manual adjustment needs a learner email, a non-zero signed credit amount and a reason. It writes a `CreditGrant` of type `adjustment` and an audit row; nothing is edited in place.
+
+### Behaviour when configuration is missing
+
+- **Missing or wrong Stripe key**: reconciliation cannot read Stripe. It logs the failure and alerts the admins; the report keeps the last figures it had. Fix the key and re-run the date.
+- **Aggregate not yet run for a day**: the screen reads zero for that day rather than inventing a figure from the raw tables. Run `finance:aggregate` for the date.
+- **No AI rates configured**: AI cost reads zero and the margin looks better than it is. Configure the rates under **Admin → AI settings**.
+
+## Audit log
+
+The append-only audit trail is built on `spatie/laravel-activitylog`. It needs no credentials, no worker and no queue: rows are written in the same transaction as the action they describe.
+
+- `config/activitylog.php` points `activity_model` at `App\Models\AuditLog`, which stores rows on the existing `audit_logs` table and adds the `actor_type` (`user`, `admin`, `system`, `stripe`) the package cannot express.
+- Every row is written through `App\Actions\Audit\RecordAudit`. The model and a guarded query builder refuse update and delete, so a row is append-only in code.
+- The trail records billing and subscription events, agreement acceptance, credit grants, expiry and manual adjustment (with the reason), admin settings, model and pricing changes, admin sign-ins, finance report views, CSV exports, role changes and processed webhook IDs.
+- Deleting an account removes the person, not the money or the trail. `financial_transactions` keeps its row and nulls `user_id`; credit grants and usage are removed with the account; audit rows keep their causer id but resolve to no name, because the trail is never rewritten. The financial and audit rows are retained for `billing.retention_years` (seven years).
+- The package's `activitylog:clean` command is **not scheduled**. `clean_after_days` is `2555` (seven years) to mirror `billing.retention_years`, so a deliberate manual prune cannot quietly use the package's one-year default. Pruning stays a deliberate operation, not a cron job.
+- There is no environment variable for this feature and no switch to turn logging off. A missing audit row is treated as a bug.
+- In production, give the app's database user no `UPDATE` or `DELETE` rights on `audit_logs`. The code guards stop Eloquent writes; only database privileges stop raw SQL.
+
 ## Keeping this file current
 
 When an implementation adds or changes a service, credential, dashboard setting or other configuration that the app needs to function, update this file in the same change. Include the new environment variables, where to get them, how to test locally, and what happens when they are missing. Add the variable to `.env.example` too.

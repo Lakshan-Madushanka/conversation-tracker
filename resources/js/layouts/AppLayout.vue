@@ -6,12 +6,16 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useAvatarPreferenceSync } from '@/composables/useAvatarPreferenceSync';
 import { useReadAloudPreferenceSync } from '@/composables/useReadAloudPreferenceSync';
 import { useSidebar } from '@/composables/useSidebar';
 import { bottomNavHiddenKey } from '@/lib/layout';
 
 /** Keep every screen on the voice and speed the server remembered. */
 useReadAloudPreferenceSync();
+
+/** And on the avatar the learner picked, or the installation default. */
+useAvatarPreferenceSync();
 
 /** Pages can ask the bottom navigation to step aside for a moment. */
 const bottomNavHidden = ref(false);

@@ -40,18 +40,18 @@ Two boundaries keep the product honest:
 - **The audit log is append-only and built on `spatie/laravel-activitylog`.** The package records each event with a subject, a causer, a stable `event`, old/new `attribute_changes` and extra `properties`; `App\Models\AuditLog` binds it to the existing `audit_logs` table and adds the `actor_type` (`user`, `admin`, `system`, `stripe`) the package cannot express. `RecordAudit` stays the only writer. Model events and a guarded query builder refuse update and delete, and the database user should have no `UPDATE`/`DELETE` rights on the table. The package's `activitylog:clean` command is never scheduled; retention is declared by `billing.retention_years` and pruning remains a deliberate future operation. Hash chaining is deferred to a later hardening step unless a compliance rule demands it.
 - **Roles stay Learner and Admin.** No `auditor` role and no billing role are added now. The finance and audit screens are admin-only and read-protected by policies.
 - **Admin UI is hand-built in Inertia**, reusing the existing shadcn-vue, mobile-first, dark-mode and accessibility patterns.
-- **Avatar stack is swappable.** The avatar is a swappable asset shipped with a recorded licence; **CC0 or CC-BY preferred**, and the chosen GLB's licence must be verified before it is added. TalkingHead (MIT, Three.js), the Web Speech API and in-browser Whisper are the other pieces.
+- **Avatar stack is swappable.** The avatar is a swappable asset shipped with a recorded licence; **CC0 or CC-BY preferred**, and each GLB's licence is verified before it is added. Two styles ship — `human` and a full-body `anime` — so a learner's pick and the admin's installation default are both stored. TalkingHead (MIT, Three.js), the Web Speech API and in-browser Whisper are the other pieces.
 
 ### Assumptions and resolved points
 
-This section records the remaining assumptions and the decisions taken while they were open. The decisions below are settled; the tax, Stripe and avatar items are still to confirm.
+This section records the remaining assumptions and the decisions taken while they were open. The decisions below are settled; the tax and Stripe items are still to confirm.
 
 - **Tax/VAT is out of scope for this version.** It is the first thing to decide before selling in a real jurisdiction; Stripe Tax may matter.
 - **Data export is not gated (decided).** Gating a learner's own export would conflict with a data-portability right, so the per-learner export in [F7](feature-F7-Export%20and%20backup.md) stays available to every learner, with or without Premium. Confirm the exact form it must take in the target jurisdiction.
 - **Free learners lose Review and Progress.** They keep recording, notebooks, Library, Collections, export, recent sessions and the quick-start button on Home; the streak and activity chart are Premium. The app is not yet in production, so there are no existing free learners to notify or grandfather; the gates apply from launch.
 - **Retention is configurable; the default is 7 years.** It is a setting, not a hard-coded value; confirm the default with local law and change it without a code change.
 - **The Stripe products, prices and webhook endpoints** still have to be created in the Stripe dashboard and mapped to the plan configuration.
-- **The chosen avatar GLB and its licence** still have to be verified.
+- **The avatar GLBs and their licences are settled (decided).** Both ship as CC0: the MPFB example avatar published with TalkingHead for `human`, and a VRoid Studio alpha sample model — released into the public domain by the VRoid Project and converted with Blender, the Blender VRM extension and TalkingHead's own scripts — for `anime`. Each provenance, and the tool that touched it, is recorded in `public/models/avatar/LICENSE.txt`. Conversion tooling is a build-time concern only: nothing beyond the GLB is needed on a server.
 
 ### Dependencies
 
@@ -168,7 +168,7 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 
 ### AI Mode technology
 
-39. **Avatar:** TalkingHead (MIT, Three.js) with a **swappable GLB avatar** that has ARKit and Oculus viseme blendshapes. The chosen asset ships with a recorded licence (CC0 or CC-BY preferred); its licence is verified before it is added.
+39. **Avatar:** TalkingHead (MIT, Three.js) with a **swappable GLB avatar** that has ARKit and Oculus viseme blendshapes. Each asset ships with a recorded licence (CC0 or CC-BY preferred); its licence is verified before it is added. Two styles are offered — `human` and a full-body `anime` — and each carries its own camera framing, because TalkingHead places the camera from fixed offsets rather than the model's bounds. The learner's pick is a per-account preference, and an admin sets the style an account without a pick starts from; that admin change is audited, and a stored value the app no longer offers falls back to that default rather than to a hard-coded style.
 40. **Text to speech:** the browser Web Speech API (`speechSynthesis`) with `boundary` events, which is free. Because `boundary` events are inconsistent across browsers and voices, include a **fallback that estimates word timing** from character count and speech rate. Prefer local voices. `speechSynthesis` exposes no audio stream, so visemes are driven from text and timing, not from audio. **Build a small prototype first**, because this is the riskiest piece.
 41. **Speech to text:** in-browser Whisper through `transformers.js`, English-only `tiny.en` or `base.en`, running in a Web Worker. It costs no credits. Show download progress and handle microphone-permission denial clearly.
 42. The avatar and Whisper components are **lazy-loaded** for premium learners in AI Mode only, so the free app never pays their download cost.
@@ -323,6 +323,8 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - The avatar speaks a fixed sentence with lip-sync and facial expressions.
 - Word highlighting follows `boundary` events where available and the character-count/rate fallback where they are not.
 - The prototype records which browsers and voices behave which way before AI Mode depends on it.
+- Two styles are available — `human` and a full-body `anime` — and the prototype switches between them, since each needs its own camera framing and stage shape.
+- The style is a stored preference: the learner chooses in Settings, and an admin sets the installation default from the AI settings screen.
 
 ### Phase 6: AI Mode
 
@@ -356,7 +358,6 @@ Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from t
 3. **Retention value.** The retention period is a configurable setting whose default is 7 years; confirm that default against local law.
 4. **Auditor role and hash chaining.** Both are deferred; revisit only if a real person or a compliance rule needs them.
 5. **Stripe products, prices and webhook endpoints.** To be created and mapped to the plan configuration.
-6. **The chosen avatar GLB and its licence.** Verify before shipping the asset.
 
 ## Related document updates
 

@@ -97,7 +97,7 @@ The free app never depends on Premium to work. A learner who never subscribes ke
 | **AI Mode**             | Suggest a topic, run an AI role-play with a speaking avatar, answer by typing or speaking, and auto-fill feedback. **Premium only.**                      |
 | **Admin · Accounts**    | Find an account and change its role, lock or unlock it, and clear what stops a learner signing in — never their study content.                            |
 | **Admin · Finance**     | Income, outcome, profit, margin, credit health, risk list, reconciliation and CSV export. **Admin only.**                                                 |
-| **Admin · AI settings** | Choose the model per feature, set max_tokens, edit rates and review the daily pricing sync. **Admin only.**                                               |
+| **Admin · AI settings** | Choose the model per feature, set max_tokens, edit rates, review the daily pricing sync and set the default avatar. **Admin only.**                       |
 | **Admin · Audit log**   | Filter the append-only audit log by actor, action, subject and date. **Admin only.**                                                                      |
 
 ## 7. Experience Principles
@@ -196,7 +196,7 @@ The **Premium** tier is healthy if, in addition:
 - **Credits:** an append-only ledger, with trial/plan grants drawn before top-ups, earliest expiry first. Cost is `ai_charge + 60% platform charge` (configurable), converted to credits by the plan's credit value. Overshoot is allowed, the true cost is recorded, and the displayed balance clamps at 0. `max_tokens` bounds every call, and only AI locks at zero credits.
 - **AI:** every paid call passes through one `AiGateway` that checks the balance, calls the provider, records usage and deducts credits. No feature calls the AI SDK directly. Model choice is admin-configurable per feature, with historical rates in `ai_models` and a daily `ai:sync-pricing` job that never silently overwrites a rate.
 - **AI Mode:** topic suggestion plus an AI role-play; each question is generated without repeats, spoken by an avatar with word highlighting, answered by typing or speaking, and auto-filled as structured text. Filled fields lock until an explicit unlock warning. Audio stays in the browser; only text is stored.
-- **Avatar stack:** TalkingHead (MIT, Three.js) with a **swappable GLB avatar carrying a recorded licence (CC0 or CC-BY preferred; verify the chosen GLB)**; browser `speechSynthesis` with a timing fallback; in-browser Whisper via `transformers.js`. The avatar path is prototyped before AI Mode depends on it.
+- **Avatar stack:** TalkingHead (MIT, Three.js) with **swappable GLB avatars carrying a recorded licence (CC0 or CC-BY preferred; each GLB is verified before it ships)**. Two CC0 styles ship — a human and a full-body anime character — and the learner chooses between them, with an admin setting the style an account without a choice starts from. Browser `speechSynthesis` with a timing fallback; in-browser Whisper via `transformers.js`. The avatar path is prototyped before AI Mode depends on it.
 - **Agreement and card data:** the agreement is accepted before trial and checkout and stores version and IP. Card data stays in Stripe Elements or Checkout, including 3-D Secure.
 - **Reporting:** subscription revenue is **accrued across its billing period**; AI cost and Stripe fees are recorded when incurred. Amounts are integer USD cents. Stripe webhooks are idempotent, credits are granted on `invoice.paid`, and a daily job reconciles against Stripe balance transactions.
 - **Audit and access:** roles stay **Learner and Admin** (no auditor role now). **Retention is a configurable setting whose default is 7 years**; the operator can change it without a code change. The audit log is append-only, enforced by code and restricted database privileges; hash chaining is deferred. Deleting a user anonymizes the link and keeps the financial rows.
@@ -210,4 +210,3 @@ The **Premium** tier is healthy if, in addition:
 4. Should the app work without an internet connection?
 5. If the learner pastes raw markdown symbols as plain text, should the app convert them into formatting?
 6. **Tax/VAT:** how is it handled before selling in a real jurisdiction, and is Stripe Tax the right tool?
-7. **Avatar licence:** which GLB ships, and under which licence (CC0, CC-BY, or other)?

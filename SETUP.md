@@ -317,6 +317,28 @@ The append-only audit trail is built on `spatie/laravel-activitylog`. It needs n
 - There is no environment variable for this feature and no switch to turn logging off. A missing audit row is treated as a bug.
 - In production, give the app's database user no `UPDATE` or `DELETE` rights on `audit_logs`. The code guards stop Eloquent writes; only database privileges stop raw SQL.
 
+## Developer sign-in
+
+A local shortcut past the sign-in form. The login page shows a **Developer sign in** dropdown with one entry per role in `App\Enums\UserRole`. Choosing a role signs in the first account that holds it; when no account does, one is created through the user factory, already email-verified, with that role.
+
+- Built on `spatie/laravel-login-link`, installed as a development dependency. Production installs (`composer install --no-dev`) leave it out.
+- `config/login-link.php` allows the endpoint only when `APP_ENV=local`, and only from the hosts `localhost`, `127.0.0.1` or a `*.test` Laragon host. Any other environment or host answers 404.
+- `App\Http\Controllers\Auth\DevLoginLinkController` narrows the package further: a role outside the enum is refused with 422, and the session is regenerated once the sign-in succeeds.
+- The panel appears only when `AuthenticatedSessionController@create` passes the `dev_login` prop, which it does only in the local environment.
+
+### Test locally
+
+1. Install development dependencies with `composer install`.
+2. Serve the app with `APP_ENV=local` (`php artisan serve` or your Laragon `.test` address).
+3. Open `/login` and pick a role under **Developer sign in**. You land on the home page, signed in.
+
+### Behaviour when configuration is missing
+
+- **Not local, or not an allowed host**: the endpoint answers 404 and the login page shows no panel.
+- **Package missing** (`composer install --no-dev`): the endpoint does not exist. Run a normal `composer install` to develop.
+- **No account with the chosen role**: one is created and signed in. Remove throwaway accounts when they get in the way.
+- **No environment variables**: the feature reads `APP_ENV` and the shared `APP_URL` only, so `.env.example` and the table above are unchanged.
+
 ## Keeping this file current
 
 When an implementation adds or changes a service, credential, dashboard setting or other configuration that the app needs to function, update this file in the same change. Include the new environment variables, where to get them, how to test locally, and what happens when they are missing. Add the variable to `.env.example` too.

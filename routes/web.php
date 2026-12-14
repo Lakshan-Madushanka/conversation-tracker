@@ -11,6 +11,7 @@ use App\Http\Controllers\AdminFinanceExportController;
 use App\Http\Controllers\AdminFinanceMarginController;
 use App\Http\Controllers\AdminFinanceRiskController;
 use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\AiModeController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -324,6 +325,29 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('/review/{review}/results', [ReviewController::class, 'results'])->name('review.results');
 
         Route::get('/progress', ProgressController::class)->name('progress.index');
+
+        // AI Mode. Each call is metered, so the gateway refuses before a token is
+        // asked for when access has ended or credits are gone; the throttle keeps a
+        // stuck button from spending a balance. Answers are text only — speech is
+        // transcribed in the browser and its audio is never sent.
+        Route::post('/ai/topics', [AiModeController::class, 'topics'])
+            ->middleware('throttle:ai-mode')
+            ->name('ai.topics');
+        Route::post('/ai/role-play', [AiModeController::class, 'question'])
+            ->middleware('throttle:ai-mode')
+            ->name('ai.rolePlay');
+        Route::post('/ai/autofill', [AiModeController::class, 'autofill'])
+            ->middleware('throttle:ai-mode')
+            ->name('ai.autofill');
+
+        // The lock lives on the saved question, so it travels the session it belongs
+        // to. Neither call costs credits: they only record what the AI already wrote.
+        Route::post('/sessions/{session}/ai/lock', [AiModeController::class, 'lock'])
+            ->middleware('throttle:ai-mode')
+            ->name('ai.lock');
+        Route::post('/sessions/{session}/ai/unlock', [AiModeController::class, 'unlock'])
+            ->middleware('throttle:ai-mode')
+            ->name('ai.unlock');
     });
 
     // Plans, the agreement and subscription changes. These stay open to a

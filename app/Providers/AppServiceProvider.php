@@ -197,6 +197,16 @@ class AppServiceProvider extends ServiceProvider
                 ->by('agreement:'.AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
                 ->response(ThrottleFeedback::respond(...)),
         );
+
+        // Every AI Mode call is a paid provider call, and one role-play turn is two
+        // of them: the question and its feedback. The budget is keyed by the account
+        // so a borrowed session cannot spend another learner's credits.
+        RateLimiter::for(
+            'ai-mode',
+            fn (Request $request): Limit => Limit::perMinute(20)
+                ->by('ai-mode:'.AuthThrottleKeys::accountOrIp($this->user($request), $request->ip()))
+                ->response(ThrottleFeedback::respond(...)),
+        );
     }
 
     private function user(Request $request): ?User

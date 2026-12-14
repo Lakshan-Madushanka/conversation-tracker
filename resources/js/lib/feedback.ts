@@ -200,6 +200,8 @@ export function toQuestionForm(
         answer_html: question.answer_html,
         feedback_html: question.feedback_html,
         feedback: normalizeFeedback(question.feedback),
+        serverId: question.id,
+        aiLocked: question.ai_locked === true,
     };
 }
 

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Auth\AttemptSignIn;
 use App\Actions\Auth\BeginTwoFactorChallenge;
 use App\Actions\Auth\CompleteSignIn;
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Support\KnownDeviceCookie;
@@ -31,7 +32,33 @@ class AuthenticatedSessionController extends Controller
     {
         return Inertia::render('auth/Login', [
             'status' => session('status'),
+            'dev_login' => $this->devLogin(),
         ]);
+    }
+
+    /**
+     * The local-only developer panel: where to post the role, and the roles
+     * the account enum offers. The route comes from the dev dependency, so it
+     * is resolved only in the local branch where that dependency is installed.
+     *
+     * @return array{login_url: string, roles: list<array{value: string, label: string}>}|null
+     */
+    private function devLogin(): ?array
+    {
+        if (! app()->environment('local')) {
+            return null;
+        }
+
+        return [
+            'login_url' => route('loginLinkLogin'),
+            'roles' => array_map(
+                fn (UserRole $role): array => [
+                    'value' => $role->value,
+                    'label' => $role->label(),
+                ],
+                UserRole::cases(),
+            ),
+        ];
     }
 
     /**

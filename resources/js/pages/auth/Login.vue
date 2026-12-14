@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthErrors from '@/components/AuthErrors.vue';
 import AuthFieldError from '@/components/AuthFieldError.vue';
+import DevSignInPanel from '@/components/DevSignInPanel.vue';
 import SocialSignInButtons from '@/components/SocialSignInButtons.vue';
 import ThrottleCountdown from '@/components/ThrottleCountdown.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
@@ -15,12 +16,18 @@ import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { register } from '@/routes';
 import { store as loginStore } from '@/routes/login';
 import { request as passwordRequest } from '@/routes/password';
+import type { UserRole } from '@/types';
 
 defineOptions({ layout: AuthLayout });
 
 defineProps<{
     /** The result of a redirect, such as a completed password reset. */
     status?: string | null;
+    /** The local-only developer panel; null outside local development. */
+    dev_login: {
+        login_url: string;
+        roles: Array<{ value: UserRole; label: string }>;
+    } | null;
 }>();
 
 const turnstileSiteKey = usePage().props.turnstile.site_key;
@@ -135,6 +142,12 @@ function submit(): void {
     </form>
 
     <SocialSignInButtons class="mt-6" />
+
+    <DevSignInPanel
+        v-if="dev_login"
+        :login-url="dev_login.login_url"
+        :roles="dev_login.roles"
+    />
 
     <p class="mt-6 text-center text-sm text-muted-foreground">
         New here?

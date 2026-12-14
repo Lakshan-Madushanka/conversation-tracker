@@ -1,9 +1,12 @@
-import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import { emptyFeedbackValues, feedbackBoxes } from '@/lib/feedback';
 import { setRecorder, type RecordingHandlers } from '@/lib/recording';
+import { setSpeech, type SpeechRequest } from '@/lib/speech';
 import { newVocabularyEntry } from '@/lib/vocabulary';
 
 /** The card asks for the microphone only through this double. */
@@ -174,5 +177,135 @@ describe('recording an answer', () => {
             ),
         ).toEqual([]);
         expect(fetchSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe('a spoken answer', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('only reaches for the model when the page is in AI Mode', () => {
+        const plain = mountCard();
+        const offered = mount(QuestionCard, {
+            attachTo: document.body,
+            props: {
+                number: 1,
+                uid: 'q1',
+                questionHtml: '',
+                answerHtml: '',
+                feedbackHtml: '',
+                feedback: emptyFeedbackValues(),
+                canTranscribe: true,
+            },
+        });
+
+        expect(
+            plain
+                .findAllComponents(AnswerRecorder)
+                .some((recorder) => recorder.props('canTranscribe') === true),
+        ).toBe(false);
+        expect(
+            offered
+                .findAllComponents(AnswerRecorder)
+                .some((recorder) => recorder.props('canTranscribe') === true),
+        ).toBe(true);
+    });
+
+    it('keeps the words beside what was already typed', async () => {
+        const wrapper = mount(QuestionCard, {
+            attachTo: document.body,
+            props: {
+                number: 1,
+                uid: 'q1',
+                questionHtml: '',
+                answerHtml: '<p>I went to the market.</p>',
+                feedbackHtml: '',
+                feedback: emptyFeedbackValues(),
+                canTranscribe: true,
+            },
+        });
+
+        wrapper
+            .getComponent(AnswerRecorder)
+            .vm.$emit('transcript', 'They had no lemons.');
+        await nextTick();
+
+        expect(wrapper.emitted('update:answerHtml')?.at(-1)).toEqual([
+            '<p>I went to the market.</p><p>They had no lemons.</p>',
+        ]);
+    });
+
+    it('escapes what the model returned before it is kept', async () => {
+        const wrapper = mount(QuestionCard, {
+            attachTo: document.body,
+            props: {
+                number: 1,
+                uid: 'q1',
+                questionHtml: '',
+                answerHtml: '',
+                feedbackHtml: '',
+                feedback: emptyFeedbackValues(),
+                canTranscribe: true,
+            },
+        });
+
+        const recorder = wrapper
+            .findAllComponents(AnswerRecorder)
+            .find(() => true)!;
+
+        recorder.vm.$emit('transcript', '<img src=x onerror=alert(1)>');
+        await nextTick();
+
+        const [html] = wrapper.emitted('update:answerHtml')?.at(-1) ?? [];
+
+        expect(html).not.toContain('<img');
+        expect(html).toContain('&lt;img');
+    });
+});
+
+describe('reading the answer back', () => {
+    afterEach(() => {
+        setSpeech(null);
+        document.body.innerHTML = '';
+    });
+
+    it('speaks this card’s answer from the button beside its own field', async () => {
+        const spoken: SpeechRequest[] = [];
+
+        setSpeech({
+            isSupported: () => true,
+            supportsWordBoundaries: () => true,
+            voices: () => [
+                {
+                    id: 'en-gb',
+                    name: 'English (UK)',
+                    lang: 'en-GB',
+                    local: true,
+                    default: true,
+                },
+            ],
+            speak: (request: SpeechRequest): void => {
+                spoken.push(request);
+            },
+            pause: (): void => {},
+            resume: (): void => {},
+            stop: (): void => {},
+            subscribe: () => () => {},
+        });
+
+        const wrapper = mountCard();
+
+        // The answer field appears once the editor has mounted, and the button
+        // reads whatever is in it at the moment the learner presses.
+        await nextTick();
+        await flushPromises();
+
+        await wrapper
+            .get('button[aria-label="Read my answer aloud"]')
+            .trigger('click');
+
+        // The words come from the answer on this card, not from another field.
+        expect(spoken.map((part) => part.text)).toEqual(['Answer.']);
     });
 });

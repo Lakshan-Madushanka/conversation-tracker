@@ -51,6 +51,26 @@ export function escapeHtml(text: string): string {
         .replaceAll("'", '&#39;');
 }
 
+/**
+ * Adds words the learner spoke to an answer, as a paragraph of their own.
+ *
+ * What the speech model returns is text, so it is escaped rather than trusted as
+ * markup, and what the learner had already typed is kept above it.
+ */
+export function appendSpokenAnswer(answerHtml: string, words: string): string {
+    const text = words.trim();
+
+    if (text === '') {
+        return answerHtml;
+    }
+
+    const paragraph = `<p>${escapeHtml(text)}</p>`;
+
+    return isRichTextBlank(answerHtml)
+        ? paragraph
+        : `${answerHtml}${paragraph}`;
+}
+
 /** The small formatting the correction column keeps: bold and italic only. */
 const INLINE_MARKS: Record<string, string> = {
     strong: 'strong',

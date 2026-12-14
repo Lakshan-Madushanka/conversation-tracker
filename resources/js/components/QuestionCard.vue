@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AttentionFocus } from '@/lib/attention';
 import { feedbackBoxes } from '@/lib/feedback';
+import { appendSpokenAnswer } from '@/lib/rich-text';
 import type { FeedbackType, FeedbackValue, FeedbackValues } from '@/types';
 
 const props = defineProps<{
@@ -25,6 +26,8 @@ const props = defineProps<{
     feedbackErrors?: Partial<Record<FeedbackType, string>>;
     /** The one row in this question that focus should be moved to. */
     focusTarget?: AttentionFocus | null;
+    /** Whether AI Mode turns a recording of this answer into words on the device. */
+    canTranscribe?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -45,6 +48,15 @@ function focusEntryId(boxType: FeedbackType): string | null {
 /** The answer the learner hears back is the one on this card. */
 function answerTarget(): HTMLElement | null {
     return document.getElementById(`answer-${props.uid}`);
+}
+
+/** Spoken words join the answer; what the learner typed stays above them. */
+function addSpokenWords(words: string): void {
+    if (words.trim() === '') {
+        return;
+    }
+
+    emit('update:answerHtml', appendSpokenAnswer(props.answerHtml, words));
 }
 </script>
 
@@ -125,6 +137,8 @@ function answerTarget(): HTMLElement | null {
                 <AnswerRecorder
                     :label="`Record an answer to question ${props.number}`"
                     :storage-key="`answer-recorder-${props.uid}`"
+                    :can-transcribe="props.canTranscribe"
+                    @transcript="addSpokenWords"
                 />
             </div>
 

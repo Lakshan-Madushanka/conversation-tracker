@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import Create from '@/pages/sessions/Create.vue';
 import { nextRolePlayQuestion } from '@/lib/ai-mode';
 import type {
@@ -20,9 +21,26 @@ import type {
 
 const asked = vi.mocked(nextRolePlayQuestion);
 
+/** How many times the editor gave the on-device model back. */
+let released = 0;
+
 vi.mock('@/lib/ai-mode', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/ai-mode')>()),
     nextRolePlayQuestion: vi.fn(),
+}));
+
+vi.mock('@/lib/stt', () => ({
+    MODEL_DOWNLOAD_HINT_MB: 100,
+    getTranscriber: () => ({
+        isSupported: () => false,
+        transcribe: () => Promise.resolve(''),
+        dispose: (): void => {},
+    }),
+    setTranscriber: (): void => {},
+    releaseTranscriber: (): void => {
+        released += 1;
+    },
+    TranscriptionError: class extends Error {},
 }));
 
 function config(overrides: Partial<AiModeConfig> = {}): AiModeConfig {
@@ -123,6 +141,7 @@ afterEach(() => {
     mounted = undefined;
     document.body.innerHTML = '';
     asked.mockReset();
+    released = 0;
     vi.restoreAllMocks();
 });
 
@@ -210,6 +229,51 @@ describe('the question the tutor asked', () => {
         expect(asked).toHaveBeenCalledWith('Ordering at a restaurant', [
             'What would you like to start with?',
         ]);
+    });
+});
+
+describe('the words taken from a recording', () => {
+    /** Whether any recorder on the page offers to turn a take into words. */
+    function offersWords(): boolean {
+        return (
+            mounted
+                ?.findAllComponents(AnswerRecorder)
+                .some((recorder) => recorder.props('canTranscribe') === true) ??
+            false
+        );
+    }
+
+    it('keeps the on-device model away from a learner outside AI Mode', async () => {
+        await mountCreate({ session: savedSession() });
+
+        expect(offersWords()).toBe(false);
+    });
+
+    it('keeps it for a Premium learner who has run out of credits', async () => {
+        await mountCreate({
+            session: savedSession(),
+            ai: config({ blocker: 'credits_exhausted' }),
+        });
+
+        expect(offersWords()).toBe(true);
+    });
+
+    it('gives up the model when the learner leaves the editor', async () => {
+        const wrapper = await mountCreate({
+            session: savedSession(),
+            ai: config(),
+        });
+
+        // A page unmounted by the test before this one releases in a microtask,
+        // so the count starts from this editor alone.
+        await flushPromises();
+        released = 0;
+
+        wrapper.unmount();
+        mounted = undefined;
+        await flushPromises();
+
+        expect(released).toBe(1);
     });
 });
 

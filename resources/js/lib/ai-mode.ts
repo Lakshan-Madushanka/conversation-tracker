@@ -84,6 +84,18 @@ export function aiOffer(
 }
 
 /**
+ * Whether this learner is in AI Mode at all.
+ *
+ * The on-device speech model costs no credits, so it follows access rather than
+ * balance: a Premium learner who has run out of credits still speaks their answer.
+ * This is also the gate that keeps the Whisper bundle away from a learner outside
+ * AI Mode, since nothing behind it is loaded for them.
+ */
+export function inAiMode(config: AiModeConfig | undefined): boolean {
+    return config !== undefined && config.blocker !== 'premium_required';
+}
+
+/**
  * The body of a refusal, or null when the answer was not the JSON promised — a
  * session that expired mid-edit, for instance, which answers with a page.
  */

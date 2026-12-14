@@ -32,6 +32,17 @@ export function setTranscriber(next: TranscriptionAdapter | null): void {
     adapter = next;
 }
 
+/**
+ * Let go of a model this page loaded, without starting one that never was.
+ *
+ * The editor calls this when the learner leaves: holding a model in memory for a
+ * tab that is no longer answering anything is a cost with no benefit.
+ */
+export function releaseTranscriber(): void {
+    adapter?.dispose();
+    adapter = null;
+}
+
 export { MODEL_DOWNLOAD_HINT_MB, whisperModelId } from './model';
 export { TranscriptionError } from './contract';
 export type {

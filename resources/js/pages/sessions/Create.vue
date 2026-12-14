@@ -67,8 +67,9 @@ import {
     readGuidedLocation,
 } from '@/lib/guided';
 import type { GuidedView } from '@/lib/guided';
-import { aiOffer } from '@/lib/ai-mode';
+import { aiOffer, inAiMode } from '@/lib/ai-mode';
 import {
+    appendSpokenAnswer,
     escapeHtml,
     isRichTextBlank,
     richTextPreview,
@@ -157,6 +158,13 @@ const topic = ref(props.session?.topic.name ?? '');
 const questions = ref<PracticeQuestionForm[]>(initialQuestions());
 
 const rolePlayOffer = computed(() => aiOffer(props.ai, 'role_play_question'));
+
+/**
+ * Whether a recording may be turned into words on this device. Speech costs no
+ * credits, so it follows AI Mode access rather than the balance — and it is the
+ * gate that keeps the Whisper bundle away from every other learner.
+ */
+const spokenAnswers = computed(() => inAiMode(props.ai));
 
 /** The questions already on the cards, so the tutor does not ask one twice. */
 const askedQuestions = computed(() =>
@@ -526,6 +534,19 @@ function confirmRemove(): void {
     }
 
     removeQuestion(index);
+}
+
+/**
+ * The words the model heard join the answer the step is on, so a spoken answer and a
+ * typed one end up as the same saved text.
+ */
+function addSpokenWords(words: string): void {
+    const current = guidedQuestionForm.value;
+    const next = appendSpokenAnswer(current.answer_html, words);
+
+    if (next !== current.answer_html) {
+        current.answer_html = next;
+    }
 }
 
 /**
@@ -1177,6 +1198,14 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     stopGuidedNavigation();
+
+    // The speech model is held for the visit, not for the life of the tab. Only an
+    // editor that is in AI Mode asks for it, so nobody else downloads it here.
+    if (spokenAnswers.value) {
+        void import('@/lib/stt').then(({ releaseTranscriber }) => {
+            releaseTranscriber();
+        });
+    }
 });
 </script>
 
@@ -1317,6 +1346,8 @@ onBeforeUnmount(() => {
                     <AnswerRecorder
                         label="Record an answer to this question"
                         :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
+                        :can-transcribe="spokenAnswers"
+                        @transcript="addSpokenWords"
                     />
                 </template>
 
@@ -1556,6 +1587,7 @@ onBeforeUnmount(() => {
                                     "
                                     :feedback-errors="feedbackErrors(index)"
                                     :focus-target="focusTarget"
+                                    :can-transcribe="spokenAnswers"
                                     @update:feedback="
                                         (type, value) =>
                                             setFeedbackValue(
@@ -1604,6 +1636,7 @@ onBeforeUnmount(() => {
                             "
                             :feedback-errors="feedbackErrors(index)"
                             :focus-target="focusTarget"
+                            :can-transcribe="spokenAnswers"
                             @update:feedback="
                                 (type, value) =>
                                     setFeedbackValue(

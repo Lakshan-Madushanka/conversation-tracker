@@ -3,6 +3,7 @@ import {
     AiModeError,
     aiOffer,
     autofillQuestionFeedback,
+    inAiMode,
     lockQuestion,
     nextRolePlayQuestion,
     suggestTopics,
@@ -92,6 +93,17 @@ describe('what the editor is allowed to offer', () => {
         });
 
         expect(aiOffer(broke, 'feedback_autofill')).toBe('out_of_credits');
+    });
+
+    /**
+     * The on-device model is free to run, so it follows access. This is also what
+     * keeps the Whisper bundle off a learner who is not in AI Mode.
+     */
+    it('keeps the device-side speech with the learner, not with the balance', () => {
+        expect(inAiMode(undefined)).toBe(false);
+        expect(inAiMode(config({ blocker: 'premium_required' }))).toBe(false);
+        expect(inAiMode(config({ blocker: 'credits_exhausted' }))).toBe(true);
+        expect(inAiMode(config())).toBe(true);
     });
 });
 

@@ -20,6 +20,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\AvatarPrototypeController;
 use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\BillingHistoryController;
@@ -286,6 +287,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/notebooks/{notebook}/review', [NotebooksController::class, 'storeReview'])
         ->whereNumber('notebook')
         ->name('notebooks.review.store');
+
+    // The avatar spike renders only in a local checkout. It sits before the
+    // Premium group because it is a development screen, not a Premium feature.
+    Route::get('/dev/avatar', AvatarPrototypeController::class)->name('dev.avatar');
 
     // Review, its exercises and Progress are Premium. Without an active
     // subscription or a running trial the learner is sent to the plans with a

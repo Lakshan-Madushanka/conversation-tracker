@@ -3,6 +3,11 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\AdminAiSettingsController;
+use App\Http\Controllers\AdminCreditHealthController;
+use App\Http\Controllers\AdminFinanceController;
+use App\Http\Controllers\AdminFinanceExportController;
+use App\Http\Controllers\AdminFinanceMarginController;
+use App\Http\Controllers\AdminFinanceRiskController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
@@ -411,6 +416,25 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
                 ->name('aiSettings.models.rates.store');
             Route::put('/ai-settings/models/{model}/status', [AdminAiSettingsController::class, 'updateStatus'])
                 ->name('aiSettings.models.status.update');
+        });
+
+        // Finance and audit. Every screen and download asks its policy on the
+        // server, and opening a report is itself recorded in the trail.
+        Route::get('/finance', AdminFinanceController::class)->name('finance.index');
+        Route::get('/finance/margin', AdminFinanceMarginController::class)
+            ->name('finance.margin');
+        Route::get('/finance/credit-health', AdminCreditHealthController::class)
+            ->name('finance.creditHealth');
+        Route::get('/finance/risk', AdminFinanceRiskController::class)
+            ->name('finance.risk');
+        Route::get('/finance/exports/transactions', [AdminFinanceExportController::class, 'transactions'])
+            ->name('finance.exports.transactions');
+        Route::get('/finance/exports/daily', [AdminFinanceExportController::class, 'daily'])
+            ->name('finance.exports.daily');
+
+        Route::middleware('throttle:admin-writes')->group(function (): void {
+            Route::post('/finance/credit-health/adjust', [AdminCreditHealthController::class, 'adjust'])
+                ->name('finance.creditHealth.adjust');
         });
     });
 

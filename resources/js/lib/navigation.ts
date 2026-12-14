@@ -2,6 +2,7 @@ import type { Component } from 'vue';
 import { computed, type ComputedRef } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import {
+    BanknoteIcon,
     BookOpenIcon,
     ChartLineIcon,
     CpuIcon,
@@ -22,6 +23,7 @@ import {
 import { home } from '@/routes';
 import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
+import { index as adminFinanceIndex } from '@/routes/admin/finance';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as plansIndex } from '@/routes/plans';
@@ -114,6 +116,20 @@ const adminAiSettingsNav: NavItem = {
     icon: CpuIcon,
 };
 
+/** The finance dashboard, which reads the installation's money. */
+const adminFinanceNav: NavItem = {
+    label: 'Finance',
+    href: adminFinanceIndex.url(),
+    icon: BanknoteIcon,
+};
+
+/** The admin entries that sit beside the learner's own destinations. */
+const adminNav: NavItem[] = [
+    adminAccountsNav,
+    adminAiSettingsNav,
+    adminFinanceNav,
+];
+
 /**
  * Whether the shared page props name an admin.
  *
@@ -147,17 +163,17 @@ export function useSettingsNav(): ComputedRef<NavItem[]> {
 }
 
 /** Puts the admin entries just before Settings, where they belong on every nav. */
-function withAdminAccounts(items: NavItem[]): NavItem[] {
+function withAdminEntries(items: NavItem[]): NavItem[] {
     const settingsPosition = items.findIndex(
         (item) => item.label === 'Settings',
     );
 
     if (settingsPosition === -1) {
-        return [...items, adminAccountsNav, adminAiSettingsNav];
+        return [...items, ...adminNav];
     }
 
     const next = [...items];
-    next.splice(settingsPosition, 0, adminAccountsNav, adminAiSettingsNav);
+    next.splice(settingsPosition, 0, ...adminNav);
 
     return next;
 }
@@ -167,7 +183,7 @@ export function useSidebarNav(): ComputedRef<NavItem[]> {
     const isAdmin = useIsAdmin();
 
     return computed(() =>
-        isAdmin.value ? withAdminAccounts(sidebarNav) : sidebarNav,
+        isAdmin.value ? withAdminEntries(sidebarNav) : sidebarNav,
     );
 }
 
@@ -176,7 +192,7 @@ export function useMobileMoreNav(): ComputedRef<NavItem[]> {
     const isAdmin = useIsAdmin();
 
     return computed(() =>
-        isAdmin.value ? withAdminAccounts(mobileMoreNav) : mobileMoreNav,
+        isAdmin.value ? withAdminEntries(mobileMoreNav) : mobileMoreNav,
     );
 }
 

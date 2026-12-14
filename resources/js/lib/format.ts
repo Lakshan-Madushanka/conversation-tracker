@@ -80,3 +80,44 @@ export function shortDate(iso: string): string {
         ...(sameYear ? {} : { year: 'numeric' }),
     }).format(date);
 }
+
+/**
+ * A money amount the reports store as integer cents, shown as currency.
+ * The default currency matches the one billing configures.
+ */
+export function formatCurrency(cents: number, currency = 'usd'): string {
+    return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency.toUpperCase(),
+    }).format(cents / 100);
+}
+
+/**
+ * A credit amount stored as a decimal string, shown with grouping and at most
+ * two decimals. Credits are precision-preserving in the database; the screen
+ * only ever needs a readable number.
+ */
+export function formatCredits(credits: string | number): string {
+    const value =
+        typeof credits === 'number' ? credits : Number.parseFloat(credits);
+
+    if (!Number.isFinite(value)) {
+        return '0';
+    }
+
+    return new Intl.NumberFormat(undefined, {
+        maximumFractionDigits: 2,
+    }).format(value);
+}
+
+/** A fraction such as 0.62 shown as a percentage, or 0 when it is not one. */
+export function formatPercent(fraction: number): string {
+    if (!Number.isFinite(fraction)) {
+        return '0%';
+    }
+
+    return new Intl.NumberFormat(undefined, {
+        style: 'percent',
+        maximumFractionDigits: 1,
+    }).format(fraction);
+}

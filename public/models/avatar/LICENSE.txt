@@ -1,0 +1,18 @@
+MPFB example avatar
+====================
+
+The file mpfb.glb in this directory is the MPFB example avatar published with
+the TalkingHead project:
+
+    https://github.com/met4citizen/TalkingHead/tree/main/avatars
+
+Licence: CC0 1.0 Universal (public domain dedication)
+    https://creativecommons.org/publicdomain/zero/1.0/
+
+The avatar was created with Blender and MPFB, the MakeHuman project's
+Blender add-on. This copy was compressed with glTF-Transform (WebP textures
+and meshopt) to reduce its size from 36.8 MB to 3.84 MB; the blendshape
+targets, including the 14 Oculus visemes and jawOpen, are unchanged.
+
+The app only uses this model in the local avatar prototype. It is never sent
+anywhere, and the browser's own speech synthesis drives the mouth.

@@ -22,8 +22,10 @@ import GuidedStep from '@/components/GuidedStep.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import RolePlayPanel from '@/components/RolePlayPanel.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
 import SaveNotices from '@/components/SaveNotices.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
 import TopicSuggestionControl from '@/components/TopicSuggestionControl.vue';
 import { Separator } from '@/components/ui/separator';
@@ -65,7 +67,13 @@ import {
     readGuidedLocation,
 } from '@/lib/guided';
 import type { GuidedView } from '@/lib/guided';
-import { isRichTextBlank, richTextPreview } from '@/lib/rich-text';
+import { aiOffer } from '@/lib/ai-mode';
+import {
+    escapeHtml,
+    isRichTextBlank,
+    richTextPreview,
+    richTextToText,
+} from '@/lib/rich-text';
 import {
     editorEntryId,
     readSearchTarget,
@@ -147,6 +155,15 @@ function questionsFromPayload(
 
 const topic = ref(props.session?.topic.name ?? '');
 const questions = ref<PracticeQuestionForm[]>(initialQuestions());
+
+const rolePlayOffer = computed(() => aiOffer(props.ai, 'role_play_question'));
+
+/** The questions already on the cards, so the tutor does not ask one twice. */
+const askedQuestions = computed(() =>
+    questions.value
+        .map((question) => richTextToText(question.question_html).trim())
+        .filter((text) => text !== ''),
+);
 
 /**
  * Collapsed question cards, for long sessions. A card the learner has opened
@@ -511,9 +528,71 @@ function confirmRemove(): void {
     removeQuestion(index);
 }
 
+/**
+ * The tutor's question becomes a card the learner keeps, so the role-play surface can
+ * go away with the words still in the session. An empty card is filled rather than
+ * leaving a blank one above it. The reading is left where it started: the learner moves
+ * on with the step's own button once they have heard it.
+ */
+function addRolePlayQuestion(question: string): void {
+    const html = escapeHtml(question.trim());
+
+    if (html === '') {
+        return;
+    }
+
+    if (guided.value) {
+        const current = guidedQuestionForm.value;
+
+        if (!questionHasContent(current)) {
+            current.question_html = html;
+
+            return;
+        }
+
+        if (atLimit.value) {
+            toast.error(
+                'This session already holds 50 questions, so nothing was added.',
+            );
+
+            return;
+        }
+
+        guidedAdd();
+        guidedQuestionForm.value.question_html = html;
+
+        return;
+    }
+
+    const last = questions.value[questions.value.length - 1];
+
+    if (last !== undefined && !questionHasContent(last)) {
+        last.question_html = html;
+        focusElementById(`answer-${last.uid}`);
+
+        return;
+    }
+
+    if (atLimit.value) {
+        toast.error(
+            'This session already holds 50 questions, so nothing was added.',
+        );
+
+        return;
+    }
+
+    addQuestion();
+
+    const created = questions.value[questions.value.length - 1];
+
+    if (created !== undefined) {
+        created.question_html = html;
+        focusElementById(`answer-${created.uid}`);
+    }
+}
+
 /** Rows still missing a correction or a meaning, and where the first one is. */
 const attention = computed(() => scanAttention(questions.value));
-
 const summaryOpen = ref(false);
 const summaryResult = ref<FinishSummary | null>(null);
 const emptyOpen = ref(false);
@@ -710,6 +789,11 @@ const guidedQuestionForm = computed(
 
 /** The feedback box this step shows, or null for the topic and the review. */
 const guidedBoxType = computed(() => feedbackTypeFor(guidedView.value));
+
+/** The answer the learner hears back is the one this step is on. */
+function guidedAnswerTarget(): HTMLElement | null {
+    return document.getElementById(`answer-${guidedQuestionForm.value.uid}`);
+}
 
 /** The row to focus once a Fix has brought its step up. */
 const guidedFocusEntryId = computed(() =>
@@ -1172,6 +1256,13 @@ onBeforeUnmount(() => {
                 />
 
                 <template v-else-if="guidedView === 'question'">
+                    <RolePlayPanel
+                        v-if="rolePlayOffer !== 'hidden'"
+                        :ai="props.ai"
+                        :topic="topic"
+                        :asked="askedQuestions"
+                        @question="addRolePlayQuestion"
+                    />
                     <RichTextEditor
                         :id="`question-${guidedQuestionForm.uid}`"
                         :model-value="guidedQuestionForm.question_html"
@@ -1219,6 +1310,10 @@ onBeforeUnmount(() => {
                             errorFor(`questions.${guidedQuestion}.answer_html`)
                         }}
                     </p>
+                    <SpeechPlayButton
+                        label="Read my answer aloud"
+                        :target="guidedAnswerTarget"
+                    />
                     <AnswerRecorder
                         label="Record an answer to this question"
                         :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
@@ -1376,6 +1471,14 @@ onBeforeUnmount(() => {
                         </p>
                     </div>
                 </div>
+
+                <RolePlayPanel
+                    v-if="rolePlayOffer !== 'hidden'"
+                    :ai="props.ai"
+                    :topic="topic"
+                    :asked="askedQuestions"
+                    @question="addRolePlayQuestion"
+                />
 
                 <div class="grid grid-cols-1 gap-4">
                     <div

@@ -3,6 +3,7 @@ import { DOMWrapper, mount, type VueWrapper } from '@vue/test-utils';
 import { router } from '@inertiajs/vue3';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import Create from '@/pages/sessions/Create.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import type { PracticeQuestionData, PracticeSessionData } from '@/types';
 
 function question(
@@ -71,6 +72,15 @@ function button(
 
 function heading(wrapper: VueWrapper): string {
     return wrapper.get('h1').text();
+}
+
+/** The control that reads an answer aloud, wherever the step put one. */
+function answerReader(wrapper: VueWrapper) {
+    return wrapper
+        .findAllComponents(SpeechPlayButton)
+        .find(
+            (candidate) => candidate.props('label') === 'Read my answer aloud',
+        );
 }
 
 afterEach(() => {
@@ -168,6 +178,23 @@ describe('walking through the steps', () => {
                 .findAll('button')
                 .some((candidate) => candidate.text().includes('Skip')),
         ).toBe(true);
+    });
+
+    it('offers the answer its own reading on the answer step', async () => {
+        const wrapper = await mountCreate({ session: savedSession() });
+
+        await button(wrapper, 'Paste in order').trigger('click');
+
+        expect(answerReader(wrapper)).toBeUndefined();
+
+        await button(wrapper, 'Next').trigger('click');
+
+        const reader = answerReader(wrapper);
+
+        expect(reader).toBeDefined();
+        expect(document.getElementById('answer-q1')?.textContent).toContain(
+            'I want a soup.',
+        );
     });
 
     it('moves on with Ctrl+Enter, without reaching for the mouse', async () => {

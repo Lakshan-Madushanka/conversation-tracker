@@ -3,6 +3,7 @@ import { Trash2Icon } from '@lucide/vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AttentionFocus } from '@/lib/attention';
@@ -39,6 +40,11 @@ function focusEntryId(boxType: FeedbackType): string | null {
     const target = props.focusTarget;
 
     return target != null && target.boxType === boxType ? target.entryId : null;
+}
+
+/** The answer the learner hears back is the one on this card. */
+function answerTarget(): HTMLElement | null {
+    return document.getElementById(`answer-${props.uid}`);
 }
 </script>
 
@@ -87,9 +93,21 @@ function focusEntryId(boxType: FeedbackType): string | null {
             </div>
 
             <div class="space-y-1.5">
-                <label :for="`answer-${props.uid}`" class="text-sm font-medium">
-                    My answer
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                        :for="`answer-${props.uid}`"
+                        class="text-sm font-medium"
+                    >
+                        My answer
+                    </label>
+
+                    <!-- The learner can hear their own answer back without the
+                        avatar, which is what a spoken turn is checked by. -->
+                    <SpeechPlayButton
+                        label="Read my answer aloud"
+                        :target="answerTarget"
+                    />
+                </div>
                 <RichTextEditor
                     :id="`answer-${props.uid}`"
                     :model-value="props.answerHtml"

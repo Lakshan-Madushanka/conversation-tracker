@@ -9,7 +9,6 @@ use App\Models\CreditGrant;
 use App\Models\FeatureAiSetting;
 use App\Models\PracticeFeedbackEntry;
 use App\Models\PracticeQuestion;
-use App\Models\PracticeSession;
 use App\Models\Usage;
 use App\Models\User;
 use App\Queries\FeatureAiSettings;

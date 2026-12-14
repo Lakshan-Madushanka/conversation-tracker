@@ -51,6 +51,8 @@ enum AuditAction: string
 
     case AdminLogin = 'admin.login';
 
+    case AvatarDefaultUpdated = 'admin.avatar.default_updated';
+
     case FinanceReportViewed = 'finance.report.viewed';
 
     case FinanceExportDownloaded = 'finance.export.downloaded';
@@ -75,7 +77,8 @@ enum AuditAction: string
             self::AccountRoleChanged,
             self::AccountSuspended,
             self::AccountReinstated,
-            self::AdminLogin => 'admin',
+            self::AdminLogin,
+            self::AvatarDefaultUpdated => 'admin',
             self::BillingTrialStarted,
             self::BillingSubscribed,
             self::BillingCancelled,
@@ -118,6 +121,7 @@ enum AuditAction: string
             self::AccountSuspended => 'Account suspended',
             self::AccountReinstated => 'Account reinstated',
             self::AdminLogin => 'Admin signed in',
+            self::AvatarDefaultUpdated => 'Default avatar changed',
             self::FinanceReportViewed => 'Finance report viewed',
             self::FinanceExportDownloaded => 'Finance export downloaded',
             self::DataExported => 'Data exported',

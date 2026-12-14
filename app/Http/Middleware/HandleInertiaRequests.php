@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Queries\AvatarStyleStatus;
 use App\Queries\ReadAloudPreferenceStatus;
 use App\Support\SocialProviders;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ class HandleInertiaRequests extends Middleware
 {
     public function __construct(
         private readonly ReadAloudPreferenceStatus $readAloudPreference,
+        private readonly AvatarStyleStatus $avatarStyle,
     ) {}
 
     /**
@@ -73,6 +75,12 @@ class HandleInertiaRequests extends Middleware
             'read_aloud' => $user === null
                 ? null
                 : $this->readAloudPreference->current(...),
+            // Which avatar speaks: the learner's own pick, or the installation
+            // default an admin set. A guest has neither, and asking would be a
+            // query on the welcome and auth pages.
+            'avatar' => $user === null
+                ? null
+                : $this->avatarStyle->current(...),
             // The retry window a 429 flashed before sending the learner back
             // to the screen they were using. Null outside a throttled answer.
             'throttle' => session('throttle'),

@@ -93,3 +93,11 @@ export {
     speechRateLabel,
     type SpeechRate,
 } from './rates';
+export {
+    BASE_CHARS_PER_SECOND,
+    estimatedDuration,
+    estimateWordSchedule,
+    wordIndexAt,
+    type WordTiming,
+} from './timing';
+export { chooseWordSource, type WordHighlightSource } from './word-source';

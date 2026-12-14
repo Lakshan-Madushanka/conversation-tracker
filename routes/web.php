@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\AdminAiSettingsController;
 use App\Http\Controllers\AdminAuditLogController;
+use App\Http\Controllers\AdminAvatarDefaultController;
 use App\Http\Controllers\AdminCreditHealthController;
 use App\Http\Controllers\AdminFinanceController;
 use App\Http\Controllers\AdminFinanceExportController;
@@ -20,6 +21,8 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\AvatarPreferenceController;
+use App\Http\Controllers\AvatarPrototypeController;
 use App\Http\Controllers\BackupPageController;
 use App\Http\Controllers\BackupScheduleController;
 use App\Http\Controllers\BillingHistoryController;
@@ -287,6 +290,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->whereNumber('notebook')
         ->name('notebooks.review.store');
 
+    // The avatar spike renders only in a local checkout. It sits before the
+    // Premium group because it is a development screen, not a Premium feature.
+    Route::get('/dev/avatar', AvatarPrototypeController::class)->name('dev.avatar');
+
     // Review, its exercises and Progress are Premium. Without an active
     // subscription or a running trial the learner is sent to the plans with a
     // calm explanation, and everything free keeps working.
@@ -353,6 +360,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
         ->name('settings.readAloud.update');
+    Route::patch('/settings/avatar', [AvatarPreferenceController::class, 'update'])
+        ->name('settings.avatar.update');
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
     // The learner's own billing and credit history: the balance they hold,
@@ -423,6 +432,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
                 ->name('aiSettings.models.rates.store');
             Route::put('/ai-settings/models/{model}/status', [AdminAiSettingsController::class, 'updateStatus'])
                 ->name('aiSettings.models.status.update');
+
+            // Which avatar style the installation defaults to. Learners who
+            // have chosen keep their own pick.
+            Route::put('/avatar/default', [AdminAvatarDefaultController::class, 'update'])
+                ->name('avatar.default.update');
         });
 
         // Finance and audit. Every screen and download asks its policy on the

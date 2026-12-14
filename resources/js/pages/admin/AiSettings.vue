@@ -35,6 +35,7 @@ import { update as updateFeatureSetting } from '@/routes/admin/aiSettings/featur
 import { store as storeModel } from '@/routes/admin/aiSettings/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
 import { update as updateModelStatus } from '@/routes/admin/aiSettings/models/status';
+import { update as updateAvatarDefault } from '@/routes/admin/avatar/default';
 
 defineOptions({ layout: AppLayout });
 
@@ -82,11 +83,23 @@ interface SelectableModel {
     label: string;
 }
 
+/** An avatar style the installation can default new learners to. */
+interface AvatarOption {
+    value: string;
+    label: string;
+}
+
+interface AvatarSettings {
+    default: string;
+    options: AvatarOption[];
+}
+
 const props = defineProps<{
     features: FeatureRow[];
     models: AiModelPair[];
     selectable: SelectableModel[];
     providers: string[];
+    avatar: AvatarSettings;
     status?: string | null;
 }>();
 
@@ -205,6 +218,16 @@ function toggleStatus(pair: AiModelPair): void {
     statusForm.transform(() => ({ is_active: !pair.active }));
     statusForm.put(updateModelStatus.url({ model: pair.latest.id }), {
         preserveScroll: true,
+    });
+}
+
+/** The style an account without its own pick is shown. */
+const avatarForm = useForm({ style: props.avatar.default });
+
+function saveAvatarDefault(): void {
+    avatarForm.put(updateAvatarDefault.url(), {
+        preserveScroll: true,
+        onSuccess: () => avatarForm.clearErrors(),
     });
 }
 </script>
@@ -436,6 +459,51 @@ function toggleStatus(pair: AiModelPair): void {
                         </TableRow>
                     </TableBody>
                 </Table>
+            </div>
+        </section>
+
+        <section class="mt-8" aria-labelledby="avatar-heading">
+            <h2 id="avatar-heading" class="mb-1 text-base font-semibold">
+                Default avatar
+            </h2>
+            <p class="mb-4 text-sm text-muted-foreground">
+                The character that speaks to a learner who has not chosen one.
+                Anyone can still change it for their own account under Settings
+                › Preferences.
+            </p>
+
+            <div class="rounded-lg border p-4 sm:max-w-sm">
+                <div class="grid gap-1.5">
+                    <Label for="avatar-default">Avatar</Label>
+                    <NativeSelect
+                        v-model="avatarForm.style"
+                        id="avatar-default"
+                    >
+                        <NativeSelectOption
+                            v-for="option in avatar.options"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </NativeSelectOption>
+                    </NativeSelect>
+                    <p
+                        v-if="avatarForm.errors.style"
+                        class="text-sm text-destructive"
+                    >
+                        {{ avatarForm.errors.style }}
+                    </p>
+                </div>
+
+                <div class="mt-3">
+                    <Button
+                        type="button"
+                        :disabled="avatarForm.processing"
+                        @click="saveAvatarDefault"
+                    >
+                        Save default
+                    </Button>
+                </div>
             </div>
         </section>
 

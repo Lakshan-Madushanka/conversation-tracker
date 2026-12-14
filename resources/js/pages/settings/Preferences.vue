@@ -20,11 +20,13 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useAppearance } from '@/composables/useAppearance';
+import { useAvatarStyle } from '@/composables/useAvatarStyle';
 import { useReadAloudPreferenceSync } from '@/composables/useReadAloudPreferenceSync';
 import { useSpeechAvailability } from '@/composables/useSpeechAvailability';
 import { useVoicePreference } from '@/composables/useVoicePreference';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
+import { avatarAssetFor, avatarStyles } from '@/lib/avatar/asset';
 import { SPEECH_RATES, speechRateLabel } from '@/lib/speech/rates';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
@@ -46,6 +48,17 @@ const {
     voice,
 } = useSpeechAvailability();
 const { rate, saving, setRate, setVoice } = useVoicePreference();
+
+const {
+    saving: avatarSaving,
+    setStyle: setAvatarStyle,
+    style: avatarStyle,
+} = useAvatarStyle();
+
+const avatarOptions = avatarStyles.map((value) => ({
+    value,
+    label: avatarAssetFor(value).label,
+}));
 
 /** The preference the server sent is the starting point for the selects. */
 useReadAloudPreferenceSync();
@@ -196,6 +209,45 @@ const level = ref('b1');
                     v-if="settled && !readAloudAvailable"
                     :reason="reason"
                 />
+            </CardContent>
+        </Card>
+
+        <!-- Avatar -->
+        <Card>
+            <CardHeader>
+                <CardTitle class="text-base">Avatar</CardTitle>
+                <CardDescription>
+                    Which character appears when the app speaks to you. This is
+                    one choice for every screen.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-3">
+                <div
+                    role="group"
+                    aria-label="Avatar"
+                    class="flex flex-wrap gap-2"
+                >
+                    <Button
+                        v-for="option in avatarOptions"
+                        :key="option.value"
+                        type="button"
+                        :variant="
+                            avatarStyle === option.value ? 'default' : 'outline'
+                        "
+                        size="sm"
+                        :aria-pressed="avatarStyle === option.value"
+                        :disabled="avatarSaving"
+                        @click="setAvatarStyle(option.value)"
+                    >
+                        {{ option.label }}
+                    </Button>
+                </div>
+
+                <p class="text-xs text-muted-foreground">
+                    The avatar mouths the words your own device voice reads.
+                    Nothing is sent to a speech service, and the character
+                    itself is free to use.
+                </p>
             </CardContent>
         </Card>
 

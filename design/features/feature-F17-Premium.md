@@ -269,7 +269,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `feature_ai_settings`    | system      | provider/model, `max_tokens` and optional temperature per feature; audited writes |
 | `financial_transactions` | system      | append-only income/outcome rows; unique `(type, stripe_ref)`                      |
 | `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                |
-| `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path             |
+| `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path              |
 | processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                           |
 
 ## Implementation Steps

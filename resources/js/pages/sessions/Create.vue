@@ -25,6 +25,7 @@ import RichTextEditor from '@/components/RichTextEditor.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
 import SaveNotices from '@/components/SaveNotices.vue';
 import TopicField from '@/components/TopicField.vue';
+import TopicSuggestionControl from '@/components/TopicSuggestionControl.vue';
 import { Separator } from '@/components/ui/separator';
 import {
     AlertDialog,
@@ -78,6 +79,7 @@ import { discardSession, finishSession } from '@/lib/session-finish';
 import { home } from '@/routes';
 import { edit as sessionsEdit, show as sessionsShow } from '@/routes/sessions';
 import type {
+    AiModeConfig,
     FeedbackType,
     FeedbackValue,
     FinishSummary,
@@ -90,6 +92,12 @@ import type {
 const props = defineProps<{
     topics: TopicSummary[];
     session?: PracticeSessionData | null;
+    /**
+     * What AI Mode may do for this learner right now, as the server decided it.
+     * Absent means no AI affordance is offered, and no avatar or speech model is
+     * downloaded.
+     */
+    ai?: AiModeConfig;
 }>();
 
 /** Matches the server's limit so the button and message agree. */
@@ -1146,6 +1154,12 @@ onBeforeUnmount(() => {
                     :highlight="needsTopicHighlight"
                 />
 
+                <TopicSuggestionControl
+                    v-if="guidedView === 'topic'"
+                    v-model="topic"
+                    :ai="props.ai"
+                />
+
                 <GuidedReview
                     v-else-if="guidedView === 'review'"
                     :question="guidedQuestionForm"
@@ -1307,6 +1321,8 @@ onBeforeUnmount(() => {
                     :error="errors.topic"
                     :highlight="needsTopicHighlight"
                 />
+
+                <TopicSuggestionControl v-model="topic" :ai="props.ai" />
 
                 <Separator class="mt-4" />
 

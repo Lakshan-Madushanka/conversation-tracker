@@ -23,8 +23,10 @@ import {
 import type {
     AiFeedbackResult,
     AiLockResult,
+    AiModeConfig,
     AiQuestionResult,
     AiRefusalReason,
+    AiFeatureKey,
     AiTopicsResult,
     AiTurnContext,
 } from '@/types';
@@ -44,6 +46,42 @@ export class AiModeError extends Error {
 /** The sentence shown when a call fails before any reason arrives. */
 const UNAVAILABLE_MESSAGE =
     'AI Mode is not answering right now. Please try again in a moment.';
+
+/** How the editor presents one AI feature, from the readiness the page was given. */
+export type AiOffer =
+    /** Offer it: the feature is configured and the learner can pay for it. */
+    | 'available'
+    /** Show it disabled with the plans address: the credits, not the feature, ran out. */
+    | 'out_of_credits'
+    /** Offer nothing at all. */
+    | 'hidden';
+
+/**
+ * Whether a learner is offered one AI feature.
+ *
+ * The server already decided this; the page is only repeating it so no screen
+ * offers a button the gateway would refuse. A learner without Premium is offered
+ * nothing at all, which is also what keeps the avatar and speech models from being
+ * downloaded. A feature the admin has not configured or priced is hidden for the
+ * same reason: there is nothing the learner can do about it. Out of credits is the
+ * one refusal worth showing, because buying more is the learner's to decide.
+ */
+export function aiOffer(
+    config: AiModeConfig | undefined,
+    feature: AiFeatureKey,
+): AiOffer {
+    if (config === undefined || config.blocker === 'premium_required') {
+        return 'hidden';
+    }
+
+    const readiness = config.features[feature];
+
+    if (readiness?.ready === true) {
+        return 'available';
+    }
+
+    return config.blocker === 'credits_exhausted' ? 'out_of_credits' : 'hidden';
+}
 
 /**
  * The body of a refusal, or null when the answer was not the JSON promised — a

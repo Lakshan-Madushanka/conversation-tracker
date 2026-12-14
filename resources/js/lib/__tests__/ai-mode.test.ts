@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
     AiModeError,
+    aiOffer,
     autofillQuestionFeedback,
     lockQuestion,
     nextRolePlayQuestion,
     suggestTopics,
     unlockQuestion,
 } from '@/lib/ai-mode';
+import type { AiModeConfig } from '@/types';
 
 function jsonResponse(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), {
@@ -17,15 +19,80 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function stubFetch(response: Response) {
     const mock = vi.fn(
-        async (_url: string, _init?: RequestInit): Promise<Response> => response,
+        async (_url: string, _init?: RequestInit): Promise<Response> =>
+            response,
     );
     vi.stubGlobal('fetch', mock);
 
     return mock;
 }
 
+/** What the first call sent, read back as the JSON the client wrote. */
+function sentBody(mock: ReturnType<typeof stubFetch>): Record<string, unknown> {
+    return JSON.parse((mock.mock.calls[0]?.[1]?.body ?? '{}') as string);
+}
+
 afterEach(() => {
     vi.unstubAllGlobals();
+});
+
+describe('what the editor is allowed to offer', () => {
+    function config(overrides: Partial<AiModeConfig> = {}): AiModeConfig {
+        return {
+            blocker: null,
+            features: {
+                topic_suggestion: { ready: true, reason: null },
+                role_play_question: { ready: true, reason: null },
+                feedback_autofill: { ready: true, reason: null },
+            },
+            plans_url: 'http://localhost/plans',
+            ...overrides,
+        };
+    }
+
+    it('offers a feature the page says can answer', () => {
+        expect(aiOffer(config(), 'topic_suggestion')).toBe('available');
+    });
+
+    it('offers nothing when the page carries no readiness at all', () => {
+        expect(aiOffer(undefined, 'topic_suggestion')).toBe('hidden');
+    });
+
+    it('offers nothing to a learner without Premium, whoever the feature is for', () => {
+        const lapsed = config({
+            blocker: 'premium_required',
+            features: {},
+        });
+
+        expect(aiOffer(lapsed, 'topic_suggestion')).toBe('hidden');
+        expect(aiOffer(lapsed, 'role_play_question')).toBe('hidden');
+    });
+
+    it('hides a feature the admin has not configured or priced', () => {
+        const notReady = config({
+            features: {
+                topic_suggestion: { ready: false, reason: 'not_configured' },
+                feedback_autofill: { ready: false, reason: 'not_priced' },
+            },
+        });
+
+        expect(aiOffer(notReady, 'topic_suggestion')).toBe('hidden');
+        expect(aiOffer(notReady, 'feedback_autofill')).toBe('hidden');
+    });
+
+    it('shows an exhausted balance as its own answer, not as a missing feature', () => {
+        const broke = config({
+            blocker: 'credits_exhausted',
+            features: {
+                feedback_autofill: {
+                    ready: false,
+                    reason: 'credits_exhausted',
+                },
+            },
+        });
+
+        expect(aiOffer(broke, 'feedback_autofill')).toBe('out_of_credits');
+    });
 });
 
 describe('what a paid answer comes back as', () => {
@@ -40,7 +107,7 @@ describe('what a paid answer comes back as', () => {
         await expect(suggestTopics('travel words')).resolves.toEqual(answer);
 
         expect(mock.mock.calls[0][0]).toContain('/ai/topics');
-        expect(JSON.parse(String(mock.mock.calls[0][1]?.body))).toEqual({
+        expect(sentBody(mock)).toEqual({
             description: 'travel words',
         });
     });
@@ -52,7 +119,7 @@ describe('what a paid answer comes back as', () => {
 
         await suggestTopics('   ');
 
-        expect(JSON.parse(String(mock.mock.calls[0][1]?.body))).toEqual({});
+        expect(sentBody(mock)).toEqual({});
     });
 
     it('carries the questions already asked so the next one differs', async () => {
@@ -68,7 +135,7 @@ describe('what a paid answer comes back as', () => {
         await nextRolePlayQuestion('cafés', ['What is your name?']);
 
         expect(mock.mock.calls[0][0]).toContain('/ai/role-play');
-        expect(JSON.parse(String(mock.mock.calls[0][1]?.body))).toEqual({
+        expect(sentBody(mock)).toEqual({
             topic: 'cafés',
             asked: ['What is your name?'],
         });
@@ -95,7 +162,7 @@ describe('what a paid answer comes back as', () => {
         });
 
         expect(mock.mock.calls[0][0]).toContain('/ai/autofill');
-        expect(JSON.parse(String(mock.mock.calls[0][1]?.body))).toMatchObject({
+        expect(sentBody(mock)).toMatchObject({
             question: 'What would you like?',
             answer: 'I want a coffee.',
             turns: [{ question: 'Welcome in.', answer: 'Thank you.' }],
@@ -118,7 +185,7 @@ describe('a lock that costs nothing', () => {
         });
 
         expect(mock.mock.calls[0][0]).toContain('/sessions/7/ai/lock');
-        expect(JSON.parse(String(mock.mock.calls[0][1]?.body))).toEqual({
+        expect(sentBody(mock)).toEqual({
             question_id: 41,
         });
     });

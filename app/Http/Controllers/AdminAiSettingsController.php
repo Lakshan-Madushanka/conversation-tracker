@@ -9,6 +9,7 @@ use App\Actions\Admin\InsertAiModelRate;
 use App\Actions\Admin\UpdateFeatureAiSetting;
 use App\Enums\AiFeature;
 use App\Enums\AiProvider;
+use App\Enums\AvatarStyle;
 use App\Http\Requests\Admin\ChangeAiModelStatusRequest;
 use App\Http\Requests\Admin\InsertAiModelRateRequest;
 use App\Http\Requests\Admin\StoreAiModelRequest;
@@ -17,6 +18,7 @@ use App\Http\Resources\AiModelResource;
 use App\Models\AiModel;
 use App\Models\User;
 use App\Queries\AiModelCatalog;
+use App\Queries\AvatarStyleStatus;
 use App\Queries\FeatureAiSettings;
 use App\Support\NumericString;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +38,7 @@ final class AdminAiSettingsController extends Controller
     public function __invoke(
         AiModelCatalog $catalog,
         FeatureAiSettings $featureSettings,
+        AvatarStyleStatus $avatarStyles,
     ): Response {
         $settings = $featureSettings->all();
 
@@ -94,6 +97,17 @@ final class AdminAiSettingsController extends Controller
             'models' => array_values($models),
             'selectable' => $selectable,
             'providers' => AiProvider::cases(),
+            // Which avatar style an account without its own pick is shown.
+            'avatar' => [
+                'default' => $avatarStyles->defaultStyle()->value,
+                'options' => array_map(
+                    fn (AvatarStyle $style): array => [
+                        'value' => $style->value,
+                        'label' => $style->label(),
+                    ],
+                    AvatarStyle::cases(),
+                ),
+            ],
             'status' => session('status'),
         ]);
     }

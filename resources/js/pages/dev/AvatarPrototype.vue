@@ -8,7 +8,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSpeechAvailability } from '@/composables/useSpeechAvailability';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { avatarAsset, createAvatar, type AvatarHandle } from '@/lib/avatar';
+import {
+    avatarAssetFor,
+    avatarStyles,
+    createAvatar,
+    type AvatarHandle,
+    type AvatarStyle,
+} from '@/lib/avatar';
 import {
     beginActiveSpeech,
     endActiveSpeech,
@@ -38,6 +44,7 @@ const SENTENCES = [
 
 interface PrototypeRun {
     sentence: string;
+    avatarStyle: AvatarStyle;
     voice: string;
     rate: number;
     boundariesAdvertised: boolean;
@@ -61,6 +68,7 @@ const { available, boundaries, reason, supported, voice } =
 
 const stage = ref<HTMLElement | null>(null);
 const chosen = ref(0);
+const style = ref<AvatarStyle>('human');
 const rate = ref(1);
 const phase = ref<Phase>('idle');
 const source = ref<'idle' | WordHighlightSource>('idle');
@@ -76,7 +84,13 @@ const webgl = ref<boolean | null>(null);
 const avatarState = ref<AvatarState>('idle');
 const avatarError = ref('');
 
+const styleOptions = avatarStyles.map((value) => ({
+    value,
+    label: avatarAssetFor(value).label,
+}));
+
 const sentence = computed(() => SENTENCES[chosen.value] ?? SENTENCES[0]!);
+const asset = computed(() => avatarAssetFor(style.value));
 const playing = computed(() => phase.value !== 'idle');
 const paused = computed(() => phase.value === 'paused');
 
@@ -218,12 +232,12 @@ const capabilities = computed(() => [
     },
     {
         label: 'Avatar',
-        value: avatarLabel.value,
+        value: `${asset.value.label} · ${avatarLabel.value}`,
         ok: avatarState.value === 'ready',
     },
     {
         label: 'Avatar licence',
-        value: `${avatarAsset.licence} · ${avatarAsset.name}`,
+        value: `${asset.value.licence} · ${asset.value.name}`,
         ok: true,
     },
 ]);
@@ -248,9 +262,11 @@ const reportText = computed(() =>
             firstBoundaryMs: boundariesObserved.value,
             webgl: webgl.value,
             avatar: {
-                name: avatarAsset.name,
-                licence: avatarAsset.licence,
-                source: avatarAsset.source,
+                style: asset.value.style,
+                name: asset.value.name,
+                licence: asset.value.licence,
+                source: asset.value.source,
+                framing: asset.value.framing.cameraView,
                 state: avatarState.value,
                 error: avatarError.value || null,
             },
@@ -270,6 +286,7 @@ let estimateTimer: number | null = null;
 let words: WordRange[] = [];
 let hasRun = false;
 let runSentence = '';
+let runStyle: AvatarStyle = 'human';
 let runVoice = '';
 let runRate = 1;
 let runAdvertised = false;
@@ -308,6 +325,7 @@ function finishRun(result: PrototypeRun['result']): void {
 
     runs.value.unshift({
         sentence: runSentence,
+        avatarStyle: runStyle,
         voice: runVoice,
         rate: runRate,
         boundariesAdvertised: runAdvertised,
@@ -424,7 +442,7 @@ async function ensureAvatar(): Promise<void> {
     try {
         const created = await createAvatar({
             container: stage.value,
-            url: avatarAsset.url,
+            asset: asset.value,
             reducedMotion,
         });
 
@@ -481,6 +499,7 @@ function play(): void {
     pausedAt = null;
     hasRun = true;
     runSentence = sentence.value;
+    runStyle = style.value;
     runVoice = voiceLabel.value;
     runRate = rate.value;
     runAdvertised = boundaries.value;
@@ -656,6 +675,20 @@ async function copyReport(): Promise<void> {
     }
 }
 
+/** Each model is framed by hand, so switching styles means rebuilding the scene. */
+function reloadAvatar(): void {
+    avatar?.dispose();
+    avatar = null;
+    avatarState.value = 'idle';
+    avatarError.value = '';
+
+    if (phase.value !== 'idle') {
+        void ensureAvatar();
+    }
+}
+
+watch(style, reloadAvatar);
+
 watch(chosen, () => {
     if (phase.value !== 'idle') {
         stop();
@@ -699,7 +732,8 @@ onBeforeUnmount(() => {
                     <CardContent class="p-0">
                         <div
                             ref="stage"
-                            class="avatar-stage relative aspect-[4/3] w-full overflow-hidden bg-neutral-900"
+                            class="avatar-stage relative w-full overflow-hidden bg-neutral-900"
+                            :class="asset.framing.stageAspect"
                         >
                             <div
                                 v-if="avatarState !== 'ready'"
@@ -728,8 +762,8 @@ onBeforeUnmount(() => {
                                         v-if="avatarState === 'loading'"
                                         class="text-xs text-neutral-400"
                                     >
-                                        The 3D model is about 4 MB. It is loaded
-                                        once and only on this screen.
+                                        The 3D model is a few megabytes. It is
+                                        loaded once and only on this screen.
                                     </p>
                                 </div>
                             </div>
@@ -773,6 +807,36 @@ onBeforeUnmount(() => {
                         <CardTitle class="text-base">Controls</CardTitle>
                     </CardHeader>
                     <CardContent class="space-y-4">
+                        <div class="space-y-2">
+                            <span
+                                id="prototype-style"
+                                class="text-sm font-medium"
+                            >
+                                Avatar
+                            </span>
+                            <div
+                                class="flex flex-wrap items-center gap-2"
+                                role="group"
+                                aria-labelledby="prototype-style"
+                            >
+                                <Button
+                                    v-for="option in styleOptions"
+                                    :key="option.value"
+                                    type="button"
+                                    size="sm"
+                                    :variant="
+                                        style === option.value
+                                            ? 'default'
+                                            : 'outline'
+                                    "
+                                    :aria-pressed="style === option.value"
+                                    @click="style = option.value"
+                                >
+                                    {{ option.label }}
+                                </Button>
+                            </div>
+                        </div>
+
                         <div class="space-y-2">
                             <label
                                 for="prototype-sentence"
@@ -941,15 +1005,23 @@ onBeforeUnmount(() => {
                 </Card>
 
                 <p class="text-xs text-muted-foreground">
-                    {{ avatarAsset.note }}
+                    {{ asset.note }}
                     <a
-                        :href="avatarAsset.source"
+                        :href="asset.source"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="underline underline-offset-2"
-                        >{{ avatarAsset.licence }}</a
-                    >. Audio never leaves this browser; only the device voice is
-                    used.
+                        >{{ asset.name }}</a
+                    >
+                    (
+                    <a
+                        :href="asset.licenceUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline underline-offset-2"
+                        >{{ asset.licence }}</a
+                    >). Audio never leaves this browser; only the device voice
+                    is used.
                 </p>
             </div>
         </div>

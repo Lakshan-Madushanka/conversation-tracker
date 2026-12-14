@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+    avatarAssetFor,
+    avatarAssets,
+    avatarStyles,
+    type AvatarStyle,
+} from '@/lib/avatar/asset';
+import {
     createTalkingHeadAvatar,
     type TalkingHeadConstructor,
 } from '@/lib/avatar/driver';
@@ -62,7 +68,10 @@ class FakeHead {
     }
 }
 
-async function loadAvatar(reducedMotion = false): Promise<{
+async function loadAvatar(
+    reducedMotion = false,
+    style: AvatarStyle = 'human',
+): Promise<{
     head: FakeHead;
     driver: Awaited<ReturnType<typeof createTalkingHeadAvatar>>;
 }> {
@@ -70,13 +79,49 @@ async function loadAvatar(reducedMotion = false): Promise<{
         FakeHead as unknown as TalkingHeadConstructor,
         {
             container: document.createElement('div'),
-            url: '/avatar.glb',
+            asset: avatarAssetFor(style),
             reducedMotion,
         },
     );
 
     return { head: built[built.length - 1] as FakeHead, driver };
 }
+
+describe('choosing a style', () => {
+    it('frames the anime model head to toe', async () => {
+        const { head } = await loadAvatar(false, 'anime');
+
+        expect(head.options.cameraView).toBe('full');
+        expect(head.shown?.url).toBe(avatarAssets.anime.url);
+    });
+
+    it('frames the human model from the waist up', async () => {
+        const { head } = await loadAvatar(false, 'human');
+
+        expect(head.options.cameraView).toBe('upper');
+        expect(head.shown?.url).toBe(avatarAssets.human.url);
+    });
+
+    it('ships a licensed model and a framing for every style', () => {
+        const urls = new Set<string>();
+
+        for (const style of avatarStyles) {
+            const asset = avatarAssetFor(style);
+
+            expect(asset.style).toBe(style);
+            expect(asset.url).toMatch(/\.glb$/);
+            expect(asset.licence).toContain('CC0');
+            expect(asset.framing.stageAspect).not.toBe('');
+            expect(urls.has(asset.url)).toBe(false);
+            urls.add(asset.url);
+        }
+    });
+
+    it('falls back to the human model for an unknown style', () => {
+        expect(avatarAssetFor('cat').style).toBe('human');
+        expect(avatarAssetFor(undefined).style).toBe('human');
+    });
+});
 
 describe('framing the speaker', () => {
     it('shows the head and shoulders so a hand gesture is visible', async () => {

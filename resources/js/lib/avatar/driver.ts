@@ -61,9 +61,10 @@ export async function createTalkingHeadAvatar(
     options: AvatarOptions,
 ): Promise<AvatarHandle> {
     const still = options.reducedMotion === true;
+    const { framing } = options.asset;
     const head = new AvatarClass(options.container, {
-        cameraView: 'upper',
-        cameraDistance: -0.9,
+        cameraView: framing.cameraView,
+        cameraDistance: framing.cameraDistance,
         cameraRotateEnable: false,
         cameraPanEnable: false,
         cameraZoomEnable: false,
@@ -89,7 +90,7 @@ export async function createTalkingHeadAvatar(
 
     try {
         await head.showAvatar({
-            url: options.url,
+            url: options.asset.url,
             body: 'F',
             avatarMood: 'neutral',
         });

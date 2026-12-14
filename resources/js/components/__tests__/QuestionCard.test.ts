@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
@@ -8,6 +9,12 @@ import { emptyFeedbackValues, feedbackBoxes } from '@/lib/feedback';
 import { setRecorder, type RecordingHandlers } from '@/lib/recording';
 import { setSpeech, type SpeechRequest } from '@/lib/speech';
 import { newVocabularyEntry } from '@/lib/vocabulary';
+import type {
+    AiLockTarget,
+    AiModeConfig,
+    AiTurnContext,
+    FeedbackValues,
+} from '@/types';
 
 /** The card asks for the microphone only through this double. */
 function fakeRecorderStarts() {
@@ -33,7 +40,16 @@ function fakeRecorderStarts() {
  * a box with entries can never stretch or squeeze the boxes around it, which
  * a shared grid row used to do.
  */
-function mountCard(feedback = emptyFeedbackValues()) {
+function mountCard(
+    feedback = emptyFeedbackValues(),
+    ai: Partial<{
+        ai: AiModeConfig;
+        topic: string;
+        turns: AiTurnContext[];
+        aiLocked: boolean;
+        lockTarget: () => Promise<AiLockTarget>;
+    }> = {},
+) {
     return mount(QuestionCard, {
         attachTo: document.body,
         props: {
@@ -43,9 +59,20 @@ function mountCard(feedback = emptyFeedbackValues()) {
             answerHtml: '<p>Answer.</p>',
             feedbackHtml: '',
             feedback,
+            ...ai,
         },
     });
 }
+
+const premium: AiModeConfig = {
+    blocker: null,
+    features: {
+        topic_suggestion: { ready: true, reason: null },
+        role_play_question: { ready: true, reason: null },
+        feedback_autofill: { ready: true, reason: null },
+    },
+    plans_url: 'http://localhost/plans',
+};
 
 describe('the feedback boxes', () => {
     it('shows every box, one per row', () => {
@@ -307,5 +334,100 @@ describe('reading the answer back', () => {
 
         // The words come from the answer on this card, not from another field.
         expect(spoken.map((part) => part.text)).toEqual(['Answer.']);
+    });
+});
+
+describe('the marking the AI wrote', () => {
+    const filled: FeedbackValues = {
+        ...emptyFeedbackValues(),
+        mistake: [
+            {
+                id: 'row-1',
+                text: 'I go yesterday',
+                correction_html: 'I went yesterday',
+                reason: 'Past tense',
+            },
+        ],
+    };
+
+    const lockTarget = (): Promise<AiLockTarget> =>
+        Promise.resolve({ sessionId: 7, questionId: 41 });
+
+    const turns: AiTurnContext[] = [
+        { question: 'Table for one?', answer: 'Yes please.' },
+    ];
+
+    it('offers a Premium learner the marking of this answer', () => {
+        const wrapper = mountCard(emptyFeedbackValues(), {
+            ai: premium,
+            topic: 'Ordering at a restaurant',
+            turns,
+            lockTarget,
+        });
+
+        const panel = wrapper.findComponent(AiFeedbackPanel);
+
+        expect(panel.exists()).toBe(true);
+        expect(panel.props('questionText')).toContain('Question?');
+        expect(panel.props('answerText')).toContain('Answer.');
+        expect(panel.props('turns')).toEqual(turns);
+
+        wrapper.unmount();
+    });
+
+    it('hands the boxes the AI wrote up to the page', () => {
+        const wrapper = mountCard(emptyFeedbackValues(), {
+            ai: premium,
+            lockTarget,
+        });
+
+        wrapper.findComponent(AiFeedbackPanel).vm.$emit('filled', filled);
+
+        expect(wrapper.emitted('autofilled')?.[0]?.[0]).toEqual(filled);
+
+        wrapper.unmount();
+    });
+
+    it('locks all five boxes with the card', () => {
+        const wrapper = mountCard(emptyFeedbackValues(), {
+            ai: premium,
+            aiLocked: true,
+            lockTarget,
+        });
+
+        expect(
+            wrapper
+                .findAllComponents(FeedbackBox)
+                .every((box) => box.props('locked') === true),
+        ).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('reports the lock the learner was warned about', () => {
+        const wrapper = mountCard(emptyFeedbackValues(), {
+            ai: premium,
+            aiLocked: true,
+            lockTarget,
+        });
+
+        wrapper.findComponent(AiFeedbackPanel).vm.$emit('lock', false);
+
+        expect(wrapper.emitted('aiLock')).toEqual([[false]]);
+
+        wrapper.unmount();
+    });
+
+    it('offers nothing to a learner the page has not put in AI Mode', () => {
+        const wrapper = mountCard();
+
+        expect(wrapper.findComponent(AiFeedbackPanel).exists()).toBe(false);
+        expect(
+            wrapper
+                .findAllComponents(FeedbackBox)
+                .every((box) => box.props('locked') === false),
+        ).toBe(true);
+
+        wrapper.unmount();
     });
 });

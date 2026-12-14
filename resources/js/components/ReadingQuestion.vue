@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/collapsible';
 import { isRichTextBlank } from '@/lib/rich-text';
 import {
+    readingColumnLabel,
     readingEntryPreview,
     type ReadingEntry,
     type ReadingSection,
@@ -118,11 +119,6 @@ const naturalAnswerTarget = computed<(() => HTMLElement | null) | undefined>(
         return () => document.getElementById(id);
     },
 );
-
-/** Reading pages drop "(optional)": the reader is past the question. */
-function friendlyLabel(label: string): string {
-    return label.replace(/\s*\(optional\)$/u, '');
-}
 
 /** The readable part of one of this question's saved blocks. */
 function blockTarget(id: string): () => HTMLElement | null {
@@ -344,7 +340,9 @@ function detailSpeechTarget(
                                         <dt
                                             class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
                                         >
-                                            {{ friendlyLabel(detail.label) }}
+                                            {{
+                                                readingColumnLabel(detail.label)
+                                            }}
                                         </dt>
                                         <dd
                                             :id="
@@ -395,7 +393,7 @@ function detailSpeechTarget(
                                                 <SpeechPlayButton
                                                     class="shrink-0"
                                                     size="icon-xs"
-                                                    :label="`Read ${friendlyLabel(detail.label)} aloud`"
+                                                    :label="`Read ${readingColumnLabel(detail.label)} aloud`"
                                                     :target="
                                                         detailSpeechTarget(
                                                             entryKey(

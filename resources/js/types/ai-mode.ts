@@ -102,3 +102,9 @@ export interface AiLockResult {
     locked: boolean;
     ai_filled_at: string | null;
 }
+
+/** Where a card sits on the server, once its session and row have saved. */
+export interface AiLockTarget {
+    sessionId: number | null;
+    questionId: number | undefined;
+}

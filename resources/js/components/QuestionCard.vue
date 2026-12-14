@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Trash2Icon } from '@lucide/vue';
+import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
@@ -8,35 +10,70 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AttentionFocus } from '@/lib/attention';
 import { feedbackBoxes } from '@/lib/feedback';
-import { appendSpokenAnswer } from '@/lib/rich-text';
-import type { FeedbackType, FeedbackValue, FeedbackValues } from '@/types';
+import { appendSpokenAnswer, richTextToText } from '@/lib/rich-text';
+import type {
+    AiLockTarget,
+    AiModeConfig,
+    AiTurnContext,
+    FeedbackType,
+    FeedbackValue,
+    FeedbackValues,
+} from '@/types';
 
-const props = defineProps<{
-    number: number;
-    /** Stable client key, used to build field ids that survive reordering. */
-    uid: string;
-    questionHtml: string;
-    answerHtml: string;
-    /** The tutor's overall remark about the whole answer, kept apart from the boxes. */
-    feedbackHtml: string;
-    feedback: FeedbackValues;
-    questionError?: string;
-    answerError?: string;
-    feedbackError?: string;
-    feedbackErrors?: Partial<Record<FeedbackType, string>>;
-    /** The one row in this question that focus should be moved to. */
-    focusTarget?: AttentionFocus | null;
-    /** Whether AI Mode turns a recording of this answer into words on the device. */
-    canTranscribe?: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        number: number;
+        /** Stable client key, used to build field ids that survive reordering. */
+        uid: string;
+        questionHtml: string;
+        answerHtml: string;
+        /** The tutor's overall remark about the whole answer, kept apart from the boxes. */
+        feedbackHtml: string;
+        feedback: FeedbackValues;
+        questionError?: string;
+        answerError?: string;
+        feedbackError?: string;
+        feedbackErrors?: Partial<Record<FeedbackType, string>>;
+        /** The one row in this question that focus should be moved to. */
+        focusTarget?: AttentionFocus | null;
+        /** Whether AI Mode turns a recording of this answer into words on the device. */
+        canTranscribe?: boolean;
+        /** What AI Mode offers this learner, so the card knows whether to ask at all. */
+        ai?: AiModeConfig;
+        topic?: string;
+        /** The turns before this one, sent as the context the marking reads. */
+        turns?: AiTurnContext[];
+        /** Whether the boxes hold words the AI wrote, and so stay locked. */
+        aiLocked?: boolean;
+        /** Saves the card and reports where it lives, for the lock the panel asks for. */
+        lockTarget?: () => Promise<AiLockTarget>;
+    }>(),
+    {
+        ai: undefined,
+        topic: '',
+        turns: () => [],
+        aiLocked: false,
+        lockTarget: () =>
+            Promise.resolve({ sessionId: null, questionId: undefined }),
+    },
+);
 
 const emit = defineEmits<{
     (event: 'update:questionHtml', value: string): void;
     (event: 'update:answerHtml', value: string): void;
     (event: 'update:feedbackHtml', value: string): void;
     (event: 'update:feedback', type: FeedbackType, value: FeedbackValue): void;
+    (event: 'autofilled', values: FeedbackValues): void;
+    (event: 'aiLock', locked: boolean): void;
     (event: 'remove'): void;
 }>();
+
+/** The AI marks words rather than markup, so the panel gets what the fields read as. */
+const questionText = computed(() => richTextToText(props.questionHtml));
+const answerText = computed(() => richTextToText(props.answerHtml));
+
+/** Only a page that put this card in AI Mode may spend credits on it. */
+const aiAsked = computed(() => props.ai !== undefined);
 
 /** The row of this box to focus, when the focus target points at this box. */
 function focusEntryId(boxType: FeedbackType): string | null {
@@ -168,6 +205,20 @@ function addSpokenWords(words: string): void {
             <!-- One box per row, so a box with entries never squeezes or
                 stretches the box above or below it. -->
             <div class="space-y-3">
+                <AiFeedbackPanel
+                    v-if="aiAsked"
+                    :ai="props.ai"
+                    :number="props.number"
+                    :topic="props.topic"
+                    :question-text="questionText"
+                    :answer-text="answerText"
+                    :turns="props.turns"
+                    :locked="props.aiLocked"
+                    :lock-target="props.lockTarget"
+                    @filled="emit('autofilled', $event)"
+                    @lock="emit('aiLock', $event)"
+                />
+
                 <FeedbackBox
                     v-for="box in feedbackBoxes"
                     :key="box.type"
@@ -177,6 +228,7 @@ function addSpokenWords(words: string): void {
                     :model-value="props.feedback[box.type]"
                     :error="props.feedbackErrors?.[box.type]"
                     :focus-entry-id="focusEntryId(box.type)"
+                    :locked="props.aiLocked"
                     @update:model-value="
                         emit('update:feedback', box.type, $event)
                     "

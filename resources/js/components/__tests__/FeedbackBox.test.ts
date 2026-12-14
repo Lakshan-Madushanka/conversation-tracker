@@ -24,6 +24,7 @@ function mountBox(
         questionNumber: number;
         error: string;
         guided: boolean;
+        locked: boolean;
     }> = {},
 ) {
     const type = props.type ?? 'mistake';
@@ -501,6 +502,90 @@ describe('guided mode', () => {
         expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual([
             expect.objectContaining({ html: '' }),
         ]);
+
+        wrapper.unmount();
+    });
+});
+
+describe('a box the AI wrote', () => {
+    /** Fields another test left mounted, so only this box's own DOM is read. */
+    function hasNoFields(wrapper: ReturnType<typeof mountBox>): boolean {
+        return wrapper.find('input, textarea, .ProseMirror').exists() === false;
+    }
+
+    it('shows the words with no field left to change them', async () => {
+        const wrapper = mountBox({
+            type: 'mistake',
+            modelValue: 'I go yesterday',
+            locked: true,
+        });
+
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.text()).toContain('I go yesterday');
+        expect(hasNoFields(wrapper)).toBe(true);
+        expect(wrapper.find('[data-feedback-locked]').exists()).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('reads the columns the editor names, so a correction still says what it is', async () => {
+        const wrapper = mount(FeedbackBox, {
+            attachTo: document.body,
+            props: {
+                type: 'mistake',
+                fieldId: 'field-mistake',
+                questionNumber: 2,
+                locked: true,
+                modelValue: [
+                    {
+                        id: 'row-1',
+                        text: 'I go yesterday',
+                        correction_html: '<b>I went</b> yesterday',
+                        reason: 'Past tense',
+                    },
+                ],
+            },
+        });
+
+        await wrapper.vm.$nextTick();
+
+        const reading = wrapper.get('[data-feedback-locked]');
+
+        expect(reading.text()).toContain('Correction');
+        expect(reading.text()).toContain('Why');
+        // A formatted column is markup the editor wrote, so it shows as bold.
+        expect(reading.find('b').text()).toBe('I went');
+
+        wrapper.unmount();
+    });
+
+    it('keeps the natural version as text the learner cannot type into', async () => {
+        const wrapper = mountBox({
+            type: 'natural_version',
+            modelValue: '<p>I went there yesterday.</p>',
+            locked: true,
+        });
+
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.text()).toContain('I went there yesterday.');
+        expect(wrapper.find('.ProseMirror').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('says nothing back to the form while it is locked', async () => {
+        const wrapper = mountBox({
+            type: 'grammar_note',
+            modelValue: 'Use the past form.',
+            locked: true,
+        });
+
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.text()).toContain('Use the past form.');
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
 
         wrapper.unmount();
     });

@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import BackToLibrary from '@/components/BackToLibrary.vue';
+import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import EmptySessionDialog from '@/components/EmptySessionDialog.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
@@ -88,9 +89,12 @@ import { discardSession, finishSession } from '@/lib/session-finish';
 import { home } from '@/routes';
 import { edit as sessionsEdit, show as sessionsShow } from '@/routes/sessions';
 import type {
+    AiLockTarget,
     AiModeConfig,
+    AiTurnContext,
     FeedbackType,
     FeedbackValue,
+    FeedbackValues,
     FinishSummary,
     PracticeQuestionData,
     PracticeQuestionForm,
@@ -172,6 +176,49 @@ const askedQuestions = computed(() =>
         .map((question) => richTextToText(question.question_html).trim())
         .filter((text) => text !== ''),
 );
+
+/**
+ * The turns a card's marking reads: everything said before it, as words rather
+ * than markup. A card with nothing said yet is not a turn.
+ */
+function turnsBefore(index: number): AiTurnContext[] {
+    return questions.value
+        .slice(0, index)
+        .map((question) => ({
+            question: richTextToText(question.question_html).trim(),
+            answer: richTextToText(question.answer_html).trim(),
+        }))
+        .filter((turn) => turn.question !== '' && turn.answer !== '');
+}
+
+/**
+ * Where the lock the panel asks for will land. The lock belongs to the saved
+ * row, so an unsaved card is flushed first and the ids it came back with are
+ * the ones used. Nothing is said about a card the server still has not kept.
+ */
+async function lockTargetFor(
+    question: PracticeQuestionForm,
+): Promise<AiLockTarget> {
+    await saveNow();
+
+    return {
+        sessionId: sessionId.value,
+        questionId: question.serverId ?? undefined,
+    };
+}
+
+/** The boxes the tutor wrote replace whatever the learner had in them. */
+function applyAutofill(
+    question: PracticeQuestionForm,
+    values: FeedbackValues,
+): void {
+    question.feedback = values;
+}
+
+/** The card holds the lock, so a reload reads it back from the saved row. */
+function applyAiLock(question: PracticeQuestionForm, locked: boolean): void {
+    question.aiLocked = locked;
+}
 
 /**
  * Collapsed question cards, for long sessions. A card the learner has opened
@@ -401,6 +448,19 @@ const {
     onLoadLatest: (session) => {
         topic.value = session.topic.name;
         questions.value = questionsFromPayload(session.questions);
+    },
+    onSaved: (saved) => {
+        // A card the server has just created gains the row it was kept in, which
+        // is where the AI's lock has to go. Only the id is taken: the marking
+        // lands on the card before the server is told about it, so the lock
+        // stays as this page has it.
+        saved.questions.forEach((question, index) => {
+            const card = questions.value[index];
+
+            if (card !== undefined) {
+                card.serverId = question.id;
+            }
+        });
     },
 });
 
@@ -1349,6 +1409,23 @@ onBeforeUnmount(() => {
                         :can-transcribe="spokenAnswers"
                         @transcript="addSpokenWords"
                     />
+                    <AiFeedbackPanel
+                        v-if="props.ai !== undefined"
+                        :ai="props.ai"
+                        :number="guidedQuestion + 1"
+                        :topic="topic"
+                        :question-text="
+                            richTextToText(guidedQuestionForm.question_html)
+                        "
+                        :answer-text="
+                            richTextToText(guidedQuestionForm.answer_html)
+                        "
+                        :turns="turnsBefore(guidedQuestion)"
+                        :locked="guidedQuestionForm.aiLocked === true"
+                        :lock-target="() => lockTargetFor(guidedQuestionForm)"
+                        @filled="applyAutofill(guidedQuestionForm, $event)"
+                        @lock="applyAiLock(guidedQuestionForm, $event)"
+                    />
                 </template>
 
                 <FeedbackBox
@@ -1359,6 +1436,7 @@ onBeforeUnmount(() => {
                     :model-value="guidedQuestionForm.feedback[guidedBoxType]"
                     :error="feedbackErrors(guidedQuestion)[guidedBoxType]"
                     :focus-entry-id="guidedFocusEntryId"
+                    :locked="guidedQuestionForm.aiLocked === true"
                     guided
                     @update:model-value="updateGuidedBox"
                 />
@@ -1588,6 +1666,11 @@ onBeforeUnmount(() => {
                                     :feedback-errors="feedbackErrors(index)"
                                     :focus-target="focusTarget"
                                     :can-transcribe="spokenAnswers"
+                                    :ai="props.ai"
+                                    :topic="topic"
+                                    :turns="turnsBefore(index)"
+                                    :ai-locked="question.aiLocked === true"
+                                    :lock-target="() => lockTargetFor(question)"
                                     @update:feedback="
                                         (type, value) =>
                                             setFeedbackValue(
@@ -1596,6 +1679,10 @@ onBeforeUnmount(() => {
                                                 value,
                                             )
                                     "
+                                    @autofilled="
+                                        applyAutofill(question, $event)
+                                    "
+                                    @ai-lock="applyAiLock(question, $event)"
                                     @remove="requestRemove(index)"
                                 />
 
@@ -1637,6 +1724,11 @@ onBeforeUnmount(() => {
                             :feedback-errors="feedbackErrors(index)"
                             :focus-target="focusTarget"
                             :can-transcribe="spokenAnswers"
+                            :ai="props.ai"
+                            :topic="topic"
+                            :turns="turnsBefore(index)"
+                            :ai-locked="question.aiLocked === true"
+                            :lock-target="() => lockTargetFor(question)"
                             @update:feedback="
                                 (type, value) =>
                                     setFeedbackValue(
@@ -1645,6 +1737,8 @@ onBeforeUnmount(() => {
                                         value,
                                     )
                             "
+                            @autofilled="applyAutofill(question, $event)"
+                            @ai-lock="applyAiLock(question, $event)"
                             @remove="requestRemove(index)"
                         />
                     </div>

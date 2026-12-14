@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Actions\Billing\DrawCredits;
 use App\Ai\Agents\MeteredAgent;
+use App\Ai\Agents\MeteredStructuredAgent;
 use App\Enums\AiFeature;
 use App\Enums\CreditGrantType;
 use App\Exceptions\AiAccessExpiredException;
@@ -18,6 +19,11 @@ use App\Queries\AiModelCatalog;
 use App\Queries\CreditBalance;
 use App\Queries\FeatureAiSettings;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Ai\Responses\AgentResponse;
+use Laravel\Ai\Responses\StructuredAgentResponse;
 use RuntimeException;
 
 /**
@@ -31,6 +37,10 @@ use RuntimeException;
  * never charged for an answer that never arrived. A call that started with
  * credits is allowed to finish; its true cost is recorded even when it
  * overshoots, and the displayed balance clamps at zero.
+ *
+ * Both shapes of call — prose and structured JSON — pay the same way, so the
+ * metering lives here once and the two public methods differ only in the agent
+ * they hand the provider.
  */
 final readonly class AiGateway
 {
@@ -48,6 +58,81 @@ final readonly class AiGateway
         string $prompt,
         ?int $maxTokens = null,
     ): AiCallResult {
+        $setting = $this->spendableSettingFor($user, $feature);
+        $model = $this->pricedModelFor($setting);
+
+        $response = MeteredAgent::make(
+            agentInstructions: $instructions,
+            tokenLimit: $maxTokens ?? $setting->max_tokens,
+            temperature: $setting->temperature,
+        )->prompt($prompt, provider: $model->provider, model: $model->model);
+
+        $cost = $this->charge($user, $feature, $model, $response);
+
+        return new AiCallResult(
+            text: $response->text,
+            inputTokens: $response->usage->inputTokens,
+            outputTokens: $response->usage->outputTokens,
+            creditsUsed: $cost['credits_used'],
+            usageId: $cost['usage_id'],
+        );
+    }
+
+    /**
+     * Ask for an answer the app can act on rather than read.
+     *
+     * The schema is the caller's, because each feature knows the shape it
+     * needs; the gateway only guarantees the call was paid for. A provider that
+     * answers with nothing usable still costs what it cost — the tokens were
+     * spent — so the caller decides what to do about the unusable answer.
+     *
+     * @param  Closure(JsonSchema): array<string, Type>  $schema
+     */
+    public function generateStructured(
+        User $user,
+        AiFeature $feature,
+        string $instructions,
+        string $prompt,
+        Closure $schema,
+        ?int $maxTokens = null,
+    ): AiStructuredResult {
+        $setting = $this->spendableSettingFor($user, $feature);
+        $model = $this->pricedModelFor($setting);
+
+        /** @var AgentResponse $response */
+        $response = MeteredStructuredAgent::make(
+            agentInstructions: $instructions,
+            schema: $schema,
+            tokenLimit: $maxTokens ?? $setting->max_tokens,
+            temperature: $setting->temperature,
+        )->prompt($prompt, provider: $model->provider, model: $model->model);
+
+        // A faked prompt, or a provider that ignored the schema, hands back plain
+        // text, so the shape is checked before anything is read from it.
+        if (! $response instanceof StructuredAgentResponse) {
+            throw new RuntimeException('The AI provider did not answer in the requested shape.');
+        }
+
+        $cost = $this->charge($user, $feature, $model, $response);
+
+        return new AiStructuredResult(
+            data: $response->structured,
+            inputTokens: $response->usage->inputTokens,
+            outputTokens: $response->usage->outputTokens,
+            creditsUsed: $cost['credits_used'],
+            usageId: $cost['usage_id'],
+        );
+    }
+
+    /**
+     * The feature's settings, once Premium is open and credits remain.
+     *
+     * The order is deliberate: access and configuration are refused before a
+     * single token is asked for, so a learner who cannot pay never reaches the
+     * provider.
+     */
+    private function spendableSettingFor(User $user, AiFeature $feature): FeatureAiSetting
+    {
         if (! $user->hasPremiumAccess()) {
             throw new AiAccessExpiredException;
         }
@@ -58,22 +143,32 @@ final readonly class AiGateway
             throw new RuntimeException("No AI model is configured for the {$feature->value} feature yet.");
         }
 
+        if (! $this->balance->hasCredits($user)) {
+            throw new AiCreditsExhaustedException;
+        }
+
+        return $setting;
+    }
+
+    /** The priced row the call charges from, so an unpriced pair never runs. */
+    private function pricedModelFor(FeatureAiSetting $setting): AiModel
+    {
         $model = $this->catalog->activeFor($setting->provider->value, $setting->model);
 
         if (! $model instanceof AiModel) {
             throw new RuntimeException('The configured AI model has no active price.');
         }
 
-        if (! $this->balance->hasCredits($user)) {
-            throw new AiCreditsExhaustedException;
-        }
+        return $model;
+    }
 
-        $response = MeteredAgent::make(
-            agentInstructions: $instructions,
-            tokenLimit: $maxTokens ?? $setting->max_tokens,
-            temperature: $setting->temperature,
-        )->prompt($prompt, provider: $model->provider, model: $model->model);
-
+    /**
+     * Record the true cost of a call that arrived and draw the credits.
+     *
+     * @return array{credits_used: string, usage_id: int}
+     */
+    private function charge(User $user, AiFeature $feature, AiModel $model, AgentResponse $response): array
+    {
         $cost = CreditCostCalculator::calculate(
             inputTokens: $response->usage->inputTokens,
             outputTokens: $response->usage->outputTokens,
@@ -102,13 +197,7 @@ final readonly class AiGateway
             ],
         ]);
 
-        return new AiCallResult(
-            text: $response->text,
-            inputTokens: $response->usage->inputTokens,
-            outputTokens: $response->usage->outputTokens,
-            creditsUsed: $cost['credits_used'],
-            usageId: $usage->id,
-        );
+        return ['credits_used' => $cost['credits_used'], 'usage_id' => $usage->id];
     }
 
     /**

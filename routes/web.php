@@ -11,6 +11,7 @@ use App\Http\Controllers\AdminFinanceExportController;
 use App\Http\Controllers\AdminFinanceMarginController;
 use App\Http\Controllers\AdminFinanceRiskController;
 use App\Http\Controllers\AdminPlansController;
+use App\Http\Controllers\AdminSubscribersController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\AiModeController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -496,6 +497,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             ->name('finance.exports.transactions');
         Route::get('/finance/exports/daily', [AdminFinanceExportController::class, 'daily'])
             ->name('finance.exports.daily');
+
+        // The subscribers directory: identity and billing only, gated and
+        // audited like the other finance reports. export is declared before
+        // {account} so the word never binds as a user id.
+        Route::get('/subscribers', AdminSubscribersController::class)->name('subscribers.index');
+        Route::get('/subscribers/export', [AdminSubscribersController::class, 'export'])
+            ->name('subscribers.export');
+        Route::get('/subscribers/{account}', [AdminSubscribersController::class, 'show'])
+            ->name('subscribers.show');
 
         Route::middleware('throttle:admin-writes')->group(function (): void {
             Route::post('/finance/credit-health/adjust', [AdminCreditHealthController::class, 'adjust'])

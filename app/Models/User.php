@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AccountStatus;
-use App\Enums\Plan;
 use App\Enums\UserRole;
 use App\Support\AccountDeletionRules;
 use App\Support\EmailPolicy;
@@ -35,7 +34,7 @@ use Laravel\Cashier\Billable;
  * @property Carbon|null $trial_ends_at
  * @property Carbon|null $trial_used_at
  * @property Carbon|null $trial_ending_notified_at
- * @property Plan|null $pending_plan
+ * @property string|null $pending_plan
  * @property string|null $password
  * @property UserRole $role
  * @property string|null $remember_token
@@ -85,7 +84,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'trial_ends_at' => 'datetime',
             'trial_used_at' => 'datetime',
             'trial_ending_notified_at' => 'datetime',
-            'pending_plan' => Plan::class,
             'password' => 'hashed',
             'role' => UserRole::class,
             'two_factor_secret' => 'encrypted',
@@ -201,15 +199,15 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** The plan the active subscription is on, if its price is recognised. */
-    public function currentPlan(): ?Plan
+    public function currentPlan(): ?SubscriptionPlan
     {
-        return Plan::fromStripePriceId($this->subscription('default')?->stripe_price);
+        return SubscriptionPlan::forStripePriceId($this->subscription('default')?->stripe_price);
     }
 
     /** The plan a downgrade will move to at renewal, if one is scheduled. */
-    public function scheduledPlan(): ?Plan
+    public function scheduledPlan(): ?SubscriptionPlan
     {
-        return $this->pending_plan;
+        return SubscriptionPlan::forSlug($this->pending_plan);
     }
 
     /** Whether the current agreement version has been accepted. */

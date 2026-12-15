@@ -10,6 +10,7 @@ use App\Http\Controllers\AdminFinanceController;
 use App\Http\Controllers\AdminFinanceExportController;
 use App\Http\Controllers\AdminFinanceMarginController;
 use App\Http\Controllers\AdminFinanceRiskController;
+use App\Http\Controllers\AdminPlansController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\AiModeController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -461,7 +462,26 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             // have chosen keep their own pick.
             Route::put('/avatar/default', [AdminAvatarDefaultController::class, 'update'])
                 ->name('avatar.default.update');
+
+            // Subscription plans. The catalogue is seeded deactivated; Premium
+            // is on sale only while at least one plan is switched on. common-
+            // benefits is declared before {plan} so it never reads as an id.
+            Route::put('/plans/common-benefits', [AdminPlansController::class, 'updateCommonBenefits'])
+                ->name('plans.commonBenefits.update');
+            Route::post('/plans', [AdminPlansController::class, 'store'])
+                ->name('plans.store');
+            Route::put('/plans/{plan}', [AdminPlansController::class, 'update'])
+                ->whereNumber('plan')
+                ->name('plans.update');
+            Route::put('/plans/{plan}/active', [AdminPlansController::class, 'setActive'])
+                ->whereNumber('plan')
+                ->name('plans.active.update');
+            Route::delete('/plans/{plan}', [AdminPlansController::class, 'destroy'])
+                ->whereNumber('plan')
+                ->name('plans.delete');
         });
+
+        Route::get('/plans', [AdminPlansController::class, 'index'])->name('plans.index');
 
         // Finance and audit. Every screen and download asks its policy on the
         // server, and opening a report is itself recorded in the trail.

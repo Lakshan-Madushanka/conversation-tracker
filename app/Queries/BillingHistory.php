@@ -52,8 +52,8 @@ final readonly class BillingHistory
         return [
             'balance' => $this->balance->displayed($user),
             'subscription' => [
-                'plan' => $user->currentPlan()?->label(),
-                'scheduled_plan' => $user->scheduledPlan()?->label(),
+                'plan' => $user->currentPlan()?->name,
+                'scheduled_plan' => $user->scheduledPlan()?->name,
                 'subscribed' => $user->subscribed('default'),
                 'on_trial' => $user->onGenericTrial(),
                 'trial_ends_at' => $user->trial_ends_at,

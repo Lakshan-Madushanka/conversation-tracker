@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
-use App\Enums\Plan;
 use App\Models\FinancialTransaction;
 use App\Models\User;
 
 beforeEach(function (): void {
     config([
         'cashier.webhook.secret' => 'whsec_test',
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => 'price_pro',
     ]);
 });
 
@@ -53,7 +49,7 @@ it('records a subscription payment with its plan and period', function (): void 
     expect($row->type)->toBe(FinancialTransactionType::SubscriptionPayment)
         ->and($row->direction)->toBe(FinancialDirection::Income)
         ->and($row->amount_cents)->toBe(1200)
-        ->and($row->plan)->toBe(Plan::Plus->value)
+        ->and($row->plan)->toBe('plus')
         ->and($row->user_id)->toBe($user->id)
         ->and($row->stripe_ref)->toBe('in_finance')
         ->and($row->meta['period_start'])->toBe(now()->toDateString())
@@ -122,7 +118,7 @@ it('attributes a refund to the original payment', function (): void {
         'type' => FinancialTransactionType::SubscriptionPayment,
         'direction' => FinancialDirection::Income,
         'amount_cents' => 1200,
-        'plan' => Plan::Plus->value,
+        'plan' => 'plus',
         'meta' => ['payment_intent' => 'pi_refunded'],
     ]);
 
@@ -144,7 +140,7 @@ it('attributes a refund to the original payment', function (): void {
     expect($refund->direction)->toBe(FinancialDirection::Outcome)
         ->and($refund->amount_cents)->toBe(400)
         ->and($refund->user_id)->toBe($user->id)
-        ->and($refund->plan)->toBe(Plan::Plus->value)
+        ->and($refund->plan)->toBe('plus')
         ->and($refund->stripe_ref)->toBe('re_finance');
 });
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Billing;
 
-use App\Enums\Plan;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\StripeBilling;
 use Illuminate\Http\RedirectResponse;
@@ -29,11 +29,17 @@ final readonly class StartCheckout
      */
     public function handle(
         User $user,
-        Plan $plan,
+        SubscriptionPlan $plan,
         ?string $ipAddress,
         string $successUrl,
         string $cancelUrl,
     ): RedirectResponse {
+        if (! $plan->is_active) {
+            throw ValidationException::withMessages([
+                'plan' => 'This plan is not available yet.',
+            ]);
+        }
+
         if (! $plan->isConfigured()) {
             throw ValidationException::withMessages([
                 'plan' => 'This plan is not available yet.',

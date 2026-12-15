@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 
 /**
@@ -18,7 +19,10 @@ final readonly class CreditValuation
 {
     public static function current(User $user): string
     {
-        return $user->currentPlan()?->creditValue()
-            ?? (string) config('billing.trial.credit_value');
+        $plan = $user->currentPlan();
+
+        return $plan instanceof SubscriptionPlan
+            ? $plan->credit_value
+            : (string) config('billing.trial.credit_value');
     }
 }

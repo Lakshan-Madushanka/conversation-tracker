@@ -48,7 +48,7 @@ final readonly class CancelSubscription
             action: AuditAction::BillingCancelled,
             actor: $user,
             subject: $user,
-            newValues: ['plan' => $user->currentPlan()?->value],
+            newValues: ['plan' => $user->currentPlan()?->slug],
         );
     }
 }

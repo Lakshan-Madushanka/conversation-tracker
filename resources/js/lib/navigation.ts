@@ -5,6 +5,7 @@ import {
     BanknoteIcon,
     BookOpenIcon,
     ChartLineIcon,
+    CreditCardIcon,
     CpuIcon,
     DatabaseBackupIcon,
     DownloadIcon,
@@ -27,6 +28,7 @@ import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
 import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
 import { index as adminFinanceIndex } from '@/routes/admin/finance';
+import { index as adminPlansIndex } from '@/routes/admin/plans';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as plansIndex } from '@/routes/plans';
@@ -121,6 +123,13 @@ const adminAiSettingsNav: NavItem = {
     icon: CpuIcon,
 };
 
+/** The plan catalogue screen, which stays reachable whether or not Premium is on sale. */
+const adminPlansNav: NavItem = {
+    label: 'Plan management',
+    href: adminPlansIndex.url(),
+    icon: CreditCardIcon,
+};
+
 /** The finance dashboard, which reads the installation's money. */
 const adminFinanceNav: NavItem = {
     label: 'Finance',
@@ -139,6 +148,7 @@ const adminAuditLogNav: NavItem = {
 const adminNav: NavItem[] = [
     adminAccountsNav,
     adminAiSettingsNav,
+    adminPlansNav,
     adminFinanceNav,
     adminAuditLogNav,
 ];
@@ -191,22 +201,72 @@ function withAdminEntries(items: NavItem[]): NavItem[] {
     return next;
 }
 
+/**
+ * Whether the shared page props report Premium as on sale.
+ *
+ * The Plans entry disappears for learners while no plan is active, because
+ * there is nothing they could buy. An admin keeps the entry: the page they
+ * reach explains that Premium is closed and links to plan management. A
+ * layout mounted on its own in a test carries no page props, so the read
+ * falls back to showing the entry.
+ */
+function usePremiumOffered(): ComputedRef<boolean> {
+    const page = usePage();
+
+    return computed(() => {
+        const props = page.props as
+            | { premium?: { offered?: boolean } }
+            | undefined;
+
+        return props?.premium?.offered ?? true;
+    });
+}
+
+/** Drops the Plans entry for a learner while nothing is on sale. */
+function withoutLockedPlans(
+    items: NavItem[],
+    offered: boolean,
+    isAdmin: boolean,
+): NavItem[] {
+    if (offered || isAdmin) {
+        return items;
+    }
+
+    const plansHref = plansIndex.url();
+
+    return items.filter((item) => item.href !== plansHref);
+}
+
 /** The sidebar destinations this account may open. */
 export function useSidebarNav(): ComputedRef<NavItem[]> {
     const isAdmin = useIsAdmin();
+    const offered = usePremiumOffered();
 
-    return computed(() =>
-        isAdmin.value ? withAdminEntries(sidebarNav) : sidebarNav,
-    );
+    return computed(() => {
+        const items = withoutLockedPlans(
+            sidebarNav,
+            offered.value,
+            isAdmin.value,
+        );
+
+        return isAdmin.value ? withAdminEntries(items) : items;
+    });
 }
 
 /** The destinations tucked behind the mobile "More" sheet for this account. */
 export function useMobileMoreNav(): ComputedRef<NavItem[]> {
     const isAdmin = useIsAdmin();
+    const offered = usePremiumOffered();
 
-    return computed(() =>
-        isAdmin.value ? withAdminEntries(mobileMoreNav) : mobileMoreNav,
-    );
+    return computed(() => {
+        const items = withoutLockedPlans(
+            mobileMoreNav,
+            offered.value,
+            isAdmin.value,
+        );
+
+        return isAdmin.value ? withAdminEntries(items) : items;
+    });
 }
 
 function pathMatches(href: string, path: string): boolean {

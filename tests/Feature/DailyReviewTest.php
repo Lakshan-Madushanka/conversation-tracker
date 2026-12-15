@@ -1072,10 +1072,10 @@ describe('the daily review at scale', function (): void {
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
 
-        // The real progress reads add four fixed queries and the daily activity
-        // card adds two more; the total still does not grow with the size of
-        // the pool.
-        expect($queries)->toBeLessThanOrEqual(26);
+        // The real progress reads add four fixed queries, the daily activity
+        // card adds two more, and the premium offered check one; the total
+        // still does not grow with the size of the pool.
+        expect($queries)->toBeLessThanOrEqual(27);
 
         // And the suggestion at this size is full and honest: the natural
         // exercises take their shares, and the blank step draws a leftover
@@ -1101,8 +1101,8 @@ describe('the daily review at scale', function (): void {
         DB::disableQueryLog();
 
         // The number of queries does not grow with the number of items; the
-        // real progress reads are the same four fixed queries at any size, and
-        // the daily activity card adds two more.
-        expect($queries)->toBeLessThanOrEqual(26);
+        // real progress reads are the same four fixed queries at any size, the
+        // daily activity card adds two more, and the premium offered check one.
+        expect($queries)->toBeLessThanOrEqual(27);
     });
 });

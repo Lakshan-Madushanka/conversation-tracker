@@ -9,11 +9,11 @@ use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
-use App\Enums\Plan;
 use App\Models\AuditLog;
 use App\Models\CreditGrant;
 use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
+use App\Models\SubscriptionPlan;
 use App\Models\Usage;
 use App\Support\Money;
 use App\Support\NumericString;
@@ -171,12 +171,17 @@ final readonly class AggregateDailyFinancials
         CarbonImmutable $from,
         CarbonImmutable $to,
     ): void {
+        $plansByPrice = SubscriptionPlan::query()
+            ->whereNotNull('stripe_price_id')
+            ->get()
+            ->keyBy('stripe_price_id');
+
         Usage::query()
             ->with('subscription')
             ->whereBetween('created_at', [$from, $to])
-            ->each(function (Usage $usage) use (&$buckets): void {
+            ->each(function (Usage $usage) use (&$buckets, $plansByPrice): void {
                 $plan = $usage->subscription instanceof Subscription
-                    ? Plan::fromStripePriceId($usage->subscription->stripe_price)?->value
+                    ? $plansByPrice->get((string) $usage->subscription->stripe_price)?->slug
                     : null;
                 $key = $this->key($plan, $usage->feature->value, $usage->ai_model_id);
                 $buckets[$key] ??= $this->emptyBucket($plan, $usage->feature->value, $usage->ai_model_id);

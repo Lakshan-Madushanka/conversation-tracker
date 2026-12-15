@@ -30,6 +30,10 @@ declare module '@inertiajs/core' {
                 }>;
             };
             sidebarOpen: boolean;
+            /** Whether any subscription plan is on sale. */
+            premium: {
+                offered: boolean;
+            };
             read_aloud: {
                 voice_id: string | null;
                 rate: number;

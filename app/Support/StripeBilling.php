@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Enums\Plan;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use RuntimeException;
@@ -21,7 +21,7 @@ class StripeBilling
     /** Send the learner to Stripe Checkout for the chosen plan. */
     public function checkout(
         User $user,
-        Plan $plan,
+        SubscriptionPlan $plan,
         string $successUrl,
         string $cancelUrl,
     ): RedirectResponse {
@@ -30,7 +30,7 @@ class StripeBilling
             ->checkout([
                 'success_url' => $successUrl,
                 'cancel_url' => $cancelUrl,
-                'metadata' => ['plan' => $plan->value],
+                'metadata' => ['plan' => $plan->slug],
             ])
             ->redirect();
     }
@@ -47,10 +47,12 @@ class StripeBilling
         string $successUrl,
         string $cancelUrl,
     ): RedirectResponse {
+        $current = $user->currentPlan();
+
         return $user
             ->checkoutCharge(
                 (int) config('billing.topup.price_cents'),
-                ($user->currentPlan()?->label() ?? 'Premium').' credit top-up',
+                ($current instanceof SubscriptionPlan ? $current->name : 'Premium').' credit top-up',
                 1,
                 [
                     'success_url' => $successUrl,
@@ -68,7 +70,7 @@ class StripeBilling
      * renewal with no proration, because the learner already paid for the
      * higher plan until the period ends.
      */
-    public function change(User $user, Plan $plan, bool $prorate = true): void
+    public function change(User $user, SubscriptionPlan $plan, bool $prorate = true): void
     {
         $user->subscription('default')?->swap(
             $this->priceId($plan),
@@ -88,7 +90,7 @@ class StripeBilling
         $user->subscription('default')?->resume();
     }
 
-    private function priceId(Plan $plan): string
+    private function priceId(SubscriptionPlan $plan): string
     {
         return $plan->stripePriceId()
             ?? throw new RuntimeException('The plan has no Stripe price configured.');

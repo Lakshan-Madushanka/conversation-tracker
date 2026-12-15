@@ -8,6 +8,7 @@ use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\User;
+use App\Queries\PlanCatalogue;
 use App\Support\EmailPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +18,8 @@ use Illuminate\Validation\ValidationException;
  *
  * The decision is repeated inside a locked transaction so two quick clicks
  * cannot both read "unused" and start two trials. No Stripe subscription is
- * created: a non-null trial_ends_at is the generic trial Cashier reads.
+ * created: a non-null trial_ends_at is the generic trial Cashier reads. The
+ * trial only exists while Premium is on sale, i.e. while some plan is active.
  */
 final readonly class StartTrial
 {
@@ -25,6 +27,7 @@ final readonly class StartTrial
         private AcceptAgreement $agreements,
         private GrantTrialCredits $credits,
         private RecordAudit $recordAudit,
+        private PlanCatalogue $catalogue,
     ) {}
 
     /**
@@ -69,6 +72,12 @@ final readonly class StartTrial
      */
     private function guard(User $user): void
     {
+        if (! $this->catalogue->offered()) {
+            throw ValidationException::withMessages([
+                'trial' => 'Premium is not available right now.',
+            ]);
+        }
+
         if (! $user->hasVerifiedEmail()) {
             throw ValidationException::withMessages([
                 'trial' => 'Confirm your email address before starting the trial.',

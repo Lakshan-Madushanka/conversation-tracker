@@ -135,6 +135,7 @@ it('reads one page of history in a flat number of queries', function (): void {
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    // The total, the page's attempts and their items — never one query per row.
-    expect(count($queries))->toBeLessThanOrEqual(4);
+    // The total, the page's attempts and their items — never one query per
+    // row. The shared premium offered check adds its one constant query.
+    expect(count($queries))->toBeLessThanOrEqual(5);
 });

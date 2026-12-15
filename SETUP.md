@@ -99,11 +99,11 @@ The app sends the token, secret and visitor IP to `https://challenges.cloudflare
 
 Stripe (through Laravel Cashier) powers the Premium plans, the card-free trial, Checkout, plan changes, cancellation and resume.
 
-- Plans, prices and credits live in `config/billing.php`; the plan enum is `App\Enums\Plan`.
+- Plans, prices, credits and selling points live in the database (`subscription_plans` and `plan_features`) and are managed on `/admin/plans`. Migrations seed Starter, Plus and Pro **deactivated**, so Premium stays closed until an admin turns a plan on.
 - Checkout is `App\Actions\Billing\StartCheckout` through `App\Support\StripeBilling`.
 - The webhook endpoint is `POST /stripe/webhook` handled by `App\Http\Controllers\StripeWebhookController`.
 
-All amounts in `config/billing.php` are in USD. Keep the Stripe prices in USD too, because the app formats the configured amounts itself.
+All amounts are in USD. Keep the Stripe prices in USD too, because the app formats the plan amounts itself.
 
 ### 1. Get API keys
 
@@ -120,7 +120,7 @@ STRIPE_SECRET=sk_test_...
 
 ### 2. Create the products and prices
 
-Create one product per plan with a single **monthly recurring** price in **USD**:
+Create one product per plan with a single **monthly recurring** price in **USD**. These are the prices of the seeded catalogue; an admin can later change plans (and add new ones) on `/admin/plans`.
 
 | Plan    | Environment variable   | Monthly price |
 | ------- | ---------------------- | ------------- |
@@ -128,7 +128,7 @@ Create one product per plan with a single **monthly recurring** price in **USD**
 | Plus    | `STRIPE_PRICE_PLUS`    | $12.00        |
 | Pro     | `STRIPE_PRICE_PRO`     | $25.00        |
 
-Copy each price ID (`price_...`) into `.env`:
+Copy each price ID (`price_...`) into `.env` **before the first `php artisan migrate`**: the seed migration reads these variables and stores them as the plans' Stripe price IDs.
 
 ```ini
 STRIPE_PRICE_STARTER=price_...
@@ -136,7 +136,7 @@ STRIPE_PRICE_PLUS=price_...
 STRIPE_PRICE_PRO=price_...
 ```
 
-A plan without a price ID is treated as unavailable: it stays visible but checkout is disabled. If you change a price in `config/billing.php`, change the matching Stripe price too. Changing the Stripe price ID alone does not change the amount shown on the plans page.
+A plan without a price ID is treated as unavailable: it stays visible but checkout is disabled. After the first migration the environment variables no longer matter for these plans — set or change a plan's Stripe price ID (and its displayed price together with it) on the admin Plans screen. Changing the Stripe price ID alone does not change the amount shown on the plans page, and a plan can only be edited while no subscriber renews within the next seven days.
 
 The trial is a local, card-free trial managed by the app, so no Stripe trial settings are needed.
 

@@ -53,6 +53,18 @@ enum AuditAction: string
 
     case AvatarDefaultUpdated = 'admin.avatar.default_updated';
 
+    case AdminPlanCreated = 'admin.plan.created';
+
+    case AdminPlanUpdated = 'admin.plan.updated';
+
+    case AdminPlanActivated = 'admin.plan.activated';
+
+    case AdminPlanDeactivated = 'admin.plan.deactivated';
+
+    case AdminPlanDeleted = 'admin.plan.deleted';
+
+    case AdminPlanCommonBenefitsUpdated = 'admin.plan.common_benefits_updated';
+
     case FinanceReportViewed = 'finance.report.viewed';
 
     case FinanceExportDownloaded = 'finance.export.downloaded';
@@ -78,7 +90,13 @@ enum AuditAction: string
             self::AccountSuspended,
             self::AccountReinstated,
             self::AdminLogin,
-            self::AvatarDefaultUpdated => 'admin',
+            self::AvatarDefaultUpdated,
+            self::AdminPlanCreated,
+            self::AdminPlanUpdated,
+            self::AdminPlanActivated,
+            self::AdminPlanDeactivated,
+            self::AdminPlanDeleted,
+            self::AdminPlanCommonBenefitsUpdated => 'admin',
             self::BillingTrialStarted,
             self::BillingSubscribed,
             self::BillingCancelled,
@@ -122,6 +140,12 @@ enum AuditAction: string
             self::AccountReinstated => 'Account reinstated',
             self::AdminLogin => 'Admin signed in',
             self::AvatarDefaultUpdated => 'Default avatar changed',
+            self::AdminPlanCreated => 'Subscription plan created',
+            self::AdminPlanUpdated => 'Subscription plan updated',
+            self::AdminPlanActivated => 'Subscription plan activated',
+            self::AdminPlanDeactivated => 'Subscription plan deactivated',
+            self::AdminPlanDeleted => 'Subscription plan deleted',
+            self::AdminPlanCommonBenefitsUpdated => 'Shared benefits updated',
             self::FinanceReportViewed => 'Finance report viewed',
             self::FinanceExportDownloaded => 'Finance export downloaded',
             self::DataExported => 'Data exported',

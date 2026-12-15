@@ -7,10 +7,11 @@ declare(strict_types=1);
 | Billing
 |--------------------------------------------------------------------------
 |
-| Premium mode prices, the trial and the credit model in one place. Dollar
-| amounts are stored as integer cents and the value of one credit as a
-| decimal string, so a plan can be tuned here without a code change or a
-| loss of precision.
+| Premium mode prices, the trial and the credit model in one place. The plan
+| catalogue lives in the database and is managed by an admin; the trial,
+| top-up and margin settings below stay configuration. Dollar amounts are
+| stored as integer cents and the value of one credit as a decimal string, so
+| nothing loses precision.
 |
 */
 
@@ -69,35 +70,13 @@ return [
     'retention_years' => 7,
 
     /*
-     * The plans a learner can pick. Stripe price IDs stay in the environment
-     * because they differ per Stripe account; a plan without one is shown as
-     * unavailable rather than sending the learner to a broken checkout.
+     * The plans a learner can pick live in the subscription_plans table and
+     * are managed on the admin Plans screen. The migration seeds Starter, Plus
+     * and Pro deactivated, taking their Stripe price IDs from STRIPE_PRICE_*
+     * in the environment because they differ per Stripe account; a plan
+     * without one is shown as unavailable rather than sending the learner to
+     * a broken checkout.
      */
-    'plans' => [
-        'starter' => [
-            'label' => 'Starter',
-            'price_cents' => 500,
-            'credits' => 500,
-            'credit_value' => '0.01',
-            'stripe_price_id' => env('STRIPE_PRICE_STARTER'),
-        ],
-
-        'plus' => [
-            'label' => 'Plus',
-            'price_cents' => 1200,
-            'credits' => 1500,
-            'credit_value' => '0.008',
-            'stripe_price_id' => env('STRIPE_PRICE_PLUS'),
-        ],
-
-        'pro' => [
-            'label' => 'Pro',
-            'price_cents' => 2500,
-            'credits' => 4000,
-            'credit_value' => '0.00625',
-            'stripe_price_id' => env('STRIPE_PRICE_PRO'),
-        ],
-    ],
 
     /*
      * A curated blocklist for the trial. Matching is exact and includes

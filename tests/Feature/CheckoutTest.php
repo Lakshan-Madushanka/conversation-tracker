@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\Plan;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\UserAgreement;
 use App\Support\StripeBilling;
@@ -10,11 +10,8 @@ use Illuminate\Http\RedirectResponse;
 use Mockery\MockInterface;
 
 beforeEach(function (): void {
-    config([
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => null,
-    ]);
+    // Pro keeps its unconfigured state here, as on a fresh install.
+    activateBillingPlans(proPriceId: null);
 });
 
 it('records the agreement and sends the learner to Stripe checkout', function (): void {
@@ -27,11 +24,11 @@ it('records the agreement and sends the learner to Stripe checkout', function ()
             ->once()
             ->withArgs(fn (
                 User $given,
-                Plan $plan,
+                SubscriptionPlan $plan,
                 string $successUrl,
                 string $cancelUrl,
             ): bool => $given->is($user)
-                && $plan === Plan::Starter
+                && $plan->slug === 'starter'
                 && str_contains($successUrl, 'checkout=success')
                 && str_contains($cancelUrl, 'checkout=cancelled'))
             ->andReturn(new RedirectResponse('https://checkout.stripe.com/c/test'));

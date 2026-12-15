@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Enums\AiFeature;
-use App\Enums\Plan;
 use App\Models\AiModel;
 use App\Models\DailyFinancial;
+use App\Models\SubscriptionPlan;
 use App\Support\NumericString;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -33,15 +33,19 @@ final readonly class FinanceMargin
             ->filter(fn (DailyFinancial $row): bool => $row->plan !== null)
             ->groupBy('plan');
 
+        /** @var Collection<string, SubscriptionPlan> $plansByName */
+        $plansByName = SubscriptionPlan::query()->get()->keyBy('slug');
+
         $result = [];
 
         foreach ($rows as $plan => $group) {
             $income = (int) $group->sum('income_cents');
             $aiCost = (int) $group->sum('ai_cost_cents');
+            $named = $plansByName->get((string) $plan);
 
             $result[] = [
                 'plan' => (string) $plan,
-                'label' => Plan::tryFrom((string) $plan)?->label() ?? (string) $plan,
+                'label' => $named instanceof SubscriptionPlan ? $named->name : (string) $plan,
                 'income_cents' => $income,
                 'ai_cost_cents' => $aiCost,
                 'platform_charge_cents' => (int) $group->sum('platform_charge_cents'),

@@ -2,25 +2,17 @@
 
 declare(strict_types=1);
 
-use App\Enums\Plan;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\StripeBilling;
 use Mockery\MockInterface;
-
-beforeEach(function (): void {
-    config([
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => 'price_pro',
-    ]);
-});
 
 /**
  * A learner with one active Stripe subscription on the given plan.
  *
  * @param  array<string, mixed>  $overrides
  */
-function billingSubscribedUser(Plan $plan, array $overrides = []): User
+function billingSubscribedUser(SubscriptionPlan $plan, array $overrides = []): User
 {
     $user = User::factory()->create(['stripe_id' => 'cus_'.uniqid()]);
 
@@ -35,14 +27,19 @@ function billingSubscribedUser(Plan $plan, array $overrides = []): User
 }
 
 it('upgrades at once with proration', function (): void {
-    $user = billingSubscribedUser(Plan::Starter);
+    $user = billingSubscribedUser(billingPlan('starter'));
+    $plus = billingPlan('plus');
 
     $this->actingAs($user);
 
-    $this->mock(StripeBilling::class, function (MockInterface $mock) use ($user): void {
+    $this->mock(StripeBilling::class, function (MockInterface $mock) use ($user, $plus): void {
         $mock->shouldReceive('change')
             ->once()
-            ->with($user, Plan::Plus, true);
+            ->withArgs(fn (
+                User $given,
+                SubscriptionPlan $plan,
+                bool $prorate,
+            ): bool => $given->is($user) && $plan->is($plus) && $prorate);
     });
 
     $this->post(route('billing.plan.update'), ['plan' => 'plus'])
@@ -53,7 +50,7 @@ it('upgrades at once with proration', function (): void {
 });
 
 it('schedules a downgrade for renewal without touching Stripe yet', function (): void {
-    $user = billingSubscribedUser(Plan::Pro);
+    $user = billingSubscribedUser(billingPlan('pro'));
 
     $this->actingAs($user);
 
@@ -64,11 +61,11 @@ it('schedules a downgrade for renewal without touching Stripe yet', function ():
     $this->post(route('billing.plan.update'), ['plan' => 'starter'])
         ->assertRedirect(route('plans.index'));
 
-    expect($user->refresh()->pending_plan)->toBe(Plan::Starter);
+    expect($user->refresh()->pending_plan)->toBe('starter');
 });
 
 it('refuses a move to the plan the learner already holds', function (): void {
-    $user = billingSubscribedUser(Plan::Plus);
+    $user = billingSubscribedUser(billingPlan('plus'));
 
     $this->actingAs($user);
 
@@ -90,9 +87,22 @@ it('refuses a plan change without a subscription', function (): void {
 });
 
 it('refuses a plan change to an unconfigured plan', function (): void {
-    config(['billing.plans.pro.stripe_price_id' => null]);
+    billingPlan('pro')->forceFill(['stripe_price_id' => null])->save();
 
-    $user = billingSubscribedUser(Plan::Starter);
+    $user = billingSubscribedUser(billingPlan('starter'));
+
+    $this->actingAs($user);
+
+    $this->post(route('billing.plan.update'), ['plan' => 'pro'])
+        ->assertSessionHasErrors('plan');
+
+    expect($user->refresh()->pending_plan)->toBeNull();
+});
+
+it('refuses a plan change to a deactivated plan', function (): void {
+    billingPlan('pro')->forceFill(['is_active' => false])->save();
+
+    $user = billingSubscribedUser(billingPlan('starter'));
 
     $this->actingAs($user);
 
@@ -103,8 +113,8 @@ it('refuses a plan change to an unconfigured plan', function (): void {
 });
 
 it('cancels at the end of the period and drops a scheduled downgrade', function (): void {
-    $user = billingSubscribedUser(Plan::Pro);
-    $user->forceFill(['pending_plan' => Plan::Starter])->save();
+    $user = billingSubscribedUser(billingPlan('pro'));
+    $user->forceFill(['pending_plan' => 'starter'])->save();
 
     $this->actingAs($user);
 
@@ -129,7 +139,7 @@ it('refuses to cancel when no subscription is active', function (): void {
 });
 
 it('resumes a subscription that is inside its grace period', function (): void {
-    $user = billingSubscribedUser(Plan::Plus, [
+    $user = billingSubscribedUser(billingPlan('plus'), [
         'ends_at' => now()->addWeek(),
     ]);
 
@@ -145,7 +155,7 @@ it('resumes a subscription that is inside its grace period', function (): void {
 });
 
 it('refuses to resume a subscription that was not cancelled', function (): void {
-    $user = billingSubscribedUser(Plan::Plus);
+    $user = billingSubscribedUser(billingPlan('plus'));
 
     $this->actingAs($user);
 

@@ -42,7 +42,7 @@ final readonly class ResumeSubscription
             action: AuditAction::BillingResumed,
             actor: $user,
             subject: $user,
-            newValues: ['plan' => $user->currentPlan()?->value],
+            newValues: ['plan' => $user->currentPlan()?->slug],
         );
     }
 }

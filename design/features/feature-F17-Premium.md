@@ -332,8 +332,8 @@ This is a high-level implementation sequence, not a final file or schema design.
 9. **Add the user's billing and credit history.** Cashier invoices, top-ups, plan changes, grants, usage by feature and expiry, in the existing Settings patterns.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
 11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
-12. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
-13. **Add the Subscribers directory.** A query class, a FormRequest for the filters, a resource and a policy-protected Inertia page over the existing subscription, plan, credit, usage and financial tables — no new schema. Reuse the finance overview computations for MRR and per-subscriber income, and follow the existing guard-and-audit pattern for the CSV export.
+12. **Add the Subscribers directory.** A query class, a FormRequest for the filters, a resource and a policy-protected Inertia page over the existing subscription, plan, credit, usage and financial tables — no new schema. Reuse the finance overview computations for MRR and per-subscriber income, and follow the existing guard-and-audit pattern for the CSV export.
+13. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
 
 ### Data this feature adds
 
@@ -436,17 +436,7 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - The learner Plans page renders the active plans, the common benefits in saved order, and the shared-benefits blurb with plan names fetched from the backend instead of hard-coded.
 - Subscriber notification of plan changes stays out of scope until the separate Notifications feature exists.
 
-### Phase 8: Reviews, Progress and hardening
-
-**What it delivers:** The premium gating of the study features, plus the full verification pass.
-
-- Review and Progress are available with premium access and refuse calmly without it; the Home streak and activity chart follow the same gate.
-- Export remains available to every learner and is not gated; the admin backup stays admin-only.
-- The free recording, notebook, library and collections experience is unchanged.
-- Stress tests cover webhook idempotency, credit races, expiry and overshoot.
-- The full suite, Rector, Pint, PHPStan, `npm run check` and `npm run types:check` pass, and the design documents match the build.
-
-### Phase 9: Subscribers directory
+### Phase 8: Subscribers directory
 
 **What it delivers:** A policy-protected, read-only admin view of who is subscribed, on what plan, for how long, and what each has netted.
 
@@ -455,6 +445,16 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - The detail view shows subscription periods, plan changes, credit grants and balance, and the transaction timeline; no screen in the directory exposes study content.
 - The CSV export covers the filtered list; views and exports are audited with the applied filters, and non-admin roles are refused by policy, not by hidden navigation.
 - The summary cards agree with the finance dashboard for the same period, and the page works on phone, tablet and desktop in light and dark mode.
+
+### Phase 9: Reviews, Progress and hardening
+
+**What it delivers:** The premium gating of the study features, plus the full verification pass.
+
+- Review and Progress are available with premium access and refuse calmly without it; the Home streak and activity chart follow the same gate.
+- Export remains available to every learner and is not gated; the admin backup stays admin-only.
+- The free recording, notebook, library and collections experience is unchanged.
+- Stress tests cover webhook idempotency, credit races, expiry and overshoot.
+- The full suite, Rector, Pint, PHPStan, `npm run check` and `npm run types:check` pass, and the design documents match the build.
 
 ## Out of scope for now
 

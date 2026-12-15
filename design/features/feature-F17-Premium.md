@@ -18,7 +18,7 @@ Two boundaries keep the product honest:
 
 ### Decisions
 
-- **Plans and prices.** Starter at **$5/month for 500 credits**, Plus at **$12/month for 1,500 credits**, Pro at **$25/month for 4,000 credits**. A credit is worth **$0.01**, **$0.008** and **$0.00625** respectively. These are the initial set: plans are database records an admin manages (see *Subscription plan management (admin)* below), seeded by migration with these values, not configuration. Prices are stored as integer cents and credit values as decimal strings so a plan can be tuned without a code change.
+- **Plans and prices.** Starter at **$5/month for 500 credits**, Plus at **$12/month for 1,500 credits**, Pro at **$25/month for 4,000 credits**. A credit is worth **$0.01**, **$0.008** and **$0.00625** respectively. These are the initial set: plans are database records an admin manages (see _Subscription plan management (admin)_ below), seeded by migration with these values, not configuration. Prices are stored as integer cents and credit values as decimal strings so a plan can be tuned without a code change.
 - **Admin-managed plans.** An admin creates, updates, activates/deactivates and deletes plans from an admin screen; each plan carries a name, label, price, monthly credits, credit value, description, an ordered plan-feature list and a Stripe price ID, and the app keeps one ordered common-benefits list shown on every plan. The starter set (Starter, Plus, Pro) is seeded **deactivated** by migration. Premium is offered only while **at least one plan is active**; with none, the learner-side purchase path is hidden and only the admin sees plan management. A plan with active subscribers is editable only outside a **seven-day renewal window**, and price/name changes are bound by the auto-renewal compliance rules recorded in that section.
 - **Top-ups and rollover.** A top-up costs **$1 for 75 credits** and is offered only when the plan's credit limit is hit. Top-up credits expire at the end of the current billing period. Plan credits do **not** roll over; unused plan credits are lost at renewal.
 - **Card-free trial.** Seven days, once per account, with a fixed **250 credits** valued at the Starter rate and expiring when the trial ends. It uses Cashier's generic trial (`trial_ends_at`, `onGenericTrial()`), so no Stripe subscription exists until the learner picks a plan. A verified email, a disposable-email blocklist and rate limiting guard it. Subscribing during the trial ends it immediately and forfeits the remaining trial credits; there is no second trial.
@@ -317,23 +317,23 @@ This is a high-level implementation sequence, not a final file or schema design.
 
 ### Data this feature adds
 
-| Data                     | Owner       | Rule                                                                              |
-| ------------------------ | ----------- | --------------------------------------------------------------------------------- |
+| Data                     | Owner       | Rule                                                                                                                                                    |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscription_plans`     | system      | admin-managed plan rows; the starter set is seeded deactivated by migration; integer-cent price, credit value, Stripe price ID, active flag, sort order |
-| `plan_features`          | system      | ordered feature rows; a null plan link marks the common-benefits list; learner display follows the saved order |
-| `subscriptions`          | the learner | Cashier's table; one active subscription per learner                              |
-| `users.trial_ends_at`    | the learner | generic trial; once per account, never cleared to grant a second trial            |
-| `users.pending_plan`     | the learner | a scheduled downgrade applied at renewal                                          |
-| `user_agreements`        | the learner | version, accepted-at and IP; append-only acceptance record                        |
-| `ai_models`              | system      | historical rates per provider/model; a new row when a rate changes                |
-| `credit_grants`          | the learner | ledger rows by type with remaining credits, dollar value and expiry               |
-| `usage`                  | the learner | one row per AI call with tokens, charges, credits and period                      |
-| `feature_ai_settings`    | system      | provider/model, `max_tokens` and optional temperature per feature; audited writes |
-| `financial_transactions` | system      | append-only income/outcome rows; unique `(type, stripe_ref)`                      |
-| `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                |
-| `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path              |
-| processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                           |
-| AI lock on a question    | the learner | `practice_questions.ai_filled_at` / `ai_unlocked_at`; text only, never audio      |
+| `plan_features`          | system      | ordered feature rows; a null plan link marks the common-benefits list; learner display follows the saved order                                          |
+| `subscriptions`          | the learner | Cashier's table; one active subscription per learner                                                                                                    |
+| `users.trial_ends_at`    | the learner | generic trial; once per account, never cleared to grant a second trial                                                                                  |
+| `users.pending_plan`     | the learner | a scheduled downgrade applied at renewal                                                                                                                |
+| `user_agreements`        | the learner | version, accepted-at and IP; append-only acceptance record                                                                                              |
+| `ai_models`              | system      | historical rates per provider/model; a new row when a rate changes                                                                                      |
+| `credit_grants`          | the learner | ledger rows by type with remaining credits, dollar value and expiry                                                                                     |
+| `usage`                  | the learner | one row per AI call with tokens, charges, credits and period                                                                                            |
+| `feature_ai_settings`    | system      | provider/model, `max_tokens` and optional temperature per feature; audited writes                                                                       |
+| `financial_transactions` | system      | append-only income/outcome rows; unique `(type, stripe_ref)`                                                                                            |
+| `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                                                                                      |
+| `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path                                                                                    |
+| processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                                                                                                 |
+| AI lock on a question    | the learner | `practice_questions.ai_filled_at` / `ai_unlocked_at`; text only, never audio                                                                            |
 
 ## Implementation Steps
 

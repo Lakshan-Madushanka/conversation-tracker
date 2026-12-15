@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Queries\AvatarStyleStatus;
+use App\Queries\PlanCatalogue;
 use App\Queries\ReadAloudPreferenceStatus;
 use App\Support\SocialProviders;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly ReadAloudPreferenceStatus $readAloudPreference,
         private readonly AvatarStyleStatus $avatarStyle,
+        private readonly PlanCatalogue $plans,
     ) {}
 
     /**
@@ -81,6 +83,12 @@ class HandleInertiaRequests extends Middleware
             'avatar' => $user === null
                 ? null
                 : $this->avatarStyle->current(...),
+            // Whether Premium is on sale at all. The sidebar hides the Plans
+            // link for learners while no plan is active; admins keep it so the
+            // catalogue stays reachable. A guest never sees either query.
+            'premium' => [
+                'offered' => $user === null ? true : $this->plans->offered(),
+            ],
             // The retry window a 429 flashed before sending the learner back
             // to the screen they were using. Null outside a throttled answer.
             'throttle' => session('throttle'),

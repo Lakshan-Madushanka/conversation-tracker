@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,7 @@ pest()->extend(TestCase::class)
 
 pest()->beforeEach(function (): void {
     $this->actingAs(User::factory()->premium()->create());
+    activateBillingPlans();
 })->in('Feature');
 
 /*
@@ -142,4 +144,24 @@ function postStripeWebhook(string $body, ?string $signature = null): TestRespons
         server: $server,
         content: $body,
     );
+}
+
+/**
+ * Put the seeded catalogue into the state a set-up installation has: every
+ * plan on sale, starter and plus mapped to their test prices, pro to
+ * $proPriceId. Pass null for the old "pro has no Stripe price" default.
+ */
+function activateBillingPlans(?string $proPriceId = 'price_pro'): void
+{
+    SubscriptionPlan::query()->update(['is_active' => true]);
+
+    foreach (['starter' => 'price_starter', 'plus' => 'price_plus', 'pro' => $proPriceId] as $slug => $priceId) {
+        SubscriptionPlan::query()->where('slug', $slug)->update(['stripe_price_id' => $priceId]);
+    }
+}
+
+/** A seeded plan by slug, freshly loaded. */
+function billingPlan(string $slug): SubscriptionPlan
+{
+    return SubscriptionPlan::query()->where('slug', $slug)->sole();
 }

@@ -8,8 +8,8 @@ use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
-use App\Enums\Plan;
 use App\Models\CreditGrant;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -62,9 +62,9 @@ final readonly class GrantInvoiceCredits
             ? $invoice['lines']['data']
             : [];
 
-        $plan = Plan::fromStripePriceId($this->subscriptionPriceId($lines));
+        $plan = SubscriptionPlan::forStripePriceId($this->subscriptionPriceId($lines));
 
-        if (! $plan instanceof Plan) {
+        if (! $plan instanceof SubscriptionPlan) {
             return;
         }
 
@@ -89,9 +89,9 @@ final readonly class GrantInvoiceCredits
             $grant = CreditGrant::query()->forceCreate([
                 'user_id' => $user->getKey(),
                 'type' => CreditGrantType::Plan,
-                'credits' => (string) $plan->credits(),
-                'credits_remaining' => (string) $plan->credits(),
-                'credit_value' => $plan->creditValue(),
+                'credits' => (string) $plan->credits,
+                'credits_remaining' => (string) $plan->credits,
+                'credit_value' => $plan->credit_value,
                 'stripe_ref' => $invoiceId,
                 'expires_at' => $periodEnd,
             ]);
@@ -109,18 +109,18 @@ final readonly class GrantInvoiceCredits
      */
     private function grantUpgradeDifference(
         User $user,
-        Plan $newPlan,
+        SubscriptionPlan $newPlan,
         array $lines,
         string $invoiceId,
         CarbonImmutable $periodEnd,
     ): void {
-        $oldPlan = Plan::fromStripePriceId($this->proratedPriceId($lines));
+        $oldPlan = SubscriptionPlan::forStripePriceId($this->proratedPriceId($lines));
 
-        if (! $oldPlan instanceof Plan || ! $newPlan->isUpgradeFrom($oldPlan)) {
+        if (! $oldPlan instanceof SubscriptionPlan || ! $newPlan->isUpgradeFrom($oldPlan)) {
             return;
         }
 
-        $difference = $newPlan->credits() - $oldPlan->credits();
+        $difference = $newPlan->credits - $oldPlan->credits;
 
         if ($difference <= 0) {
             return;
@@ -137,7 +137,7 @@ final readonly class GrantInvoiceCredits
             'type' => CreditGrantType::Plan,
             'credits' => (string) $credits,
             'credits_remaining' => (string) $credits,
-            'credit_value' => $newPlan->creditValue(),
+            'credit_value' => $newPlan->credit_value,
             'stripe_ref' => $invoiceId,
             'expires_at' => $periodEnd,
         ]);

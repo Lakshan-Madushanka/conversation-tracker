@@ -34,7 +34,7 @@ final readonly class RecordTopupPayment
             amountCents: $amountCents,
             stripeRef: $sessionId,
             user: $user,
-            plan: $user->currentPlan()?->value,
+            plan: $user->currentPlan()?->slug,
             meta: array_filter([
                 'payment_intent' => isset($session['payment_intent']) && is_string($session['payment_intent'])
                     ? $session['payment_intent']

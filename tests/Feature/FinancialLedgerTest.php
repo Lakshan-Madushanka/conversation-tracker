@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\AiFeature;
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
-use App\Enums\Plan;
 use App\Models\AiModel;
 use App\Models\CreditGrant;
 use App\Models\DailyFinancial;
@@ -16,14 +15,6 @@ use App\Support\Money;
 use App\Support\RevenueAccrual;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
-
-beforeEach(function (): void {
-    config([
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => 'price_pro',
-    ]);
-});
 
 it('refuses every update and delete of a financial transaction', function (): void {
     $row = FinancialTransaction::factory()->create();
@@ -104,7 +95,7 @@ it('aggregates one date from income, usage, fees and credit movement', function 
         'type' => FinancialTransactionType::SubscriptionPayment,
         'direction' => FinancialDirection::Income,
         'amount_cents' => 3000,
-        'plan' => Plan::Plus->value,
+        'plan' => 'plus',
         'occurred_at' => '2026-06-01 09:00:00',
         'meta' => ['period_start' => '2026-06-01', 'period_end' => '2026-07-01'],
     ]);

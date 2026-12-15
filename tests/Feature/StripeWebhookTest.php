@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Enums\Plan;
 use App\Models\ProcessedWebhookEvent;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Notifications\PaymentFailed;
 use App\Support\StripeBilling;
@@ -11,12 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use Mockery\MockInterface;
 
 beforeEach(function (): void {
-    config([
-        'cashier.webhook.secret' => 'whsec_test',
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => 'price_pro',
-    ]);
+    config(['cashier.webhook.secret' => 'whsec_test']);
 });
 
 it('refuses a webhook without a valid signature', function (): void {
@@ -69,7 +64,7 @@ it('treats a replayed event as a no-op and notifies only once', function (): voi
 it('applies a scheduled downgrade when the renewal invoice is upcoming', function (): void {
     $user = User::factory()->create([
         'stripe_id' => 'cus_downgrade',
-        'pending_plan' => Plan::Starter,
+        'pending_plan' => 'starter',
     ]);
 
     $user->subscriptions()->create([
@@ -84,10 +79,10 @@ it('applies a scheduled downgrade when the renewal invoice is upcoming', functio
             ->once()
             ->withArgs(fn (
                 User $given,
-                Plan $plan,
+                SubscriptionPlan $plan,
                 bool $prorate,
             ): bool => $given->is($user)
-                && $plan === Plan::Starter
+                && $plan->slug === 'starter'
                 && $prorate === false);
     });
 

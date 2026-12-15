@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Actions\Finance;
 
 use App\Enums\FinancialTransactionType;
-use App\Enums\Plan;
 use App\Models\FinancialTransaction;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -42,7 +42,7 @@ final readonly class RecordInvoicePayment
             ? $invoice['lines']['data']
             : [];
 
-        $plan = Plan::fromStripePriceId($this->subscriptionPriceId($lines));
+        $plan = SubscriptionPlan::forStripePriceId($this->subscriptionPriceId($lines));
         [$periodStart, $periodEnd] = $this->period($invoice, $lines);
 
         return $this->record->handle(
@@ -50,7 +50,7 @@ final readonly class RecordInvoicePayment
             amountCents: $amountCents,
             stripeRef: $invoiceId,
             user: $user,
-            plan: $plan?->value,
+            plan: $plan?->slug,
             meta: array_filter([
                 'period_start' => $periodStart->toDateString(),
                 'period_end' => $periodEnd->toDateString(),

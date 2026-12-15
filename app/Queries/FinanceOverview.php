@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Queries;
 
-use App\Enums\Plan;
 use App\Models\DailyFinancial;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -132,9 +132,14 @@ final readonly class FinanceOverview
             ->get();
 
         $mrr = 0;
+        $plansByPrice = SubscriptionPlan::query()
+            ->whereNotNull('stripe_price_id')
+            ->get()
+            ->keyBy('stripe_price_id');
 
         foreach ($active as $subscription) {
-            $mrr += Plan::fromStripePriceId($subscription->stripe_price)?->priceCents() ?? 0;
+            $plan = $plansByPrice->get((string) $subscription->stripe_price);
+            $mrr += $plan instanceof SubscriptionPlan ? $plan->price_cents : 0;
         }
 
         $trialled = User::query()

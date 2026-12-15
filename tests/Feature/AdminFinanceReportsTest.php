@@ -6,7 +6,6 @@ use App\Enums\AiFeature;
 use App\Enums\CreditGrantType;
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
-use App\Enums\Plan;
 use App\Models\AiModel;
 use App\Models\AuditLog;
 use App\Models\CreditGrant;
@@ -88,7 +87,7 @@ it('breaks the margin down by plan, feature, model and provider', function (): v
 
     DailyFinancial::factory()->create([
         'date' => now()->toDateString(),
-        'plan' => Plan::Plus->value,
+        'plan' => 'plus',
         'feature' => AiFeature::RolePlayQuestion->value,
         'ai_model_id' => $model->id,
         'income_cents' => 1200,

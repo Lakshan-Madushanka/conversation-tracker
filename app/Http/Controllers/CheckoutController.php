@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\Billing\StartCheckout;
-use App\Enums\Plan;
 use App\Http\Requests\Billing\StartCheckoutRequest;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 
@@ -25,8 +25,10 @@ final class CheckoutController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        /** @var Plan $plan */
-        $plan = $request->enum('plan', Plan::class);
+        /** @var SubscriptionPlan $plan */
+        $plan = SubscriptionPlan::query()
+            ->where('slug', (string) $request->validated('plan'))
+            ->sole();
 
         return $startCheckout->handle(
             $user,

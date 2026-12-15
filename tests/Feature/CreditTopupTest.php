@@ -14,9 +14,6 @@ use Mockery\MockInterface;
 beforeEach(function (): void {
     config([
         'cashier.webhook.secret' => 'whsec_test',
-        'billing.plans.starter.stripe_price_id' => 'price_starter',
-        'billing.plans.plus.stripe_price_id' => 'price_plus',
-        'billing.plans.pro.stripe_price_id' => 'price_pro',
     ]);
 });
 

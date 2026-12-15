@@ -7,7 +7,7 @@ namespace App\Actions\Billing;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
-use App\Enums\Plan;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\StripeBilling;
 use Illuminate\Validation\ValidationException;
@@ -30,13 +30,19 @@ final readonly class ChangePlan
     /**
      * @throws ValidationException when there is no subscription to change
      */
-    public function handle(User $user, Plan $plan): void
+    public function handle(User $user, SubscriptionPlan $plan): void
     {
         $subscription = $user->subscription('default');
 
         if (! $subscription instanceof Subscription || $subscription->ended()) {
             throw ValidationException::withMessages([
                 'plan' => 'Start a subscription before changing plans.',
+            ]);
+        }
+
+        if (! $plan->is_active) {
+            throw ValidationException::withMessages([
+                'plan' => 'This plan is not available yet.',
             ]);
         }
 
@@ -48,13 +54,13 @@ final readonly class ChangePlan
 
         $current = $user->currentPlan();
 
-        if (! $current instanceof Plan) {
+        if (! $current instanceof SubscriptionPlan) {
             throw ValidationException::withMessages([
                 'plan' => 'The current plan could not be recognised.',
             ]);
         }
 
-        if ($current === $plan) {
+        if ($current->is($plan)) {
             throw ValidationException::withMessages([
                 'plan' => 'You are already on this plan.',
             ]);
@@ -70,22 +76,22 @@ final readonly class ChangePlan
                 action: AuditAction::BillingPlanChanged,
                 actor: $user,
                 subject: $user,
-                oldValues: ['plan' => $current->value],
-                newValues: ['plan' => $plan->value, 'prorated' => true],
+                oldValues: ['plan' => $current->slug],
+                newValues: ['plan' => $plan->slug, 'prorated' => true],
             );
 
             return;
         }
 
-        $user->forceFill(['pending_plan' => $plan])->save();
+        $user->forceFill(['pending_plan' => $plan->slug])->save();
 
         $this->recordAudit->handle(
             actorType: AuditActorType::User,
             action: AuditAction::BillingDowngradeScheduled,
             actor: $user,
             subject: $user,
-            oldValues: ['plan' => $current->value],
-            newValues: ['pending_plan' => $plan->value],
+            oldValues: ['plan' => $current->slug],
+            newValues: ['pending_plan' => $plan->slug],
         );
     }
 }

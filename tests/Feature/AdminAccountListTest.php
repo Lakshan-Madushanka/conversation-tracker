@@ -196,17 +196,20 @@ it('searches names and emails by any case-insensitive substring', function (): v
         'email' => 'zoe@elsewhere.test',
     ]);
 
+    // Background factory users (bootstrap learner, admin) can carry faker
+    // names that happen to contain "ali", so assert inclusion/exclusion
+    // rather than an exact result count.
     $this->get(route('admin.accounts.index', ['q' => 'ALI']))
         ->assertInertia(fn (Assert $page): Assert => $page
-            ->has('accounts.data', 1)
-            ->where('accounts.data.0.id', $alice->id)
+            ->where('accounts.data', fn (Collection $rows): bool => $rows->contains('id', $alice->id)
+                && ! $rows->contains('id', $zoe->id))
             ->where('filters.q', 'ALI')
         );
 
     $this->get(route('admin.accounts.index', ['q' => 'ALICE@EXAMPLE.COM']))
         ->assertInertia(fn (Assert $page): Assert => $page
-            ->has('accounts.data', 1)
-            ->where('accounts.data.0.id', $alice->id)
+            ->where('accounts.data', fn (Collection $rows): bool => $rows->contains('id', $alice->id)
+                && ! $rows->contains('id', $zoe->id))
         );
 
     $this->get(route('admin.accounts.index', ['q' => 'z']))

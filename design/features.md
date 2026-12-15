@@ -572,7 +572,7 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 - **AI Mode (premium only):** suggest a topic, then run an AI role-play that generates questions, speaks them with an avatar and word highlighting, accepts typed or spoken answers, and auto-fills structured feedback. Audio stays in the browser; only text is saved.
 - **Credits and limits:** a credit ledger (no rollover; top-ups expire at period end), an `AiGateway` that checks balance, calls the AI, records true usage and deducts credits. At 0 credits, only AI locks and a top-up is offered.
 - **Billing and credit history:** learners see invoices, top-ups, plan changes, grants, usage and balance in credits (never the platform-charge split).
-- **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation, plan management (create, edit, activate/deactivate, delete) and CSV export. Admin-only, policy-protected.
+- **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation, plan management (create, edit, activate/deactivate, delete), a read-only **subscribers directory** (who is subscribed, their plan, tenure and net income — billing data only, never study content) and CSV export. Admin-only, policy-protected.
 
 **Full details:** [Premium mode](features/feature-F17-Premium.md).
 
@@ -581,7 +581,7 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 ## Not Included in the First Version
 
 - Any built-in AI in the **free** core. The free app stays manual; practice conversations happen elsewhere. AI exists only inside **Premium** ([F17](features/feature-F17-Premium.md)), metered through the AI gateway.
-- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), and the Premium finance/audit area — never a learner's sessions, notebooks or reviews.
+- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), and the Premium finance/audit area — including the subscribers directory, which is billing-only — never a learner's sessions, notebooks or reviews.
 - Sharing one learner's material with another person.
 - Tax/VAT handling, multiple currencies, annual plans, coupons, and refunds from the UI (Stripe handles refunds).
 - Notification to subscribers when a plan changes; the plan-change notice is deferred to a separate Notifications feature ([F17](features/feature-F17-Premium.md)).

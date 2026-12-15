@@ -7,7 +7,7 @@ Premium mode adds an optional, paid tier to the app. The free app stays exactly 
 1. **Payment management** — admin-managed subscription plans, a card-free trial, Stripe subscriptions through `laravel/cashier`, the user agreement, and idempotent webhooks.
 2. **Usage management** — a credit ledger, an `AiGateway` that every AI call must pass through, per-feature model settings, and a daily pricing sync.
 3. **Premium features** — Review and exercises, Progress, and **AI Mode** (topic suggestion, AI role-play, and session auto-filling). The learner's own Data Export stays free for data-portability reasons and is not part of this tier.
-4. **Audit, income and outcome** — an append-only audit log, financial transactions, daily aggregates, reconciliation, and an admin reporting area.
+4. **Audit, income and outcome** — an append-only audit log, financial transactions, daily aggregates, reconciliation, and an admin reporting area that includes a **Subscribers directory**: who is subscribed, on what plan, for how long, and what each has netted.
 
 Two boundaries keep the product honest:
 
@@ -41,6 +41,7 @@ Two boundaries keep the product honest:
 - **The audit log is append-only and built on `spatie/laravel-activitylog`.** The package records each event with a subject, a causer, a stable `event`, old/new `attribute_changes` and extra `properties`; `App\Models\AuditLog` binds it to the existing `audit_logs` table and adds the `actor_type` (`user`, `admin`, `system`, `stripe`) the package cannot express. `RecordAudit` stays the only writer. Model events and a guarded query builder refuse update and delete, and the database user should have no `UPDATE`/`DELETE` rights on the table. The package's `activitylog:clean` command is never scheduled; retention is declared by `billing.retention_years` and pruning remains a deliberate future operation. Hash chaining is deferred to a later hardening step unless a compliance rule demands it.
 - **Roles stay Learner and Admin.** No `auditor` role and no billing role are added now. The finance and audit screens are admin-only and read-protected by policies.
 - **Admin UI is hand-built in Inertia**, reusing the existing shadcn-vue, mobile-first, dark-mode and accessibility patterns.
+- **A Subscribers directory (admin) joins the reporting area.** A read-only `/admin/subscribers` page defaults to **current subscribers** (on the generic trial, or holding an `active`, `trialing` or grace-period subscription) with a status filter back through ended ones and full history. Rows are built from local tables only — Cashier subscriptions, the user's trial and `pending_plan` fields, `subscription_plans`, `credit_grants`, `usage`, `financial_transactions` — never from live Stripe calls. It shows **billing and identity fields only**: status, plan, dates, duration, per-subscriber net income, credit balance and a transaction timeline; no study content, no impersonation. Net income is linked subscription/top-up income minus refunds and disputes; unlinked transactions are excluded, never guessed.
 - **Avatar stack is swappable.** The avatar is a swappable asset shipped with a recorded licence; **CC0 or CC-BY preferred**, and each GLB's licence is verified before it is added. Two styles ship — `human` and a full-body `anime` — so a learner's pick and the admin's installation default are both stored. TalkingHead (MIT, Three.js), the Web Speech API and in-browser Whisper are the other pieces.
 
 ### Assumptions and resolved points
@@ -253,6 +254,7 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
     6. **AI settings and pricing** — per the model configuration above.
     7. **CSV export** of transactions and daily summaries.
     8. **Plan management** — the subscription plan management above: create and edit plans, sortable common-benefit and plan-feature lists, activate/deactivate switches, and delete, with the active-subscription and seven-day-window rules enforced server-side.
+    9. **Subscribers** — the subscribers directory defined below: current and past subscribers with status, plan, subscribed date, duration, per-subscriber net income, filters, a read-only detail timeline and CSV export. Billing and identity data only; no study content.
 53. Every admin finance and audit screen is protected by a policy, not only hidden from navigation. The roles stay Learner and Admin.
 
 ### Access control, retention and deletion
@@ -267,6 +269,17 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 58. Controls have labels, visible keyboard focus and useful accessible names. Payment, trial and credit states are announced calmly, never by colour alone.
 59. A refused payment, an expired trial, a spent balance and a locked feature each say what happened and what to do next. No raw Stripe or provider error reaches the learner.
 60. AI Mode degrades honestly: when the avatar, speech synthesis or microphone is unavailable, the text path still works and the learner is told what is missing.
+
+### Subscribers directory (admin)
+
+61. Admins get a read-only **Subscribers directory** at `/admin/subscribers`, built from local data only — Cashier's `subscriptions`, the user's `trial_ends_at` and `pending_plan`, `subscription_plans`, `credit_grants`, `usage` and `financial_transactions`. The list never calls Stripe; Stripe customer and subscription IDs appear as copyable support references, and card data stays in Stripe.
+62. The default view is **Current subscribers** — on the generic trial, or holding a subscription that is active, trialing, or cancelled-but-in-grace. A status filter covers `Trial`, `Active`, `Past due`, `Canceled (grace)`, `Ended` and `All history`.
+63. A row shows **billing and identity data only**: name, email, a status badge (announced by text, never colour alone), current plan and any scheduled downgrade, subscribed date, duration since subscribing, the relevant renewal/end/trial date, net income, current credit balance, last payment date and amount, last AI-use date, and a payment-issue flag. No notebook, session, review or progress content appears anywhere in the directory or its detail view, and there is no impersonation — the same boundary as the rest of the admin area.
+64. The admin can search by name or email (case-insensitive, like the other admin lists) and filter by plan (including *No plan / Trial only*), status, subscribed-date range with period presets (this week / month / quarter / year, last 30/90 days, custom), subscription-duration buckets (under 1, 1–3, 3–6, 6–12, 12+ months) and finance triage flags (has income, net negative, has refunds); sort by newest or oldest subscription, highest or lowest net income, ending soon, or recently AI-active. Every filter lives in the URL query string, validated and normalised server-side, so a view is bookmarkable and shareable.
+65. **Per-subscriber income** reads the same ledger the finance area uses, scoped to that learner's linked `financial_transactions`: gross income is `subscription_payment` plus `topup`; refunds, disputes and Stripe fees are shown separately and are not folded into it; **net income = gross − refunds − disputes**. Lifetime net is the default, with the selected-period figure shown alongside when a date filter is active. Attributed AI cost and the resulting margin are available on the detail view to spot unprofitable subscribers, and the formula is visible in help text. Transactions with no user link are excluded rather than guessed.
+66. A row opens a read-only **detail view**: subscription periods, plan changes and the scheduled downgrade, the trial record, credit grants, expiries and current balance, and the full financial transaction timeline (type, amount, date, Stripe reference). Money renders in USD from integer cents.
+67. **Summary cards** above the list show active subscribers, subscribers on trial, MRR (the same computation the finance dashboard uses), net income in the selected period, churn in the period, and the net-negative subscriber count. Subscribers and revenue per plan are shown as a small breakdown whose rows link to the matching filter.
+68. The directory and its **CSV export** are policy-protected like the other finance screens — never merely hidden — and each view or export writes an audit row carrying the applied filters, not the learner rows.
 
 ## Edge cases
 
@@ -287,6 +300,12 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 - **A grant expires while credits remain.** The balance drops; top-up credits expiring at period end are treated the same way.
 - **A learner hits 0 credits mid-session.** AI features stop with a top-up prompt; recording, notebooks and the rest of the free app keep working.
 - **A refund or dispute arrives after the month is aggregated.** It is written as an outcome transaction and reflected in the next aggregation and reconciliation, never by editing history.
+- **A canceled subscriber is still in its grace period.** The directory keeps them under *Current* with the "ends on …" date until premium access actually ends, then moves them to *Ended*.
+- **A trial-only learner has no subscription row.** They appear under *Trial* with their trial credits, balance and expiry, and under *All history* once the trial ends.
+- **A re-subscriber has past subscription rows.** The row uses the current (or latest) subscription for status, plan and dates; *All history* and the detail timeline show the earlier periods.
+- **A financial transaction has no user link.** It is excluded from per-subscriber income rather than guessed, and stays visible to reporting and reconciliation.
+- **A deleted (anonymized) account had subscriptions.** The person is no longer in the directory — the link is gone by design — while their financial rows remain in the finance reports against the anonymized reference.
+- **Local state lags Stripe between webhooks.** The directory shows the local state and corrects on the next webhook; it never fetches Stripe to render the list.
 - **A provider price changes.** A new `ai_models` row is inserted; old usage keeps its original rate.
 - **The pricing sync fails or sees a large jump.** It logs and notifies, and leaves the old rates in place.
 - **An admin tries to select a model with no active price.** Refused; only priced models are selectable.
@@ -314,6 +333,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
 11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
 12. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
+13. **Add the Subscribers directory.** A query class, a FormRequest for the filters, a resource and a policy-protected Inertia page over the existing subscription, plan, credit, usage and financial tables — no new schema. Reuse the finance overview computations for MRR and per-subscriber income, and follow the existing guard-and-audit pattern for the CSV export.
 
 ### Data this feature adds
 
@@ -334,6 +354,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path                                                                                    |
 | processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                                                                                                 |
 | AI lock on a question    | the learner | `practice_questions.ai_filled_at` / `ai_unlocked_at`; text only, never audio                                                                            |
+| Subscribers directory    | system      | read-only view over the tables above; adds no schema and writes only audit rows for views and exports                                                   |
 
 ## Implementation Steps
 
@@ -425,9 +446,19 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - Stress tests cover webhook idempotency, credit races, expiry and overshoot.
 - The full suite, Rector, Pint, PHPStan, `npm run check` and `npm run types:check` pass, and the design documents match the build.
 
+### Phase 9: Subscribers directory
+
+**What it delivers:** A policy-protected, read-only admin view of who is subscribed, on what plan, for how long, and what each has netted.
+
+- The directory lists current subscribers by default and filters to trial, active, past due, grace-period, ended and all history; search, plan, period, duration and triage filters and every sort work from the URL query string.
+- Per-subscriber net income matches the finance ledger: linked subscription and top-up income minus refunds and disputes; unlinked transactions are excluded, not guessed; period figures appear beside lifetime ones.
+- The detail view shows subscription periods, plan changes, credit grants and balance, and the transaction timeline; no screen in the directory exposes study content.
+- The CSV export covers the filtered list; views and exports are audited with the applied filters, and non-admin roles are refused by policy, not by hidden navigation.
+- The summary cards agree with the finance dashboard for the same period, and the page works on phone, tablet and desktop in light and dark mode.
+
 ## Out of scope for now
 
-Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe). Notification to subscribers when a plan changes — the at-least-7-days-ahead notice the compliance rules call for — is deferred to a separate **Notifications feature** and must land before live-plan edits become routine.
+Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe). Notification to subscribers when a plan changes — the at-least-7-days-ahead notice the compliance rules call for — is deferred to a separate **Notifications feature** and must land before live-plan edits become routine. The Subscribers directory is read-only: subscription changes stay on the learner's side and in Stripe, and no live Stripe fetch powers the list.
 
 ## Open Questions
 
@@ -449,7 +480,7 @@ These documents share the Premium integration requirements. Keep their descripti
 | [Review and re-practice](feature-F4-Review%20and%20re-practice.md)                                | State that the feature is premium-gated and cross-link this document.                                                                                           |
 | [Progress and motivation](feature-F5-Progress%20and%20motivation.md)                              | State that the Progress page is premium-gated and cross-link this document.                                                                                     |
 | [Export and backup](feature-F7-Export%20and%20backup.md)                                          | State that the learner export stays free for portability while the admin backup remains admin-only.                                                             |
-| [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area and that roles stay Learner and Admin.                                                                            |
+| [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area — including the read-only subscribers directory, which stays billing-only and exposes no study content — and that roles stay Learner and Admin.                                                                            |
 | [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                                                          |
 
 Existing quality reports remain historical evidence. Do not rewrite their results to imply that Premium behaviour has been verified; add new evidence after implementation.

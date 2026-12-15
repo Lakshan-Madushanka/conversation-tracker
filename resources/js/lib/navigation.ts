@@ -20,6 +20,7 @@ import {
     SparklesIcon,
     SquarePenIcon,
     UploadIcon,
+    UserCheckIcon,
     UserIcon,
     UsersIcon,
 } from '@lucide/vue';
@@ -29,6 +30,7 @@ import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
 import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
 import { index as adminFinanceIndex } from '@/routes/admin/finance';
 import { index as adminPlansIndex } from '@/routes/admin/plans';
+import { index as adminSubscribersIndex } from '@/routes/admin/subscribers';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as plansIndex } from '@/routes/plans';
@@ -137,6 +139,13 @@ const adminFinanceNav: NavItem = {
     icon: BanknoteIcon,
 };
 
+/** The subscribers directory, which reads billing and identity only. */
+const adminSubscribersNav: NavItem = {
+    label: 'Subscribers',
+    href: adminSubscribersIndex.url(),
+    icon: UserCheckIcon,
+};
+
 /** The append-only audit viewer, which is admin-only. */
 const adminAuditLogNav: NavItem = {
     label: 'Audit log',
@@ -150,6 +159,7 @@ const adminNav: NavItem[] = [
     adminAiSettingsNav,
     adminPlansNav,
     adminFinanceNav,
+    adminSubscribersNav,
     adminAuditLogNav,
 ];
 

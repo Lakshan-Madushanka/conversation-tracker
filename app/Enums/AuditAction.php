@@ -69,6 +69,10 @@ enum AuditAction: string
 
     case FinanceExportDownloaded = 'finance.export.downloaded';
 
+    case FinanceSubscribersViewed = 'finance.subscribers.viewed';
+
+    case FinanceSubscribersExported = 'finance.subscribers.exported';
+
     case DataExported = 'data.exported';
 
     case FinanceReconciliation = 'finance.reconciliation.completed';
@@ -109,6 +113,8 @@ enum AuditAction: string
             self::CreditAdjusted => 'billing',
             self::FinanceReportViewed,
             self::FinanceExportDownloaded,
+            self::FinanceSubscribersViewed,
+            self::FinanceSubscribersExported,
             self::FinanceReconciliation,
             self::FinanceReconciliationMismatch => 'finance',
             self::DataExported,
@@ -148,6 +154,8 @@ enum AuditAction: string
             self::AdminPlanCommonBenefitsUpdated => 'Shared benefits updated',
             self::FinanceReportViewed => 'Finance report viewed',
             self::FinanceExportDownloaded => 'Finance export downloaded',
+            self::FinanceSubscribersViewed => 'Subscribers directory viewed',
+            self::FinanceSubscribersExported => 'Subscribers export downloaded',
             self::DataExported => 'Data exported',
             self::FinanceReconciliation => 'Stripe reconciliation completed',
             self::FinanceReconciliationMismatch => 'Stripe reconciliation mismatch',

@@ -38,6 +38,7 @@ final readonly class UpdateFeatureAiSetting
         string $model,
         int $maxTokens,
         ?float $temperature,
+        ?int $topicCount = null,
     ): FeatureAiSetting {
         if (! $this->catalog->activeFor($provider->value, $model) instanceof AiModel) {
             throw ValidationException::withMessages([
@@ -49,6 +50,8 @@ final readonly class UpdateFeatureAiSetting
             ->where('feature', $feature->value)
             ->first();
 
+        $options = $this->optionsFor($feature, $topicCount);
+
         $setting = FeatureAiSetting::query()->updateOrCreate(
             ['feature' => $feature->value],
             [
@@ -56,6 +59,7 @@ final readonly class UpdateFeatureAiSetting
                 'model' => $model,
                 'max_tokens' => $maxTokens,
                 'temperature' => $temperature,
+                'options' => $options,
             ],
         );
 
@@ -72,6 +76,7 @@ final readonly class UpdateFeatureAiSetting
                 'model' => $existing->model,
                 'max_tokens' => $existing->max_tokens,
                 'temperature' => $existing->temperature,
+                'options' => $existing->options,
             ],
             newValues: [
                 'feature' => $feature->value,
@@ -79,9 +84,29 @@ final readonly class UpdateFeatureAiSetting
                 'model' => $model,
                 'max_tokens' => $maxTokens,
                 'temperature' => $temperature,
+                'options' => $options,
             ],
         );
 
         return $setting;
+    }
+
+    /**
+     * The feature's own knobs, written whole on every save.
+     *
+     * A feature without a count never keeps a stale one, and clearing the field
+     * returns topic suggestion to its default rather than to nothing.
+     *
+     * @return array<string, int>
+     */
+    private function optionsFor(AiFeature $feature, ?int $topicCount): array
+    {
+        if (! $feature->usesTopicCount()) {
+            return [];
+        }
+
+        return [
+            'topic_count' => $topicCount ?? FeatureAiSetting::DEFAULT_TOPIC_COUNT,
+        ];
     }
 }

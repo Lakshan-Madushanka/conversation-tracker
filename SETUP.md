@@ -1,16 +1,17 @@
 # Setup
 
-This file documents the external services the app needs credentials for. It currently covers the ones that need account and dashboard setup: Cloudflare Turnstile, Stripe and the AI providers. Each section covers the dashboard work, the environment variables, how to test locally, and what the app does when a value is missing.
+This file documents the external services the app needs credentials for. It currently covers the ones that need account and dashboard setup: Cloudflare Turnstile, Stripe, the AI providers and the on-device model AI Mode downloads. Each section covers the dashboard work, the environment variables, how to test locally, and what the app does when a value is missing.
 
 `.env.example` lists every variable with a short note; this file explains how to obtain the values. Google sign-in, outgoing mail and S3 backups also read credentials from `.env`; they are optional for local work and are described inline there.
 
 ## Services at a glance
 
-| Service              | Used for                                       | Environment variables                                                                                                   |
-| -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare Turnstile | Bot protection on the public auth forms        | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
-| Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
-| OpenAI / Gemini      | Metered AI answers through the AI gateway      | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                      |
+| Service              | Used for                                        | Environment variables                                                                                                   |
+| -------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Turnstile | Bot protection on the public auth forms         | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
+| Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks  | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
+| OpenAI / Gemini      | Metered AI answers through the AI gateway       | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                      |
+| Hugging Face Hub     | The Whisper model a learner's browser downloads | `VITE_WHISPER_MODEL` (optional)                                                                                         |
 
 ## Before you start
 
@@ -284,6 +285,33 @@ Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs 
 - **No `feature_ai_settings` row for a feature**: the gateway refuses the call ("No AI model is configured for the … feature yet.") — nothing is charged.
 - **Configured pair has no active `ai_models` row**: the gateway refuses the call ("The configured AI model has no active price.") — nothing is charged.
 - **Missing provider key for the active model row**: the provider request fails, the exception propagates, and no usage row is written. The learner keeps their credits.
+
+## On-device speech for AI Mode
+
+AI Mode takes a spoken answer with Whisper running in the learner's own browser. Nothing is sent to the server: the recording is resampled to 16 kHz on the page, read by the model inside a Web Worker, and only the resulting words reach the answer field and the database. Transcription spends no credits, and the model is fetched once per browser and cached there.
+
+### 1. Choose the model
+
+The model files come from the Hugging Face Hub, so no account or key is needed — only outbound access to `huggingface.co` from the learner's browser. The default is the smallest English-only model that keeps up with a fluent answer:
+
+```dotenv
+# Blank uses Xenova/whisper-base.en (~100 MB, downloaded once by the browser).
+VITE_WHISPER_MODEL=
+```
+
+English-only variants are the ones this app needs, so `Xenova/whisper-tiny.en` is the smaller option and a self-hosted or mirrored model id works too when a host cannot reach the CDN. Because the value is baked into the bundle, restart `npm run dev` or run `npm run build` after changing it.
+
+### 2. Test locally
+
+Sign in as a Premium learner and open a session in AI Mode. The record control on an answer appears only there; the first press downloads the model and shows progress, and later presses reuse it. The transcript joins what was already typed, and leaving the editor gives the model back.
+
+Microphone access needs a secure context, so use `http://localhost` rather than a LAN address.
+
+### Behaviour when configuration is missing
+
+- **Blank or unset `VITE_WHISPER_MODEL`**: the bundled default model is used. Nothing else changes.
+- **The Hub is unreachable**: the download fails and the answer stays where it was, with the failure said plainly. Typing the answer still works, and no credits are spent.
+- **The microphone is refused or unsupported**: the recorder explains what to do instead of failing quietly, and the rest of AI Mode is unaffected.
 
 ## Finance reporting
 

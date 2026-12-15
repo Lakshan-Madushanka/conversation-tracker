@@ -75,6 +75,8 @@ interface FeatureRow {
     feature: string;
     label: string;
     setting: FeatureSetting | null;
+    /** How many topics a suggestion is asked for, for the feature that counts. */
+    topic_count: number | null;
 }
 
 interface SelectableModel {
@@ -117,6 +119,7 @@ watch(
 const featureForms = props.features.map((feature) => ({
     feature: feature.feature,
     label: feature.label,
+    showTopicCount: feature.topic_count !== null,
     form: useForm({
         provider:
             feature.setting?.provider ?? props.selectable[0]?.provider ?? '',
@@ -127,6 +130,8 @@ const featureForms = props.features.map((feature) => ({
             feature.setting?.temperature !== undefined
                 ? String(feature.setting.temperature)
                 : '',
+        topic_count:
+            feature.topic_count !== null ? String(feature.topic_count) : '',
     }),
 }));
 
@@ -134,6 +139,7 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
     entry.form.transform((data) => ({
         ...data,
         temperature: data.temperature === '' ? null : data.temperature,
+        topic_count: data.topic_count === '' ? null : data.topic_count,
     }));
     entry.form.put(updateFeatureSetting.url({ feature: entry.feature }), {
         preserveScroll: true,
@@ -329,6 +335,28 @@ function saveAvatarDefault(): void {
                                 class="text-sm text-destructive"
                             >
                                 {{ entry.form.errors.temperature }}
+                            </p>
+                        </div>
+
+                        <div v-if="entry.showTopicCount" class="grid gap-1.5">
+                            <Label :for="`topic-count-${entry.feature}`">
+                                Topics per call
+                            </Label>
+                            <Input
+                                v-model.number="entry.form.topic_count"
+                                :id="`topic-count-${entry.feature}`"
+                                type="number"
+                                min="1"
+                                max="10"
+                            />
+                            <p
+                                v-if="entry.form.errors.topic_count"
+                                class="text-sm text-destructive"
+                            >
+                                {{ entry.form.errors.topic_count }}
+                            </p>
+                            <p v-else class="text-xs text-muted-foreground">
+                                Each topic is one line of the paid call.
                             </p>
                         </div>
                     </div>

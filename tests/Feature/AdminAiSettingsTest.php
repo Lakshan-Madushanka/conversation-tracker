@@ -63,6 +63,58 @@ it('saves a feature setting, invalidates the cache and audits the change', funct
         ->and($audit->attribute_changes['attributes']['max_tokens'])->toBe(640);
 });
 
+it('stores the topic count on the feature that counts, and leaves it off the others', function (): void {
+    $admin = User::factory()->admin()->create();
+    AiModel::factory()->create();
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::TopicSuggestion->value),
+        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 512, 'topic_count' => '8'],
+    )->assertSessionHasNoErrors();
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::FeedbackAutofill->value),
+        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 1024, 'topic_count' => '9'],
+    )->assertSessionHasNoErrors();
+
+    $topics = FeatureAiSetting::query()->where('feature', AiFeature::TopicSuggestion->value)->sole();
+    $autofill = FeatureAiSetting::query()->where('feature', AiFeature::FeedbackAutofill->value)->sole();
+
+    expect($topics->topicCount())->toBe(8)
+        ->and($autofill->options)->toBe([])
+        ->and($autofill->topicCount())->toBe(FeatureAiSetting::DEFAULT_TOPIC_COUNT);
+
+    $audit = AuditLog::query()
+        ->where('event', 'ai.feature_setting.updated')
+        ->where('subject_id', $topics->id)
+        ->sole();
+
+    expect($audit->attribute_changes['attributes']['options'])->toBe(['topic_count' => 8]);
+});
+
+it('returns the topic count to its default when the field is cleared and bounds what is accepted', function (): void {
+    $admin = User::factory()->admin()->create();
+    AiModel::factory()->create();
+    FeatureAiSetting::factory()->feature(AiFeature::TopicSuggestion)
+        ->create(['options' => ['topic_count' => 7]]);
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::TopicSuggestion->value),
+        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 512],
+    )->assertSessionHasNoErrors();
+
+    expect(FeatureAiSetting::query()->sole()->topicCount())
+        ->toBe(FeatureAiSetting::DEFAULT_TOPIC_COUNT);
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::TopicSuggestion->value),
+        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 512, 'topic_count' => 40],
+    )->assertSessionHasErrors('topic_count');
+
+    expect(FeatureAiSetting::query()->sole()->topicCount())
+        ->toBe(FeatureAiSetting::DEFAULT_TOPIC_COUNT);
+});
+
 it('refuses to point a feature at a model with no active price', function (): void {
     $admin = User::factory()->admin()->create();
 

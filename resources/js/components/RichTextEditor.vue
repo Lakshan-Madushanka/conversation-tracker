@@ -118,6 +118,24 @@ function htmlFromEditor(html: string): string {
     return isInline.value ? normalizeInlineHtml(html) : html;
 }
 
+// Tiptap bakes these attributes in when the editor is created, so a reused
+// instance keeps the id of the card it first opened on. The guided steps reuse
+// one editor across cards, and labels, speak buttons and focus all point at the
+// id, so it follows the card the step is now on.
+watch(
+    () => [props.id, props.label] as const,
+    () => {
+        const dom = editor.value?.view.dom;
+
+        if (!dom) {
+            return;
+        }
+
+        dom.setAttribute('id', props.id ?? '');
+        dom.setAttribute('aria-label', props.label);
+    },
+);
+
 function syncActiveFormats(): void {
     const instance = editor.value;
 

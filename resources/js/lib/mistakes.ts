@@ -12,6 +12,7 @@ import {
     duplicateKey,
     hasTable as hasTableIn,
     isHeaderRow as isHeaderRowIn,
+    newRow,
     parseRow,
     parseRows,
     rowsFromPaste,
@@ -23,6 +24,7 @@ import {
     type TableCells,
 } from '@/lib/feedback-table';
 import { richTextToText } from '@/lib/rich-text';
+import type { MistakeEntry } from '@/types';
 
 /** The most rows one mistakes box can hold. */
 export const MAX_ROWS = 200;
@@ -82,6 +84,13 @@ export const MISTAKES_TABLE: FeedbackTableConfig = {
     attentionMoreThanOne: ATTENTION_MORE_THAN_ONE,
     duplicateNeedsSecondColumn: true,
 };
+
+/** A new mistakes row, ready to edit or save. */
+export function newMistakeEntry(
+    cells: Partial<Omit<MistakeEntry, 'id'>> = {},
+): MistakeEntry {
+    return newRow(MISTAKES_TABLE, cells) as MistakeEntry;
+}
 
 /** A mistake built from a paste, before it is given an id. */
 export type ParsedMistake = TableCells;

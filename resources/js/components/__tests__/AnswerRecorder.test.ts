@@ -15,6 +15,13 @@ import {
     type RecordingAdapter,
     type RecordingHandlers,
 } from '@/lib/recording';
+import {
+    MODEL_DOWNLOAD_HINT_MB,
+    setTranscriber,
+    TranscriptionError,
+    type TranscriptionFailure,
+    type TranscriptionProgress,
+} from '@/lib/stt';
 
 /**
  * Stands in for the browser adapter. It records what it was asked to do and
@@ -640,5 +647,166 @@ describe('recording stays on the device', () => {
 
         expect(fetchSpy).not.toHaveBeenCalled();
         expect(openSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe('turning a take into words on the device', () => {
+    /** Stands in for the Whisper adapter, and drives its progress callbacks. */
+    function fakeTranscriber(
+        options: {
+            supported?: boolean;
+            text?: string;
+            fail?: TranscriptionFailure;
+        } = {},
+    ) {
+        const calls: {
+            blob: Blob;
+            onProgress?: (p: TranscriptionProgress) => void;
+        }[] = [];
+
+        return {
+            calls,
+            isSupported: () => options.supported ?? true,
+            transcribe(
+                blob: Blob,
+                onProgress?: (progress: TranscriptionProgress) => void,
+            ): Promise<string> {
+                calls.push({
+                    blob,
+                    ...(onProgress === undefined ? {} : { onProgress }),
+                });
+
+                if (options.fail !== undefined) {
+                    return Promise.reject(new TranscriptionError(options.fail));
+                }
+
+                return Promise.resolve(options.text ?? 'I would like a soup.');
+            },
+            dispose(): void {},
+        };
+    }
+
+    afterEach(() => {
+        setTranscriber(null);
+    });
+
+    it('offers nothing to a learner the page has not put in AI Mode', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        setTranscriber(fakeTranscriber());
+        const wrapper = mountRecorder();
+
+        await recordFullTake(wrapper, recorder);
+        await flushPromises();
+
+        expect(exists(wrapper, 'Add these words to my answer')).toBe(false);
+    });
+
+    it('hands the words to the answer, without sending the audio anywhere', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        const transcriber = fakeTranscriber({ text: 'I would like a soup.' });
+        setTranscriber(transcriber);
+        const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValue(new Response());
+
+        const wrapper = mountRecorder({ canTranscribe: true });
+        await recordFullTake(wrapper, recorder);
+
+        await labelled(wrapper, 'Add these words to my answer').trigger(
+            'click',
+        );
+        await flushPromises();
+
+        expect(wrapper.emitted('transcript')?.at(-1)).toEqual([
+            'I would like a soup.',
+        ]);
+        expect(transcriber.calls).toHaveLength(1);
+        expect(transcriber.calls[0]?.blob).toBeInstanceOf(Blob);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('says what the wait is for, and keeps the take while it runs', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        let progress: ((p: TranscriptionProgress) => void) | undefined;
+        setTranscriber({
+            isSupported: () => true,
+            transcribe: (_blob, onProgress) => {
+                progress = onProgress;
+
+                return new Promise(() => {});
+            },
+            dispose: (): void => {},
+        });
+
+        const wrapper = mountRecorder({ canTranscribe: true });
+        await recordFullTake(wrapper, recorder);
+
+        await labelled(wrapper, 'Add these words to my answer').trigger(
+            'click',
+        );
+        await flushPromises();
+
+        progress?.({ stage: 'loading', ratio: 0.2 });
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.text()).toContain('Loading the speech model');
+        expect(wrapper.text()).toContain(`${MODEL_DOWNLOAD_HINT_MB} MB`);
+        expect(
+            exists(
+                wrapper,
+                'Play your recording: Record an answer to question 1',
+            ),
+        ).toBe(true);
+
+        progress?.({ stage: 'transcribing', ratio: null });
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.text()).toContain('Turning your words into text');
+    });
+
+    it('keeps the recording and explains a model that will not load', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        setTranscriber(fakeTranscriber({ fail: 'model' }));
+
+        const wrapper = mountRecorder({ canTranscribe: true });
+        await recordFullTake(wrapper, recorder);
+
+        await labelled(wrapper, 'Add these words to my answer').trigger(
+            'click',
+        );
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('speech model could not load');
+        expect(wrapper.emitted('transcript')).toBeUndefined();
+        expect(
+            exists(
+                wrapper,
+                'Play your recording: Record an answer to question 1',
+            ),
+        ).toBe(true);
+        expect(exists(wrapper, 'Add these words to my answer')).toBe(true);
+    });
+
+    it('explains a device that cannot run the model at all', async () => {
+        const recorder = fakeRecorder();
+        setRecorder(recorder);
+        setTranscriber(fakeTranscriber({ supported: false }));
+
+        const wrapper = mountRecorder({ canTranscribe: true });
+        await recordFullTake(wrapper, recorder);
+
+        await labelled(wrapper, 'Add these words to my answer').trigger(
+            'click',
+        );
+        await flushPromises();
+
+        expect(wrapper.text()).toContain(
+            'cannot turn spoken answers into words',
+        );
+        expect(wrapper.emitted('transcript')).toBeUndefined();
     });
 });

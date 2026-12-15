@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import BackToLibrary from '@/components/BackToLibrary.vue';
+import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import EmptySessionDialog from '@/components/EmptySessionDialog.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
@@ -22,9 +23,12 @@ import GuidedStep from '@/components/GuidedStep.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import RolePlayPanel from '@/components/RolePlayPanel.vue';
 import SaveIndicator from '@/components/SaveIndicator.vue';
 import SaveNotices from '@/components/SaveNotices.vue';
+import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
+import TopicSuggestionControl from '@/components/TopicSuggestionControl.vue';
 import { Separator } from '@/components/ui/separator';
 import {
     AlertDialog,
@@ -64,7 +68,14 @@ import {
     readGuidedLocation,
 } from '@/lib/guided';
 import type { GuidedView } from '@/lib/guided';
-import { isRichTextBlank, richTextPreview } from '@/lib/rich-text';
+import { aiOffer, inAiMode } from '@/lib/ai-mode';
+import {
+    appendSpokenAnswer,
+    escapeHtml,
+    isRichTextBlank,
+    richTextPreview,
+    richTextToText,
+} from '@/lib/rich-text';
 import {
     editorEntryId,
     readSearchTarget,
@@ -78,8 +89,12 @@ import { discardSession, finishSession } from '@/lib/session-finish';
 import { home } from '@/routes';
 import { edit as sessionsEdit, show as sessionsShow } from '@/routes/sessions';
 import type {
+    AiLockTarget,
+    AiModeConfig,
+    AiTurnContext,
     FeedbackType,
     FeedbackValue,
+    FeedbackValues,
     FinishSummary,
     PracticeQuestionData,
     PracticeQuestionForm,
@@ -90,6 +105,12 @@ import type {
 const props = defineProps<{
     topics: TopicSummary[];
     session?: PracticeSessionData | null;
+    /**
+     * What AI Mode may do for this learner right now, as the server decided it.
+     * Absent means no AI affordance is offered, and no avatar or speech model is
+     * downloaded.
+     */
+    ai?: AiModeConfig;
 }>();
 
 /** Matches the server's limit so the button and message agree. */
@@ -139,6 +160,65 @@ function questionsFromPayload(
 
 const topic = ref(props.session?.topic.name ?? '');
 const questions = ref<PracticeQuestionForm[]>(initialQuestions());
+
+const rolePlayOffer = computed(() => aiOffer(props.ai, 'role_play_question'));
+
+/**
+ * Whether a recording may be turned into words on this device. Speech costs no
+ * credits, so it follows AI Mode access rather than the balance — and it is the
+ * gate that keeps the Whisper bundle away from every other learner.
+ */
+const spokenAnswers = computed(() => inAiMode(props.ai));
+
+/** The questions already on the cards, so the tutor does not ask one twice. */
+const askedQuestions = computed(() =>
+    questions.value
+        .map((question) => richTextToText(question.question_html).trim())
+        .filter((text) => text !== ''),
+);
+
+/**
+ * The turns a card's marking reads: everything said before it, as words rather
+ * than markup. A card with nothing said yet is not a turn.
+ */
+function turnsBefore(index: number): AiTurnContext[] {
+    return questions.value
+        .slice(0, index)
+        .map((question) => ({
+            question: richTextToText(question.question_html).trim(),
+            answer: richTextToText(question.answer_html).trim(),
+        }))
+        .filter((turn) => turn.question !== '' && turn.answer !== '');
+}
+
+/**
+ * Where the lock the panel asks for will land. The lock belongs to the saved
+ * row, so an unsaved card is flushed first and the ids it came back with are
+ * the ones used. Nothing is said about a card the server still has not kept.
+ */
+async function lockTargetFor(
+    question: PracticeQuestionForm,
+): Promise<AiLockTarget> {
+    await saveNow();
+
+    return {
+        sessionId: sessionId.value,
+        questionId: question.serverId ?? undefined,
+    };
+}
+
+/** The boxes the tutor wrote replace whatever the learner had in them. */
+function applyAutofill(
+    question: PracticeQuestionForm,
+    values: FeedbackValues,
+): void {
+    question.feedback = values;
+}
+
+/** The card holds the lock, so a reload reads it back from the saved row. */
+function applyAiLock(question: PracticeQuestionForm, locked: boolean): void {
+    question.aiLocked = locked;
+}
 
 /**
  * Collapsed question cards, for long sessions. A card the learner has opened
@@ -369,6 +449,19 @@ const {
         topic.value = session.topic.name;
         questions.value = questionsFromPayload(session.questions);
     },
+    onSaved: (saved) => {
+        // A card the server has just created gains the row it was kept in, which
+        // is where the AI's lock has to go. Only the id is taken: the marking
+        // lands on the card before the server is told about it, so the lock
+        // stays as this page has it.
+        saved.questions.forEach((question, index) => {
+            const card = questions.value[index];
+
+            if (card !== undefined) {
+                card.serverId = question.id;
+            }
+        });
+    },
 });
 
 /** Set once a discard is on its way, so nothing is saved after it. */
@@ -503,9 +596,84 @@ function confirmRemove(): void {
     removeQuestion(index);
 }
 
+/**
+ * The words the model heard join the answer the step is on, so a spoken answer and a
+ * typed one end up as the same saved text.
+ */
+function addSpokenWords(words: string): void {
+    const current = guidedQuestionForm.value;
+    const next = appendSpokenAnswer(current.answer_html, words);
+
+    if (next !== current.answer_html) {
+        current.answer_html = next;
+    }
+}
+
+/**
+ * The tutor's question becomes a card the learner keeps, so the role-play surface can
+ * go away with the words still in the session. An empty card is filled rather than
+ * leaving a blank one above it. The reading is left where it started: the learner moves
+ * on with the step's own button once they have heard it.
+ */
+function addRolePlayQuestion(question: string): void {
+    const html = escapeHtml(question.trim());
+
+    if (html === '') {
+        return;
+    }
+
+    if (guided.value) {
+        const current = guidedQuestionForm.value;
+
+        if (!questionHasContent(current)) {
+            current.question_html = html;
+
+            return;
+        }
+
+        if (atLimit.value) {
+            toast.error(
+                'This session already holds 50 questions, so nothing was added.',
+            );
+
+            return;
+        }
+
+        guidedAdd();
+        guidedQuestionForm.value.question_html = html;
+
+        return;
+    }
+
+    const last = questions.value[questions.value.length - 1];
+
+    if (last !== undefined && !questionHasContent(last)) {
+        last.question_html = html;
+        focusElementById(`answer-${last.uid}`);
+
+        return;
+    }
+
+    if (atLimit.value) {
+        toast.error(
+            'This session already holds 50 questions, so nothing was added.',
+        );
+
+        return;
+    }
+
+    addQuestion();
+
+    const created = questions.value[questions.value.length - 1];
+
+    if (created !== undefined) {
+        created.question_html = html;
+        focusElementById(`answer-${created.uid}`);
+    }
+}
+
 /** Rows still missing a correction or a meaning, and where the first one is. */
 const attention = computed(() => scanAttention(questions.value));
-
 const summaryOpen = ref(false);
 const summaryResult = ref<FinishSummary | null>(null);
 const emptyOpen = ref(false);
@@ -702,6 +870,11 @@ const guidedQuestionForm = computed(
 
 /** The feedback box this step shows, or null for the topic and the review. */
 const guidedBoxType = computed(() => feedbackTypeFor(guidedView.value));
+
+/** The answer the learner hears back is the one this step is on. */
+function guidedAnswerTarget(): HTMLElement | null {
+    return document.getElementById(`answer-${guidedQuestionForm.value.uid}`);
+}
 
 /** The row to focus once a Fix has brought its step up. */
 const guidedFocusEntryId = computed(() =>
@@ -1085,6 +1258,14 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     stopGuidedNavigation();
+
+    // The speech model is held for the visit, not for the life of the tab. Only an
+    // editor that is in AI Mode asks for it, so nobody else downloads it here.
+    if (spokenAnswers.value) {
+        void import('@/lib/stt').then(({ releaseTranscriber }) => {
+            releaseTranscriber();
+        });
+    }
 });
 </script>
 
@@ -1146,6 +1327,12 @@ onBeforeUnmount(() => {
                     :highlight="needsTopicHighlight"
                 />
 
+                <TopicSuggestionControl
+                    v-if="guidedView === 'topic'"
+                    v-model="topic"
+                    :ai="props.ai"
+                />
+
                 <GuidedReview
                     v-else-if="guidedView === 'review'"
                     :question="guidedQuestionForm"
@@ -1158,6 +1345,13 @@ onBeforeUnmount(() => {
                 />
 
                 <template v-else-if="guidedView === 'question'">
+                    <RolePlayPanel
+                        v-if="rolePlayOffer !== 'hidden'"
+                        :ai="props.ai"
+                        :topic="topic"
+                        :asked="askedQuestions"
+                        @question="addRolePlayQuestion"
+                    />
                     <RichTextEditor
                         :id="`question-${guidedQuestionForm.uid}`"
                         :model-value="guidedQuestionForm.question_html"
@@ -1205,9 +1399,32 @@ onBeforeUnmount(() => {
                             errorFor(`questions.${guidedQuestion}.answer_html`)
                         }}
                     </p>
+                    <SpeechPlayButton
+                        label="Read my answer aloud"
+                        :target="guidedAnswerTarget"
+                    />
                     <AnswerRecorder
                         label="Record an answer to this question"
                         :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
+                        :can-transcribe="spokenAnswers"
+                        @transcript="addSpokenWords"
+                    />
+                    <AiFeedbackPanel
+                        v-if="props.ai !== undefined"
+                        :ai="props.ai"
+                        :number="guidedQuestion + 1"
+                        :topic="topic"
+                        :question-text="
+                            richTextToText(guidedQuestionForm.question_html)
+                        "
+                        :answer-text="
+                            richTextToText(guidedQuestionForm.answer_html)
+                        "
+                        :turns="turnsBefore(guidedQuestion)"
+                        :locked="guidedQuestionForm.aiLocked === true"
+                        :lock-target="() => lockTargetFor(guidedQuestionForm)"
+                        @filled="applyAutofill(guidedQuestionForm, $event)"
+                        @lock="applyAiLock(guidedQuestionForm, $event)"
                     />
                 </template>
 
@@ -1219,6 +1436,7 @@ onBeforeUnmount(() => {
                     :model-value="guidedQuestionForm.feedback[guidedBoxType]"
                     :error="feedbackErrors(guidedQuestion)[guidedBoxType]"
                     :focus-entry-id="guidedFocusEntryId"
+                    :locked="guidedQuestionForm.aiLocked === true"
                     guided
                     @update:model-value="updateGuidedBox"
                 />
@@ -1308,6 +1526,8 @@ onBeforeUnmount(() => {
                     :highlight="needsTopicHighlight"
                 />
 
+                <TopicSuggestionControl v-model="topic" :ai="props.ai" />
+
                 <Separator class="mt-4" />
 
                 <div class="flex justify-between">
@@ -1360,6 +1580,14 @@ onBeforeUnmount(() => {
                         </p>
                     </div>
                 </div>
+
+                <RolePlayPanel
+                    v-if="rolePlayOffer !== 'hidden'"
+                    :ai="props.ai"
+                    :topic="topic"
+                    :asked="askedQuestions"
+                    @question="addRolePlayQuestion"
+                />
 
                 <div class="grid grid-cols-1 gap-4">
                     <div
@@ -1437,6 +1665,12 @@ onBeforeUnmount(() => {
                                     "
                                     :feedback-errors="feedbackErrors(index)"
                                     :focus-target="focusTarget"
+                                    :can-transcribe="spokenAnswers"
+                                    :ai="props.ai"
+                                    :topic="topic"
+                                    :turns="turnsBefore(index)"
+                                    :ai-locked="question.aiLocked === true"
+                                    :lock-target="() => lockTargetFor(question)"
                                     @update:feedback="
                                         (type, value) =>
                                             setFeedbackValue(
@@ -1445,6 +1679,10 @@ onBeforeUnmount(() => {
                                                 value,
                                             )
                                     "
+                                    @autofilled="
+                                        applyAutofill(question, $event)
+                                    "
+                                    @ai-lock="applyAiLock(question, $event)"
                                     @remove="requestRemove(index)"
                                 />
 
@@ -1485,6 +1723,12 @@ onBeforeUnmount(() => {
                             "
                             :feedback-errors="feedbackErrors(index)"
                             :focus-target="focusTarget"
+                            :can-transcribe="spokenAnswers"
+                            :ai="props.ai"
+                            :topic="topic"
+                            :turns="turnsBefore(index)"
+                            :ai-locked="question.aiLocked === true"
+                            :lock-target="() => lockTargetFor(question)"
                             @update:feedback="
                                 (type, value) =>
                                     setFeedbackValue(
@@ -1493,6 +1737,8 @@ onBeforeUnmount(() => {
                                         value,
                                     )
                             "
+                            @autofilled="applyAutofill(question, $event)"
+                            @ai-lock="applyAiLock(question, $event)"
                             @remove="requestRemove(index)"
                         />
                     </div>

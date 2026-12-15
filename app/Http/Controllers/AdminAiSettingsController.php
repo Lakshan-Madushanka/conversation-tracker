@@ -16,6 +16,7 @@ use App\Http\Requests\Admin\StoreAiModelRequest;
 use App\Http\Requests\Admin\UpdateFeatureAiSettingRequest;
 use App\Http\Resources\AiModelResource;
 use App\Models\AiModel;
+use App\Models\FeatureAiSetting;
 use App\Models\User;
 use App\Queries\AiModelCatalog;
 use App\Queries\AvatarStyleStatus;
@@ -43,16 +44,28 @@ final class AdminAiSettingsController extends Controller
         $settings = $featureSettings->all();
 
         $features = array_map(
-            fn (AiFeature $feature): array => [
-                'feature' => $feature->value,
-                'label' => $feature->label(),
-                'setting' => isset($settings[$feature->value]) ? [
-                    'provider' => $settings[$feature->value]->provider->value,
-                    'model' => $settings[$feature->value]->model,
-                    'max_tokens' => $settings[$feature->value]->max_tokens,
-                    'temperature' => $settings[$feature->value]->temperature,
-                ] : null,
-            ],
+            function (AiFeature $feature) use ($settings): array {
+                $setting = $settings[$feature->value] ?? null;
+
+                return [
+                    'feature' => $feature->value,
+                    'label' => $feature->label(),
+                    'setting' => $setting instanceof FeatureAiSetting ? [
+                        'provider' => $setting->provider->value,
+                        'model' => $setting->model,
+                        'max_tokens' => $setting->max_tokens,
+                        'temperature' => $setting->temperature,
+                    ] : null,
+                    // The count a call is asked for, shown only for the feature
+                    // that counts items. An unconfigured feature still offers its
+                    // default, so the first save can change it.
+                    'topic_count' => $feature->usesTopicCount()
+                        ? ($setting instanceof FeatureAiSetting
+                            ? $setting->topicCount()
+                            : FeatureAiSetting::DEFAULT_TOPIC_COUNT)
+                        : null,
+                ];
+            },
             AiFeature::cases(),
         );
 
@@ -134,6 +147,7 @@ final class AdminAiSettingsController extends Controller
             model: $request->string('model')->trim()->toString(),
             maxTokens: $request->integer('max_tokens'),
             temperature: $request->filled('temperature') ? $request->float('temperature') : null,
+            topicCount: $request->filled('topic_count') ? $request->integer('topic_count') : null,
         );
 
         return back()->with('status', 'The '.$aiFeature->label().' model is saved.');

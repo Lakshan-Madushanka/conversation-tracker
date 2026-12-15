@@ -271,6 +271,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `daily_financials`       | system      | nightly aggregate by date, plan, feature and model                                |
 | `audit_logs`             | system      | append-only `activitylog` rows + `actor_type`; no update/delete path              |
 | processed webhook ids    | system      | one row per handled Stripe event, so retries are no-ops                           |
+| AI lock on a question    | the learner | `practice_questions.ai_filled_at` / `ai_unlocked_at`; text only, never audio      |
 
 ## Implementation Steps
 
@@ -334,7 +335,10 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - The role-play button is enabled only with a filled topic.
 - Each question is generated without repeats, spoken, highlighted and answered by typing or speaking.
 - The AI fills the question's fields as structured JSON, and the fields lock until an explicit unlock with a warning.
+- The lock is kept on the saved question, so a reload reads the marking back as the AI's words. A locked field renders as reading text with nothing to type into, and unlocking is only offered behind the warning.
+- A card whose session has not reached the server yet keeps its boxes locked for the visit and says that the lock only holds there, rather than promising one a reload would drop.
 - Audio is never uploaded or stored; only text is saved.
+- The on-device model id is configurable (`VITE_WHISPER_MODEL`), defaults to an English-only Whisper model, and leaves the bundle alone when the learner is not in AI Mode.
 - Lazy loading means a free learner never downloads the avatar or Whisper bundle.
 
 ### Phase 7: Reviews, Progress and hardening

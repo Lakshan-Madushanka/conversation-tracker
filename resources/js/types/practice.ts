@@ -94,6 +94,12 @@ export interface PracticeQuestionData {
     answer_html: string;
     feedback_html: string;
     feedback: Partial<FeedbackValues>;
+    /**
+     * Whether AI Mode filled these fields and the learner has not unlocked them
+     * since. Only the editor sends it; a reading card has nothing to lock and
+     * leaves it absent, which reads as unlocked.
+     */
+    ai_locked?: boolean;
 }
 
 /**
@@ -107,6 +113,13 @@ export interface PracticeQuestionForm {
     answer_html: string;
     feedback_html: string;
     feedback: FeedbackValues;
+    /**
+     * The saved row this card is editing, or absent while the question has never
+     * been saved. AI Mode needs it to lock the fields it filled.
+     */
+    serverId?: number | null;
+    /** Whether the AI wrote these fields and the learner has not unlocked them. */
+    aiLocked?: boolean;
 }
 
 export interface PracticeSessionData {

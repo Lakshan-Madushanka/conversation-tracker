@@ -40,6 +40,7 @@ final class SessionEditorResource extends JsonResource
      *         question_html: string,
      *         answer_html: string,
      *         feedback_html: string,
+     *         ai_locked: bool,
      *         feedback: array<string, list<array{id: string, text: string, correction_html: string, reason: string}|array{id: string, text: string, meaning: string, example_html: string|list<array{id: string, text: string, html: string}>}|array{id: string, html: string}>|string>
      *     }>
      * }
@@ -71,6 +72,9 @@ final class SessionEditorResource extends JsonResource
                     'answer_html' => $question->answer_html,
                     // The tutor's overall remark, kept out of `feedback`.
                     'feedback_html' => $question->feedback_html,
+                    // AI Mode writes a question's fields and locks them; the lock
+                    // has to survive a reload, so it travels with the question.
+                    'ai_locked' => $question->aiFieldsLocked(),
                     'feedback' => $question->feedbackEntries
                         ->groupBy(fn (PracticeFeedbackEntry $entry): string => $entry->type->value)
                         ->map(fn (Collection $entries, string $type): mixed => $this->feedbackPayload(FeedbackType::from($type), $entries))

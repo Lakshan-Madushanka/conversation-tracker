@@ -123,7 +123,16 @@ export function readingEntryPreview(entry: ReadingEntry): string {
     );
 }
 
-function readingEntries(
+/** A column's name as it reads, without the editor's "(optional)". */
+export function readingColumnLabel(label: string): string {
+    return label.replace(/\s*\(optional\)$/u, '');
+}
+
+/**
+ * The entries of one box, as they read. Used by the reading page and by a box
+ * the AI wrote, which shows the same lines with no field behind them.
+ */
+export function readingEntries(
     box: FeedbackBoxConfig,
     value: FeedbackValue,
 ): ReadingEntry[] {

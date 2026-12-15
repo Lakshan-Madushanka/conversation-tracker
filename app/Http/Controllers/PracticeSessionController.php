@@ -26,6 +26,7 @@ use App\Http\Resources\SessionEditorResource;
 use App\Models\CustomReview;
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Queries\AiModeAccess;
 use App\Queries\CustomReviewItems;
 use App\Queries\SessionDeletionPreview;
 use App\Queries\UnfinishedCustomReviews;
@@ -73,11 +74,12 @@ class PracticeSessionController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(AiModeAccess $aiMode): Response
     {
         return Inertia::render('sessions/Create', [
             'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
             'session' => null,
+            'ai' => $this->aiProps($aiMode),
         ]);
     }
 
@@ -90,7 +92,7 @@ class PracticeSessionController extends Controller
         return redirect()->route('sessions.edit', $session);
     }
 
-    public function edit(PracticeSession $session): Response|RedirectResponse
+    public function edit(PracticeSession $session, AiModeAccess $aiMode): Response|RedirectResponse
     {
         // An archived session is read-only. The reading page explains that and
         // offers Restore, so a stale editor address lands there calmly.
@@ -101,7 +103,26 @@ class PracticeSessionController extends Controller
         return Inertia::render('sessions/Create', [
             'topics' => Topic::pickerOptions(CurrentLearner::requireId()),
             'session' => $this->payload($session),
+            'ai' => $this->aiProps($aiMode),
         ]);
+    }
+
+    /**
+     * What AI Mode may do in this editor, so a control is never offered for a
+     * call the gateway would refuse. A learner without Premium is given nothing
+     * to press: the avatar and transcription bundles stay out of their download.
+     *
+     * @return array{blocker: string|null, features: array<string, array{ready: bool, reason: string|null}>, plans_url: string}
+     */
+    private function aiProps(AiModeAccess $aiMode): array
+    {
+        $learner = CurrentLearner::require();
+
+        return [
+            'blocker' => $aiMode->blockerFor($learner),
+            'features' => $aiMode->features($learner),
+            'plans_url' => route('plans.index'),
+        ];
     }
 
     public function update(

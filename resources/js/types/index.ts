@@ -1,5 +1,6 @@
 export * from './account';
 export * from './admin';
+export * from './ai-mode';
 export * from './auth';
 export * from './backup';
 export * from './billing';

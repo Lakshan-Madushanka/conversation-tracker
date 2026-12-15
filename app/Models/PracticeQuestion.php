@@ -36,6 +36,8 @@ use Illuminate\Support\Collection;
  * @property string $feedback_text
  * @property string|null $feedback_search_text
  * @property CarbonImmutable|null $completed_at
+ * @property CarbonImmutable|null $ai_filled_at
+ * @property CarbonImmutable|null $ai_unlocked_at
  * @property Collection<int, PracticeFeedbackEntry> $feedbackEntries
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -75,6 +77,8 @@ class PracticeQuestion extends Model
     {
         return [
             'completed_at' => 'immutable_datetime',
+            'ai_filled_at' => 'immutable_datetime',
+            'ai_unlocked_at' => 'immutable_datetime',
         ];
     }
 
@@ -119,5 +123,17 @@ class PracticeQuestion extends Model
         return $this->feedbackEntries->contains(
             fn (PracticeFeedbackEntry $entry): bool => ! $entry->isBlank(),
         );
+    }
+
+    /**
+     * Whether AI Mode wrote this question's fields and the learner has not
+     * unlocked them yet.
+     *
+     * The lock is the learner's protection against losing an answer they meant
+     * to keep, not a wall: unlocking is one deliberate action away.
+     */
+    public function aiFieldsLocked(): bool
+    {
+        return $this->ai_filled_at !== null && $this->ai_unlocked_at === null;
     }
 }

@@ -17,6 +17,7 @@ import {
     type TableRow,
 } from '@/lib/feedback-table';
 import { isRichTextBlank, richTextToText } from '@/lib/rich-text';
+import { readingColumnLabel, readingEntries } from '@/lib/reading';
 import type {
     FeedbackEntry,
     FeedbackType,
@@ -51,6 +52,11 @@ const props = defineProps<{
      * straight into the first place to paste.
      */
     guided?: boolean;
+    /**
+     * AI Mode: the AI wrote this box, so it reads as it stands. Nothing inside it
+     * is editable until the learner unlocks the question and sees the warning.
+     */
+    locked?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -151,6 +157,11 @@ watch(
 
         opened.value = true;
         expanded.value = true;
+
+        if (props.locked) {
+            return;
+        }
+
         focusElementById(attentionNoteId(props.fieldId, entryId));
     },
     // The row can be sent with the box itself, as when a guided step opens
@@ -205,6 +216,18 @@ const summary = computed(() => {
     return text.length > 60 ? `${text.slice(0, 60)}…` : text;
 });
 
+/**
+ * The box as it reads while the question is locked: the same entries the reading
+ * page shows, with no field behind them. A locked box never writes back.
+ */
+const lockedEntries = computed(() =>
+    props.locked
+        ? readingEntries(box.value, props.modelValue).filter(
+              (entry) => isRichTextBlank(entry.text.value) === false,
+          )
+        : [],
+);
+
 /** Rows from a table box are one of the box's value shapes; pass them on. */
 function updateTableEntries(entries: TableRow[]): void {
     emit('update:modelValue', entries as unknown as FeedbackValue);
@@ -238,12 +261,14 @@ function open(): void {
 /**
  * Guided mode: as the step appears, the box opens and the cursor goes to the
  * first place to paste — except in the notes box, which hands the cursor to
- * the empty note it adds itself, and except when a row has been sent ahead
- * (a Fix from the review), which keeps the cursor it was given.
+ * the empty note it adds itself, except when a row has been sent ahead
+ * (a Fix from the review), which keeps the cursor it was given, and except
+ * when the box is locked, which has no field to land in.
  */
 onMounted(() => {
     if (
         props.guided &&
+        !props.locked &&
         box.value.kind !== 'notes' &&
         props.focusEntryId == null
     ) {
@@ -373,8 +398,57 @@ function handleFocusOut(event: FocusEvent): void {
             </div>
 
             <div :class="props.guided ? 'p-3' : 'p-3 pt-2'">
+                <!-- Locked: the words are the AI's and stay as they were
+                    written, so the box reads instead of offering fields. -->
+                <div v-if="props.locked" data-feedback-locked class="space-y-2">
+                    <div
+                        v-for="(entry, entryIndex) in lockedEntries"
+                        :key="entryIndex"
+                        class="rounded-lg border bg-muted/20 px-3 py-2.5 text-sm leading-relaxed"
+                    >
+                        <p class="font-medium break-words">
+                            <span
+                                v-if="entry.text.formatted"
+                                v-html="entry.text.value"
+                            ></span>
+                            <template v-else>{{ entry.text.value }}</template>
+                        </p>
+
+                        <dl
+                            v-if="entry.details.length > 0"
+                            class="mt-1.5 space-y-1"
+                        >
+                            <div
+                                v-for="detail in entry.details"
+                                :key="detail.label"
+                                class="flex flex-wrap items-baseline gap-x-2"
+                            >
+                                <dt
+                                    class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                                >
+                                    {{ readingColumnLabel(detail.label) }}
+                                </dt>
+                                <dd class="min-w-0 flex-1 break-words">
+                                    <template
+                                        v-for="(
+                                            part, partIndex
+                                        ) in detail.parts"
+                                        :key="partIndex"
+                                    >
+                                        <span
+                                            v-if="part.formatted"
+                                            v-html="part.value"
+                                        ></span>
+                                        <span v-else>{{ part.value }}</span>
+                                    </template>
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+
                 <EntryList
-                    v-if="box.kind === 'list'"
+                    v-else-if="box.kind === 'list'"
                     :entries="listEntries"
                     :label="accessibleLabel"
                     :field-id="props.fieldId"

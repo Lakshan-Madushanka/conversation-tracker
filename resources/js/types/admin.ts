@@ -54,3 +54,135 @@ export interface AdminPlansOverview {
     /** Whether any plan is on sale, which is what keeps Premium open. */
     offered: boolean;
 }
+
+/** One account on the subscribers directory: identity and billing only. */
+export interface AdminSubscriberRow {
+    id: number;
+    name: string;
+    email: string;
+    status: 'trial' | 'active' | 'past_due' | 'grace' | 'ended';
+    status_label: string;
+    payment_issue: boolean;
+    plan_slug: string | null;
+    plan_name: string | null;
+    /** The slug a downgrade or switch is queued on, if any. */
+    scheduled_plan: string | null;
+    scheduled_plan_name: string | null;
+    subscribed_at: string | null;
+    duration_label: string | null;
+    trial_ends_at: string | null;
+    ends_at: string | null;
+    period_end_at: string | null;
+    gross_cents: number;
+    refund_cents: number;
+    fee_cents: number;
+    net_cents: number;
+    last_paid_at: string | null;
+    last_paid_cents: number | null;
+    credit_balance: string;
+    last_ai_at: string | null;
+}
+
+/** The search, status, plan, dates, triage and sort of the directory URL. */
+export interface AdminSubscriberFilters {
+    q: string;
+    status:
+        | 'current'
+        | 'trial'
+        | 'active'
+        | 'past_due'
+        | 'grace'
+        | 'ended'
+        | 'all';
+    plan: string | null;
+    period:
+        | 'all'
+        | 'week'
+        | 'month'
+        | 'quarter'
+        | 'year'
+        | 'last30'
+        | 'last90'
+        | 'custom';
+    from: string | null;
+    to: string | null;
+    duration: 'any' | 'lt1m' | '1to3m' | '3to6m' | '6to12m' | 'gt12m';
+    has_income: boolean;
+    net_negative: boolean;
+    has_refund: boolean;
+    sort:
+        | 'newest'
+        | 'oldest'
+        | 'income_high'
+        | 'income_low'
+        | 'ending_soon'
+        | 'recent_ai';
+}
+
+/** One value/label pair the directory's filter controls offer. */
+export interface SubscriberFilterOption {
+    value: string;
+    label: string;
+}
+
+/** The summary cards shown above the directory. */
+export interface AdminSubscribersSummary {
+    current: number;
+    on_trial: number;
+    ended: number;
+    mrr_cents: number;
+    period_income_cents: number;
+    period_net_cents: number;
+    net_negative: number;
+    plans: { slug: string; name: string; members: number }[];
+}
+
+/** The whole subscriber detail dialog payload. */
+export interface SubscriberDetail {
+    id: number;
+    name: string;
+    email: string;
+    created_at: string | null;
+    status: AdminSubscriberRow['status'];
+    status_label: string;
+    plan: { slug: string; name: string } | null;
+    scheduled_plan: { slug: string; name: string } | null;
+    trial: {
+        used_at: string | null;
+        ends_at: string | null;
+        running: boolean;
+    };
+    lifetime: {
+        gross_cents: number;
+        refund_cents: number;
+        fee_cents: number;
+        net_cents: number;
+    };
+    credit_balance: string;
+    subscriptions: {
+        id: number;
+        stripe_status: string;
+        plan: { slug: string; name: string } | null;
+        trial_ends_at: string | null;
+        ends_at: string | null;
+        started_at: string | null;
+    }[];
+    transactions: {
+        id: number;
+        type: string;
+        type_label: string;
+        direction: 'income' | 'outcome';
+        amount_cents: number;
+        plan: string | null;
+        stripe_ref: string | null;
+        occurred_at: string;
+    }[];
+    grants: {
+        id: number;
+        type: string;
+        type_label: string;
+        credits: string;
+        credits_remaining: string;
+        expires_at: string;
+    }[];
+}

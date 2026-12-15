@@ -5,6 +5,7 @@ import {
     BanknoteIcon,
     BookOpenIcon,
     ChartLineIcon,
+    CreditCardIcon,
     CpuIcon,
     DatabaseBackupIcon,
     DownloadIcon,
@@ -27,6 +28,7 @@ import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
 import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
 import { index as adminFinanceIndex } from '@/routes/admin/finance';
+import { index as adminPlansIndex } from '@/routes/admin/plans';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as plansIndex } from '@/routes/plans';
@@ -121,6 +123,13 @@ const adminAiSettingsNav: NavItem = {
     icon: CpuIcon,
 };
 
+/** The plan catalogue screen, which stays reachable whether or not Premium is on sale. */
+const adminPlansNav: NavItem = {
+    label: 'Plan management',
+    href: adminPlansIndex.url(),
+    icon: CreditCardIcon,
+};
+
 /** The finance dashboard, which reads the installation's money. */
 const adminFinanceNav: NavItem = {
     label: 'Finance',
@@ -139,6 +148,7 @@ const adminAuditLogNav: NavItem = {
 const adminNav: NavItem[] = [
     adminAccountsNav,
     adminAiSettingsNav,
+    adminPlansNav,
     adminFinanceNav,
     adminAuditLogNav,
 ];

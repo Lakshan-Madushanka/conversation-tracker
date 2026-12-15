@@ -77,6 +77,8 @@ describe('the admin account list link', () => {
         expect(more).not.toContain('Accounts');
         expect(sidebar).not.toContain('AI settings');
         expect(more).not.toContain('AI settings');
+        expect(sidebar).not.toContain('Plan management');
+        expect(more).not.toContain('Plan management');
     });
 
     it('is absent when the page names no account', () => {
@@ -90,9 +92,14 @@ describe('the admin account list link', () => {
 
         expect(sidebar).toContain('Accounts');
         expect(more).toContain('Accounts');
+        expect(sidebar).toContain('Plan management');
+        expect(more).toContain('Plan management');
 
         expect(sidebar.indexOf('Accounts')).toBe(
             sidebar.indexOf('AI settings') - 1,
+        );
+        expect(sidebar.indexOf('AI settings')).toBe(
+            sidebar.indexOf('Plan management') - 1,
         );
         expect(sidebar.indexOf('Audit log')).toBe(
             sidebar.indexOf('Settings') - 1,

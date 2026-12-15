@@ -9,12 +9,15 @@ import {
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
-    usePage: () => ({ props: { auth: { user: inertia.user } } }),
+    usePage: () => ({
+        props: { auth: { user: inertia.user }, premium: inertia.premium },
+    }),
 }));
 
-/** The signed-in account the shared page props report. */
+/** The signed-in account and premium state the shared page props report. */
 const inertia = vi.hoisted(() => ({
     user: null as { role: string } | null,
+    premium: undefined as { offered?: boolean } | undefined,
 }));
 
 /** Mounts nothing: a composable only needs an active component instance. */
@@ -37,11 +40,12 @@ function navFor(user: { role: string } | null): string[] {
 }
 
 describe('the Settings navigation', () => {
-    it('offers a learner their own five destinations and no backup', () => {
+    it('offers a learner their own six destinations and no backup', () => {
         expect(navFor({ role: 'learner' })).toEqual([
             'Account',
             'Security',
             'Preferences',
+            'Billing',
             'Import',
             'Export',
         ]);
@@ -52,6 +56,7 @@ describe('the Settings navigation', () => {
             'Account',
             'Security',
             'Preferences',
+            'Billing',
             'Import',
             'Export',
             'Backup',
@@ -79,7 +84,7 @@ describe('the admin account list link', () => {
         expect(labelsFor(useMobileMoreNav, null)).not.toContain('Accounts');
     });
 
-    it('sits with the AI settings link just before Settings for an admin on both navigations', () => {
+    it('sits with the other admin links just before Settings for an admin on both navigations', () => {
         const sidebar = labelsFor(useSidebarNav, { role: 'admin' });
         const more = labelsFor(useMobileMoreNav, { role: 'admin' });
 
@@ -89,10 +94,40 @@ describe('the admin account list link', () => {
         expect(sidebar.indexOf('Accounts')).toBe(
             sidebar.indexOf('AI settings') - 1,
         );
-        expect(sidebar.indexOf('AI settings')).toBe(
+        expect(sidebar.indexOf('Audit log')).toBe(
             sidebar.indexOf('Settings') - 1,
         );
         expect(more.indexOf('Accounts')).toBe(more.indexOf('AI settings') - 1);
-        expect(more.indexOf('AI settings')).toBe(more.indexOf('Settings') - 1);
+        expect(more.indexOf('Audit log')).toBe(more.indexOf('Settings') - 1);
+    });
+});
+
+describe('the Plans link while nothing is on sale', () => {
+    it('is hidden from every learner navigation', () => {
+        inertia.premium = { offered: false };
+
+        expect(labelsFor(useSidebarNav, { role: 'learner' })).not.toContain(
+            'Plans',
+        );
+        expect(labelsFor(useMobileMoreNav, { role: 'learner' })).not.toContain(
+            'Plans',
+        );
+    });
+
+    it('stays for an admin, who can still open and manage the catalogue', () => {
+        inertia.premium = { offered: false };
+
+        expect(labelsFor(useSidebarNav, { role: 'admin' })).toContain('Plans');
+        expect(labelsFor(useMobileMoreNav, { role: 'admin' })).toContain(
+            'Plans',
+        );
+    });
+
+    it('returns when a plan is on sale', () => {
+        inertia.premium = { offered: true };
+
+        expect(labelsFor(useSidebarNav, { role: 'learner' })).toContain(
+            'Plans',
+        );
     });
 });

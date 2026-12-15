@@ -1,7 +1,13 @@
 /** One plan as the Plans screen offers it. */
 export interface BillingPlan {
+    /** The stable handle the checkout and plan-change calls send. */
     value: string;
-    label: string;
+    /** The plan card title, as the admin named it. */
+    name: string;
+    /** The short tagline under the name, if the admin wrote one. */
+    label: string | null;
+    /** The longer note about who the plan suits, if the admin wrote one. */
+    description: string | null;
     /** The price already formatted, such as `$12.00`. */
     price: string;
     credits: number;
@@ -13,6 +19,8 @@ export interface BillingPlan {
     current: boolean;
     /** Whether a downgrade to this plan is waiting for renewal. */
     scheduled: boolean;
+    /** The plan's own selling points, in the order the admin saved them. */
+    features: string[];
 }
 
 /** The agreement state the Plans and Agreement screens read. */
@@ -43,7 +51,11 @@ export interface BillingSubscription {
 
 /** The whole Plans screen payload. */
 export interface BillingOverview {
+    /** Whether any plan is on sale at all. */
+    offered: boolean;
     plans: BillingPlan[];
+    /** The benefits every plan shares, in the order the admin saved them. */
+    common_features: string[];
     agreement: BillingAgreement;
     trial: BillingTrial;
     subscription: BillingSubscription;

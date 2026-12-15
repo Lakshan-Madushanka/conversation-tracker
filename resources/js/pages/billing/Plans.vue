@@ -22,6 +22,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { index as adminPlansIndex } from '@/routes/admin/plans';
 import { show as agreementShow } from '@/routes/agreement';
 import {
     cancel as cancelSubscription,
@@ -38,6 +39,7 @@ const props = defineProps<BillingOverview>();
 
 const page = usePage();
 const flash = computed(() => (page.props.flash ?? {}) as FlashMessages);
+const isAdmin = computed(() => page.props.auth?.user?.role === 'admin');
 
 const agreementUrl = agreementShow.url();
 
@@ -63,63 +65,24 @@ const onGracePeriod = computed(() => props.subscription.on_grace_period);
 
 const currentPlanLabel = computed(
     () =>
-        props.plans.find((plan) => plan.current)?.label ??
+        props.plans.find((plan) => plan.current)?.name ??
         props.subscription.current_plan ??
         'Premium',
 );
 
 const scheduledPlanLabel = computed(
     () =>
-        props.plans.find((plan) => plan.scheduled)?.label ??
+        props.plans.find((plan) => plan.scheduled)?.name ??
         props.subscription.scheduled_plan,
 );
 
-const planMeta: Record<
-    string,
-    { bestFor: string; feel: string; estimate: string }
-> = {
-    starter: {
-        bestFor: 'Getting started',
-        feel: 'Light weekly practice to build the habit.',
-        estimate: 'Good for a few guided conversations each month.',
-    },
-    plus: {
-        bestFor: 'Regular practice',
-        feel: 'Steady practice with better value per credit.',
-        estimate: 'Room for regular conversations and topic ideas.',
-    },
-    pro: {
-        bestFor: 'Daily improvement',
-        feel: 'Frequent practice with the best value per credit.',
-        estimate: 'Built for daily practice and lots of feedback.',
-    },
-};
-
-const includedFeatures = [
-    'Everything in Free: sessions, notebooks, Collections, and your data export',
-    'Smart review & exercises for the words and mistakes you collect',
-    'Progress insights with streaks and activity tracking',
-    'Guided conversation practice with interactive dialogues',
-    'Instant feedback with clear corrections and better phrasing',
-    'Conversation topic ideas when you are not sure what to practice',
-    'Speak or type your answers, whichever feels comfortable',
-    'Smart session notes that turn practice into saved feedback',
-    'A face-to-face style speaking partner for natural practice',
-] as const;
-
-function metaFor(plan: BillingPlan): {
-    bestFor: string;
-    feel: string;
-    estimate: string;
-} {
-    return (
-        planMeta[plan.value] ?? {
-            bestFor: 'Practice',
-            feel: 'Practice credits for interactive features.',
-            estimate: 'A monthly set of practice credits.',
-        }
-    );
-}
+/** "Starter, Plus and Pro", built from the plans the catalogue offers. */
+const planNames = computed(() =>
+    new Intl.ListFormat(undefined, {
+        style: 'long',
+        type: 'conjunction',
+    }).format(props.plans.map((plan) => plan.name)),
+);
 
 function isUpgrade(plan: BillingPlan): boolean {
     return (
@@ -218,6 +181,27 @@ const anyError = computed(() => {
             <AlertTitle>That did not work</AlertTitle>
             <AlertDescription>{{ anyError }}</AlertDescription>
         </Alert>
+
+        <!-- While no plan is on sale, only an admin can be here -->
+        <Card v-if="!offered" class="mb-4 border-primary/30">
+            <CardHeader>
+                <CardTitle class="text-base">
+                    Premium is not on sale right now
+                </CardTitle>
+                <CardDescription>
+                    No plan is active, so Premium stays closed to learners and
+                    trials are paused. Turn a plan on to open it again.
+                </CardDescription>
+            </CardHeader>
+            <CardContent v-if="isAdmin">
+                <Button as-child>
+                    <Link :href="adminPlansIndex.url()">
+                        <SparklesIcon aria-hidden="true" />
+                        Manage plans
+                    </Link>
+                </Button>
+            </CardContent>
+        </Card>
 
         <!-- Where the learner stands today -->
         <Card class="mb-4">
@@ -328,7 +312,11 @@ const anyError = computed(() => {
         </Card>
 
         <!-- Shared benefits -->
-        <section aria-labelledby="included-heading" class="mb-4">
+        <section
+            v-if="common_features.length"
+            aria-labelledby="included-heading"
+            class="mb-4"
+        >
             <Card>
                 <CardHeader>
                     <CardTitle class="flex items-center gap-2 text-base">
@@ -336,14 +324,14 @@ const anyError = computed(() => {
                         Included in every Premium plan
                     </CardTitle>
                     <CardDescription>
-                        The same learning tools on Starter, Plus and Pro. The
-                        plans differ in how many practice credits you get.
+                        The same learning tools on {{ planNames }}. The plans
+                        differ in how many practice credits you get.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <ul class="grid gap-2 text-sm sm:grid-cols-2">
                         <li
-                            v-for="feature in includedFeatures"
+                            v-for="feature in common_features"
                             :key="feature"
                             class="flex items-start gap-2"
                         >
@@ -359,7 +347,7 @@ const anyError = computed(() => {
         </section>
 
         <!-- The catalogue -->
-        <section aria-labelledby="plan-catalogue-heading">
+        <section v-if="plans.length" aria-labelledby="plan-catalogue-heading">
             <h2
                 id="plan-catalogue-heading"
                 class="mb-3 text-lg font-semibold tracking-tight"
@@ -378,7 +366,7 @@ const anyError = computed(() => {
                     <CardHeader>
                         <div class="flex flex-wrap items-center gap-2">
                             <CardTitle class="text-base">
-                                {{ plan.label }}
+                                {{ plan.name }}
                             </CardTitle>
                             <Badge v-if="plan.current" variant="secondary">
                                 Current
@@ -386,21 +374,9 @@ const anyError = computed(() => {
                             <Badge v-else-if="plan.scheduled" variant="outline">
                                 Scheduled
                             </Badge>
-                            <Badge
-                                v-else-if="plan.value === 'plus'"
-                                variant="secondary"
-                            >
-                                Most popular
-                            </Badge>
-                            <Badge
-                                v-else-if="plan.value === 'pro'"
-                                variant="outline"
-                            >
-                                Best value
-                            </Badge>
                         </div>
-                        <CardDescription>
-                            {{ metaFor(plan).bestFor }}
+                        <CardDescription v-if="plan.label">
+                            {{ plan.label }}
                         </CardDescription>
                         <p class="mt-2">
                             <span
@@ -416,53 +392,24 @@ const anyError = computed(() => {
 
                     <CardContent class="space-y-3 text-sm">
                         <ul class="space-y-2">
-                            <li class="flex items-start gap-2">
+                            <li
+                                v-for="feature in plan.features"
+                                :key="feature"
+                                class="flex items-start gap-2"
+                            >
                                 <CheckIcon
                                     class="mt-0.5 size-4 shrink-0 text-primary"
                                     aria-hidden="true"
                                 />
-                                <span>
-                                    <strong class="font-medium text-foreground">
-                                        {{ plan.credits.toLocaleString() }}
-                                        practice credits
-                                    </strong>
-                                    each month
-                                </span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <CheckIcon
-                                    class="mt-0.5 size-4 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <span>
-                                    Worth {{ plan.credit_value }} per practice
-                                    credit
-                                </span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <CheckIcon
-                                    class="mt-0.5 size-4 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <span>{{ metaFor(plan).feel }}</span>
-                            </li>
-                            <li class="flex items-start gap-2">
-                                <CheckIcon
-                                    class="mt-0.5 size-4 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <span>
-                                    Review, Progress and upcoming interactive
-                                    practice
-                                </span>
+                                <span>{{ feature }}</span>
                             </li>
                         </ul>
 
                         <p
+                            v-if="plan.description"
                             class="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
                         >
-                            {{ metaFor(plan).estimate }} Estimates depend on
-                            current model rates and how you practice.
+                            {{ plan.description }}
                         </p>
                     </CardContent>
 
@@ -495,8 +442,8 @@ const anyError = computed(() => {
                             >
                                 {{
                                     isUpgrade(plan)
-                                        ? `Upgrade to ${plan.label}`
-                                        : `Change to ${plan.label}`
+                                        ? `Upgrade to ${plan.name}`
+                                        : `Change to ${plan.name}`
                                 }}
                             </Button>
                         </template>
@@ -511,7 +458,7 @@ const anyError = computed(() => {
                         >
                             {{
                                 plan.configured
-                                    ? `Choose ${plan.label}`
+                                    ? `Choose ${plan.name}`
                                     : 'Not available yet'
                             }}
                         </Button>
@@ -536,7 +483,7 @@ const anyError = computed(() => {
         </ul>
 
         <!-- Checkout acceptance, shared by every plan button -->
-        <Card v-if="!subscribed" class="mt-4">
+        <Card v-if="!subscribed && plans.length" class="mt-4">
             <CardContent class="pt-6">
                 <div class="flex items-start gap-3">
                     <Checkbox
@@ -568,7 +515,7 @@ const anyError = computed(() => {
             </CardContent>
         </Card>
 
-        <p class="mt-6 text-sm text-muted-foreground">
+        <p v-if="plans.length" class="mt-6 text-sm text-muted-foreground">
             Card details are entered on Stripe's own secure page and never reach
             this app.
             <Link

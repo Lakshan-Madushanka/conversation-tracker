@@ -567,12 +567,12 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 
 **What it includes**
 
-- **Plans and trial:** Starter ($5 / 500 credits), Plus ($12 / 1,500 credits), Pro ($25 / 4,000 credits), card-free 7-day trial (250 credits, once per account), top-ups ($1 / 75 credits when the limit is hit), and a clear agreement before trial or checkout.
+- **Plans and trial:** admin-managed subscription plans — Starter ($5 / 500 credits), Plus ($12 / 1,500 credits), Pro ($25 / 4,000 credits) are seeded deactivated by migration, with ordered feature lists, activate/deactivate switches, and delete/deactivate blocked while active subscriptions exist; Premium is offered only while at least one plan is active. Card-free 7-day trial (250 credits, once per account), top-ups ($1 / 75 credits when the limit is hit), and a clear agreement before trial or checkout.
 - **Premium-gated features:** Review and exercises (F4) and Progress (F5), including the Home streak and activity chart. Access requires an active subscription or trial (`subscribed('default') || onGenericTrial()`). Non-premium features — including the learner's Data Export, which stays free for portability — remain available when access ends.
 - **AI Mode (premium only):** suggest a topic, then run an AI role-play that generates questions, speaks them with an avatar and word highlighting, accepts typed or spoken answers, and auto-fills structured feedback. Audio stays in the browser; only text is saved.
 - **Credits and limits:** a credit ledger (no rollover; top-ups expire at period end), an `AiGateway` that checks balance, calls the AI, records true usage and deducts credits. At 0 credits, only AI locks and a top-up is offered.
 - **Billing and credit history:** learners see invoices, top-ups, plan changes, grants, usage and balance in credits (never the platform-charge split).
-- **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation and CSV export. Admin-only, policy-protected.
+- **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation, plan management (create, edit, activate/deactivate, delete) and CSV export. Admin-only, policy-protected.
 
 **Full details:** [Premium mode](features/feature-F17-Premium.md).
 
@@ -584,3 +584,4 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 - Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), and the Premium finance/audit area — never a learner's sessions, notebooks or reviews.
 - Sharing one learner's material with another person.
 - Tax/VAT handling, multiple currencies, annual plans, coupons, and refunds from the UI (Stripe handles refunds).
+- Notification to subscribers when a plan changes; the plan-change notice is deferred to a separate Notifications feature ([F17](features/feature-F17-Premium.md)).

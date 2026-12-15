@@ -4,7 +4,7 @@
 
 Premium mode adds an optional, paid tier to the app. The free app stays exactly as it is: the learner copies and pastes tutor chats and writes notebook entries by hand. Premium adds four parts:
 
-1. **Payment management** — plans, a card-free trial, Stripe subscriptions through `laravel/cashier`, the user agreement, and idempotent webhooks.
+1. **Payment management** — admin-managed subscription plans, a card-free trial, Stripe subscriptions through `laravel/cashier`, the user agreement, and idempotent webhooks.
 2. **Usage management** — a credit ledger, an `AiGateway` that every AI call must pass through, per-feature model settings, and a daily pricing sync.
 3. **Premium features** — Review and exercises, Progress, and **AI Mode** (topic suggestion, AI role-play, and session auto-filling). The learner's own Data Export stays free for data-portability reasons and is not part of this tier.
 4. **Audit, income and outcome** — an append-only audit log, financial transactions, daily aggregates, reconciliation, and an admin reporting area.
@@ -18,7 +18,8 @@ Two boundaries keep the product honest:
 
 ### Decisions
 
-- **Plans and prices.** Starter at **$5/month for 500 credits**, Plus at **$12/month for 1,500 credits**, Pro at **$25/month for 4,000 credits**. A credit is worth **$0.01**, **$0.008** and **$0.00625** respectively. The dollar values live in `config/billing.php` so they can be tuned without a code change.
+- **Plans and prices.** Starter at **$5/month for 500 credits**, Plus at **$12/month for 1,500 credits**, Pro at **$25/month for 4,000 credits**. A credit is worth **$0.01**, **$0.008** and **$0.00625** respectively. These are the initial set: plans are database records an admin manages (see *Subscription plan management (admin)* below), seeded by migration with these values, not configuration. Prices are stored as integer cents and credit values as decimal strings so a plan can be tuned without a code change.
+- **Admin-managed plans.** An admin creates, updates, activates/deactivates and deletes plans from an admin screen; each plan carries a name, label, price, monthly credits, credit value, description, an ordered plan-feature list and a Stripe price ID, and the app keeps one ordered common-benefits list shown on every plan. The starter set (Starter, Plus, Pro) is seeded **deactivated** by migration. Premium is offered only while **at least one plan is active**; with none, the learner-side purchase path is hidden and only the admin sees plan management. A plan with active subscribers is editable only outside a **seven-day renewal window**, and price/name changes are bound by the auto-renewal compliance rules recorded in that section.
 - **Top-ups and rollover.** A top-up costs **$1 for 75 credits** and is offered only when the plan's credit limit is hit. Top-up credits expire at the end of the current billing period. Plan credits do **not** roll over; unused plan credits are lost at renewal.
 - **Card-free trial.** Seven days, once per account, with a fixed **250 credits** valued at the Starter rate and expiring when the trial ends. It uses Cashier's generic trial (`trial_ends_at`, `onGenericTrial()`), so no Stripe subscription exists until the learner picks a plan. A verified email, a disposable-email blocklist and rate limiting guard it. Subscribing during the trial ends it immediately and forfeits the remaining trial credits; there is no second trial.
 - **Premium access** is `subscribed('default') || onGenericTrial()`. When a trial ends without a subscription, Review, Progress, AI Mode and the Home streak lock; non-premium features stay available.
@@ -50,7 +51,8 @@ This section records the remaining assumptions and the decisions taken while the
 - **Data export is not gated (decided).** Gating a learner's own export would conflict with a data-portability right, so the per-learner export in [F7](feature-F7-Export%20and%20backup.md) stays available to every learner, with or without Premium. Confirm the exact form it must take in the target jurisdiction.
 - **Free learners lose Review and Progress.** They keep recording, notebooks, Library, Collections, export, recent sessions and the quick-start button on Home; the streak and activity chart are Premium. The app is not yet in production, so there are no existing free learners to notify or grandfather; the gates apply from launch.
 - **Retention is configurable; the default is 7 years.** It is a setting, not a hard-coded value; confirm the default with local law and change it without a code change.
-- **The Stripe products, prices and webhook endpoints** still have to be created in the Stripe dashboard and mapped to the plan configuration.
+- **The Stripe products, prices and webhook endpoints** still have to be created in the Stripe dashboard and mapped to the plan records.
+- **The seven-day edit window is a compliance floor, not a clearance (assumed).** US and EU/UK auto-renewal rules typically expect longer notice and, for material changes, explicit consent; the exact period and the subscriber-notification flow are open questions until the Notifications feature and the selling jurisdictions are settled.
 - **The avatar GLBs and their licences are settled (decided).** Both ship as CC0: the MPFB example avatar published with TalkingHead for `human`, and a VRoid Studio alpha sample model — released into the public domain by the VRoid Project and converted with Blender, the Blender VRM extension and TalkingHead's own scripts — for `anime`. Each provenance, and the tool that touched it, is recorded in `public/models/avatar/LICENSE.txt`. Conversion tooling is a build-time concern only: nothing beyond the GLB is needed on a server.
 
 ### Dependencies
@@ -77,18 +79,70 @@ This section records the remaining assumptions and the decisions taken while the
 
 ### Plans, subscription and premium access
 
+The rows below are the initial plan set, seeded deactivated by migration and then managed by an admin as described in the next section. A learner only ever sees **active** plans.
+
 | Plan    | Price/month | Credits/month | Credit value | Maximum spend |
 | ------- | ----------- | ------------- | ------------ | ------------- |
 | Starter | $5          | 500           | $0.01        | $5.00         |
 | Plus    | $12         | 1,500         | $0.008       | $12.00        |
 | Pro     | $25         | 4,000         | $0.00625     | $25.00        |
 
-1. The learner can see the three plans with their price, monthly credits and a plain-language estimate of what those credits buy ("≈ N role-play questions and ≈ N topic suggestions per month"). Estimates are computed from average tokens per feature, current `ai_models` rates, the platform charge and the credit value, so they stay accurate when prices change.
+1. The learner can see the active plans with their price, monthly credits and a plain-language estimate of what those credits buy ("≈ N role-play questions and ≈ N topic suggestions per month"). Estimates are computed from average tokens per feature, current `ai_models` rates, the platform charge and the credit value, so they stay accurate when prices change.
 2. The learner can start a subscription through Stripe Checkout or Stripe Elements, including 3-D Secure. The app never receives raw card data.
 3. A learner can hold at most one active subscription. The server checks before creating one, and the database enforces it where it can.
 4. Premium access is granted only while the learner is subscribed (`subscribed('default')`) or on the generic trial.
 5. An upgrade is prorated, takes effect immediately, and grants the prorated credit difference immediately. A downgrade is scheduled for the next renewal; the higher plan's credits remain until then. Cancelling keeps access until the period ends, with no refund.
 6. Premium features and AI are refused when access has ended; non-premium features continue to work.
+
+### Subscription plan management (admin)
+
+Subscription plans are admin-managed data, not configuration. `config/billing.php` keeps only the global rules — trial, top-up, platform charge, pricing sync, retention — while the plan catalogue lives in `subscription_plans` and `plan_features`.
+
+**The plan record.** Each plan has:
+
+- a stable `name` used as the card title and the internal identifier (e.g. `Starter`),
+- a marketing `label` shown alongside it (e.g. "Getting started"),
+- a monthly price in integer cents, rendered as `$5.00 / month`,
+- monthly credits and the per-credit dollar value the ledger uses,
+- an ordered list of plan features shown on the catalogue card in exactly the saved order — the admin edits it with a shadcn-vue sortable/reorderable list (500 practice credits each month · worth $0.01 per credit · light weekly practice to build the habit · Review, Progress and upcoming interactive practice),
+- a `description` for the card footer ("Good for a few guided conversations each month. Estimates depend on current model rates and how you practice."),
+- a Stripe price ID — the admin creates the price in the Stripe dashboard and stores its ID here; a plan without one shows the learner an unavailable state rather than a broken checkout,
+- an `is_active` flag edited with a shadcn-vue switch, and a sort order for the catalogue.
+
+**Common benefits.** The admin maintains one ordered list of features common to every plan — the "Included in every Premium plan" block above the catalogue — edited with the same sortable list and displayed in the saved order. The migration seeds the default list:
+
+1. Everything in Free: sessions, notebooks, Collections, and your data export
+2. Smart review & exercises for the words and mistakes you collect
+3. Progress insights with streaks and activity tracking
+4. Guided conversation practice with interactive dialogues
+5. Instant feedback with clear corrections and better phrasing
+6. Conversation topic ideas when you are not sure what to practice
+7. Speak or type your answers, whichever feels comfortable
+8. Smart session notes that turn practice into saved feedback
+9. A face-to-face style speaking partner for natural practice
+
+The shared-benefits blurb ("The same learning tools on Starter, Plus and Pro. The plans differ in how many practice credits you get.") renders the active plan names fetched from the backend as a comma-separated list. No plan name is hard-coded in the page.
+
+**Create, update, activate, delete.**
+
+- An admin can create a plan; new plans start deactivated and are activated deliberately.
+- An admin can update a plan and toggle it active or inactive with a switch.
+- A plan can be deleted or deactivated **only while no active subscription uses it**. The server refuses otherwise and the admin UI says why. Deletion is refused, not cascaded — history keeps pointing at the plan row.
+- Every create, update, activation and deactivation is audited with old and new values, like the other admin settings.
+
+**Premium availability follows the plans.** Premium mode is offered only while at least one plan is active. When none is, the learner-side purchase path is disabled and hidden: the plans page does not render, trial start is refused, and locked Review/Progress/Home screens stop linking to plans. The admin still sees the plans area with a link to plan management so they can activate a plan and turn Premium back on. Running trials keep their existing expiry and a running subscription is untouched — which is also what blocks deactivating its plan.
+
+**The seven-day edit window.** A plan with active subscriptions may be updated only while the soonest upcoming renewal among those subscriptions is at least seven days away — a monthly plan renewing on the 30th is editable up to the 23rd. Inside the window the edit is refused. An accepted edit takes effect at renewal: Stripe Price objects are immutable for amount, so a price change creates a new Price on the Stripe side and the subscription is swapped when it renews; credit grants for the new period follow the plan record at `invoice.paid`.
+
+**Compliance for changing a plan's name or price.** A renewing subscription is a consented contract, and auto-renewal law restricts silently changing it:
+
+- **US federal (FTC / ROSCA):** material terms and any material change to them must be disclosed clearly and conspicuously; the FTC is actively enforcing subscription practices and resumed subscription rulemaking in 2026.
+- **US state auto-renewal laws:** California's amended ARL (AB 2863, effective 1 July 2025) requires express affirmative consent to the terms; several states require advance notice of a price increase — typically a 5–30 day window — and an easy way to cancel before it applies.
+- **EU (Unfair Terms Directive 93/13/EEC):** a unilateral price change without a stated valid reason risks being unfair; the consumer must be informed in advance and able to withdraw.
+- **UK (CMA subscription guidance):** price increases need clear advance notice — commonly around 30 days — and a free cancellation path.
+- A **name** change is cosmetic only where the substance is unchanged: what each learner bought stays recorded on their subscription and in Stripe; receipts and agreement records keep the purchased name even if the catalogue later renames the plan.
+
+The seven-day window is a minimum, not a safe harbour. The at-least-7-days-ahead subscriber notification this regime implies is **deferred to the separate Notifications feature**; until it exists, live-plan edits stay limited to what the window and audit trail can carry, and the notice periods must be re-confirmed against the actual selling jurisdictions.
 
 ### Free trial
 
@@ -198,6 +252,7 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
     5. **Audit log viewer** — filter by actor, action, subject and date range.
     6. **AI settings and pricing** — per the model configuration above.
     7. **CSV export** of transactions and daily summaries.
+    8. **Plan management** — the subscription plan management above: create and edit plans, sortable common-benefit and plan-feature lists, activate/deactivate switches, and delete, with the active-subscription and seven-day-window rules enforced server-side.
 53. Every admin finance and audit screen is protected by a policy, not only hidden from navigation. The roles stay Learner and Admin.
 
 ### Access control, retention and deletion
@@ -219,6 +274,11 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 - **A learner subscribes on day 3 of the trial.** The trial ends immediately and its remaining credits are forfeited; the plan's credits are granted.
 - **A learner downgrades from Pro to Starter.** The change is scheduled for renewal; the learner keeps Pro credits until then, and the lower plan applies at the next period.
 - **A learner upgrades then downgrades in the same period.** The prorated upgrade is applied, and the downgrade is scheduled from the current plan.
+- **An admin deactivates or deletes a plan that still has active subscriptions.** Refused server-side; the admin UI names the blocker. The plan stays listed so its subscriber history keeps its reference.
+- **The last active plan is deactivated.** Premium disappears from the learner side — plans page, trial start and the locked-screen links — while running trials keep their expiry and running subscriptions are untouched (which is why they blocked the deactivation). The admin sees plan management with the path to turn Premium back on.
+- **An admin edits a live plan inside the seven-day renewal window.** Refused until that subscriber's renewal has passed; the change is made against the next cycle instead, with notice once the Notifications feature exists.
+- **An admin renames a plan subscribers hold.** The catalogue shows the new name to shoppers; each subscriber's invoice, agreement and history keep the name they bought.
+- **An active plan has no Stripe price ID.** The catalogue shows it to learners as unavailable rather than sending them to a broken checkout, and the admin screen flags the missing ID.
 - **A renewal payment fails.** `invoice.payment_failed` records the event and notifies the learner; access follows Stripe's dunning state rather than a local guess.
 - **A webhook arrives twice.** The stored event ID and the `(type, stripe_ref)` unique index make the second delivery a no-op.
 - **A webhook arrives out of order.** Credits are granted on `invoice.paid`, not on a timer, and the latest subscription state is read from Stripe.
@@ -259,6 +319,8 @@ This is a high-level implementation sequence, not a final file or schema design.
 
 | Data                     | Owner       | Rule                                                                              |
 | ------------------------ | ----------- | --------------------------------------------------------------------------------- |
+| `subscription_plans`     | system      | admin-managed plan rows; the starter set is seeded deactivated by migration; integer-cent price, credit value, Stripe price ID, active flag, sort order |
+| `plan_features`          | system      | ordered feature rows; a null plan link marks the common-benefits list; learner display follows the saved order |
 | `subscriptions`          | the learner | Cashier's table; one active subscription per learner                              |
 | `users.trial_ends_at`    | the learner | generic trial; once per account, never cleared to grant a second trial            |
 | `users.pending_plan`     | the learner | a scheduled downgrade applied at renewal                                          |
@@ -341,7 +403,19 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - The on-device model id is configurable (`VITE_WHISPER_MODEL`), defaults to an English-only Whisper model, and leaves the bundle alone when the learner is not in AI Mode.
 - Lazy loading means a free learner never downloads the avatar or Whisper bundle.
 
-### Phase 7: Reviews, Progress and hardening
+### Phase 7: Subscription plan management
+
+**What it delivers:** Plans move from the `config/billing.php` catalogue (and the `Plan` enum built on it) to admin-managed records, and Premium availability follows them.
+
+- Migrations create the `subscription_plans` and `plan_features` tables, seed Starter, Plus and Pro with their agreed prices, credits, credit values, descriptions and ordered feature lists, seed the nine common benefits, and leave every seeded plan **deactivated**; existing `STRIPE_PRICE_*` values move onto the plan rows.
+- Every read of the plan catalogue — the learner Plans page, checkout, the credit ledger's plan references and the billing overview — goes through the plan records instead of config.
+- An admin plan-management screen offers create, edit, the two sortable feature lists, shadcn switch activate/deactivate and delete, all behind policies and audited with old and new values.
+- Delete and deactivate refuse while an active subscription uses the plan; live-plan edits refuse inside the seven-day renewal window.
+- While no plan is active, Premium is disabled and hidden from learners — plans page, trial start, and the locked-screen links — and the admin sees plan management with the path to activate a plan.
+- The learner Plans page renders the active plans, the common benefits in saved order, and the shared-benefits blurb with plan names fetched from the backend instead of hard-coded.
+- Subscriber notification of plan changes stays out of scope until the separate Notifications feature exists.
+
+### Phase 8: Reviews, Progress and hardening
 
 **What it delivers:** The premium gating of the study features, plus the full verification pass.
 
@@ -353,7 +427,7 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 
 ## Out of scope for now
 
-Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe).
+Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe). Notification to subscribers when a plan changes — the at-least-7-days-ahead notice the compliance rules call for — is deferred to a separate **Notifications feature** and must land before live-plan edits become routine.
 
 ## Open Questions
 
@@ -361,7 +435,8 @@ Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from t
 2. **Export form for portability.** Export is confirmed to stay free, but the exact machine-readable form it must take (for example JSON versus the existing spreadsheet) depends on the target jurisdiction.
 3. **Retention value.** The retention period is a configurable setting whose default is 7 years; confirm that default against local law.
 4. **Auditor role and hash chaining.** Both are deferred; revisit only if a real person or a compliance rule needs them.
-5. **Stripe products, prices and webhook endpoints.** To be created and mapped to the plan configuration.
+5. **Stripe products, prices and webhook endpoints.** To be created and mapped to the plan records.
+6. **Plan-change compliance.** Confirm the required notice period and consent handling for price and name changes against the jurisdictions actually sold into; the seven-day edit window is a floor, and the subscriber notice itself waits for the Notifications feature.
 
 ## Related document updates
 

@@ -92,12 +92,13 @@ The free app never depends on Premium to work. A learner who never subscribes ke
 | **Settings**            | Account, security, preferences, import, export, and Premium billing and credit history (whole-database backup for admins only).                           |
 | **Sign in / Join**      | Register, verify email, sign in with password or Google, and recover a password.                                                                          |
 | **Account & security**  | Profile and email, password, active sessions, connected accounts, two-factor authentication, and account deletion.                                        |
-| **Plans & upgrade**     | Compare Starter, Plus and Pro; start the card-free trial; upgrade, downgrade or cancel; accept the agreement. **Premium.**                                |
+| **Plans & upgrade**     | Compare the active plans, managed by an admin; start the card-free trial; upgrade, downgrade or cancel; accept the agreement. Hidden entirely while no plan is active. **Premium.**                                |
 | **Billing & credits**   | Invoices, top-ups, plan changes, credit grants, usage by feature, expiry and balance — shown in credits. **Premium.**                                     |
 | **AI Mode**             | Suggest a topic, run an AI role-play with a speaking avatar, answer by typing or speaking, and auto-fill feedback. **Premium only.**                      |
 | **Admin · Accounts**    | Find an account and change its role, lock or unlock it, and clear what stops a learner signing in — never their study content.                            |
 | **Admin · Finance**     | Income, outcome, profit, margin, credit health, risk list, reconciliation and CSV export. **Admin only.**                                                 |
 | **Admin · AI settings** | Choose the model per feature, set max_tokens, edit rates, review the daily pricing sync and set the default avatar. **Admin only.**                       |
+| **Admin · Plans**       | Create and edit subscription plans, reorder common-benefit and plan feature lists, activate/deactivate, delete — with active-subscription and seven-day-window guards. **Admin only.** |
 | **Admin · Audit log**   | Filter the append-only audit log by actor, action, subject and date. **Admin only.**                                                                      |
 
 ## 7. Experience Principles
@@ -188,7 +189,7 @@ The **Premium** tier is healthy if, in addition:
 - Notebooks are included in [F7's all-data export/backup](feature-F7-Export%20and%20backup.md), carrying their metadata, shared-topic references, entries, scoped identities, marks, review schedules and suggestion declines; a session-only export must say what it includes.
 - Notebook **review candidates are grouped and paged in the database**, 50 per page, so the selection screen stays responsive as a notebook grows; the page size never limits selection and is independent of the 20/50 review rules.
 - **Premium exists** as an optional paid tier with four parts: payment management, usage management, premium features, and audit/income/outcome. The free app keeps recording, notebooks, Library and Collections.
-- **Plans:** Starter $5 for 500 credits, Plus $12 for 1,500, Pro $25 for 4,000. A credit is worth $0.01, $0.008 and $0.00625 respectively, held in `config/billing.php`. A top-up is $1 for 75 credits, offered only at the plan limit and expiring at period end. Plan credits do not roll over.
+- **Plans:** admin-managed database records, not configuration. Starter $5 for 500 credits, Plus $12 for 1,500, Pro $25 for 4,000 are the seeded initial set — created **deactivated** by migration, with ordered feature lists and a common-benefits list. A credit is worth $0.01, $0.008 and $0.00625 respectively. Premium is offered only while at least one plan is active; a plan with active subscribers is editable only outside a seven-day renewal window and can be deleted or deactivated only with no active subscriptions, per the auto-renewal compliance rules in [F17](features/feature-F17-Premium.md). A top-up is $1 for 75 credits, offered only at the plan limit and expiring at period end. Plan credits do not roll over.
 - **Trial:** 7 days, card-free, once per account, 250 credits at the Starter rate, expiring when the trial ends. Subscribing early ends it and forfeits the remaining trial credits. Premium access is `subscribed('default') || onGenericTrial()`.
 - **Gating:** Review, Progress and AI Mode are Premium. AI Mode is Premium-only, and the free core stays manual and AI-free. **The learner's Data Export is not gated**: it stays available to every learner, because gating it would conflict with data-portability rights. Because the app is **not yet in production**, there are no existing free learners to migrate, notify or grandfather; Premium gating applies from launch.
 - **Home for free learners:** recent sessions and the quick-start button stay free; the session-based streak, today's review suggestion and the daily activity chart are Premium.
@@ -210,3 +211,4 @@ The **Premium** tier is healthy if, in addition:
 4. Should the app work without an internet connection?
 5. If the learner pastes raw markdown symbols as plain text, should the app convert them into formatting?
 6. **Tax/VAT:** how is it handled before selling in a real jurisdiction, and is Stripe Tax the right tool?
+7. **Plan-change compliance:** what notice period and consent flow do the actual selling jurisdictions require for a plan price or name change, and how does the deferred Notifications feature deliver it? See [F17](features/feature-F17-Premium.md).

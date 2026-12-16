@@ -43,6 +43,39 @@ it('funds the trial with 250 credits expiring when the trial does', function ():
         ->toBe($user->refresh()->trial_ends_at->toDateTimeString());
 });
 
+it('forfeits the untouched trial credits when the first subscription invoice is paid', function (): void {
+    $this->freezeTime();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_forfeit']);
+
+    $this->actingAs($user)->post(route('billing.trial'), ['accepted' => true]);
+    $trial = CreditGrant::query()->ownedBy($user->id)->sole();
+
+    $body = json_encode(stripeEvent('evt_forfeit', 'invoice.paid', [
+        'id' => 'in_forfeit',
+        'customer' => 'cus_forfeit',
+        'billing_reason' => 'subscription_create',
+        'lines' => ['data' => [invoiceLine([
+            'price' => ['id' => 'price_starter'],
+            'period' => [
+                'start' => now()->getTimestamp(),
+                'end' => now()->addMonth()->getTimestamp(),
+            ],
+        ])]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    // Subscribing ends the trial at once: its whole 250 expire and the plan's
+    // allowance takes their place on the same day.
+    expect($trial->refresh()->expires_at->toDateTimeString())->toBe(now()->toDateTimeString())
+        ->and(CreditGrant::query()->ownedBy($user->id)->where('type', CreditGrantType::Trial->value)
+            ->where('expires_at', '>', now())->exists())->toBeFalse()
+        ->and(CreditGrant::query()->ownedBy($user->id)
+            ->where('stripe_ref', 'in_forfeit')
+            ->sole()->credits)->toBe('500.00000000');
+});
+
 it('grants the period credits and expires the old allowance when an invoice is paid', function (): void {
     $this->freezeTime();
 

@@ -35,9 +35,12 @@ export interface AdminPlanRow {
     credits: number;
     credit_value: string;
     description: string | null;
-    stripe_price_id: string | null;
     /** Whether Stripe has a price id, so the plan can actually be bought. */
     configured: boolean;
+    /** Where the plan's Stripe price sync stands right now. */
+    sync_state: 'unconfigured' | 'synced' | 'pending' | 'failed';
+    /** Subscribers still renewing on a superseded price. */
+    pending_price_moves: number;
     is_active: boolean;
     /** Subscriptions still paying for this plan right now. */
     subscribers: number;

@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPlanPrice;
 use App\Models\User;
 use App\Support\StripeBilling;
+use App\Support\StripeCatalogue;
 use Mockery\MockInterface;
 
 /**
@@ -87,7 +89,7 @@ it('refuses a plan change without a subscription', function (): void {
 });
 
 it('refuses a plan change to an unconfigured plan', function (): void {
-    billingPlan('pro')->forceFill(['stripe_price_id' => null])->save();
+    unconfigureBillingPlan(billingPlan('pro'));
 
     $user = billingSubscribedUser(billingPlan('starter'));
 
@@ -147,6 +149,44 @@ it('resumes a subscription that is inside its grace period', function (): void {
 
     $this->mock(StripeBilling::class, function (MockInterface $mock) use ($user): void {
         $mock->shouldReceive('resume')->once()->with($user);
+    });
+
+    $this->mock(StripeCatalogue::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('moveSubscriptionToPrice');
+    });
+
+    $this->post(route('billing.resume'))
+        ->assertRedirect(route('plans.index'))
+        ->assertSessionHas('success', 'Your subscription will continue.');
+});
+
+it('moves a resumed subscription on a superseded price to the current price', function (): void {
+    $plan = billingPlan('plus');
+    SubscriptionPlanPrice::query()->create([
+        'subscription_plan_id' => $plan->id,
+        'stripe_price_id' => 'price_plus_v1',
+        'amount_cents' => 900,
+        'currency' => 'usd',
+        'interval' => 'month',
+    ]);
+    $plan->forceFill(['stripe_price_id' => 'price_plus_v2', 'price_cents' => 1200])->save();
+
+    $user = billingSubscribedUser($plan, [
+        'stripe_price' => 'price_plus_v1',
+        'ends_at' => now()->addWeek(),
+    ]);
+
+    $this->actingAs($user);
+
+    $this->mock(StripeBilling::class, function (MockInterface $mock) use ($user): void {
+        $mock->shouldReceive('resume')->once()->with($user);
+    });
+
+    $this->mock(StripeCatalogue::class, function (MockInterface $mock) use ($user): void {
+        $mock->shouldReceive('moveSubscriptionToPrice')
+            ->once()
+            ->withArgs(fn ($subscription, string $priceId): bool => $subscription->is($user->subscription('default'))
+                && $priceId === 'price_plus_v2');
     });
 
     $this->post(route('billing.resume'))

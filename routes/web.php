@@ -480,6 +480,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::put('/plans/{plan}/active', [AdminPlansController::class, 'setActive'])
                 ->whereNumber('plan')
                 ->name('plans.active.update');
+            Route::post('/plans/{plan}/price-sync', [AdminPlansController::class, 'syncPrice'])
+                ->whereNumber('plan')
+                ->name('plans.priceSync');
             Route::delete('/plans/{plan}', [AdminPlansController::class, 'destroy'])
                 ->whereNumber('plan')
                 ->name('plans.delete');

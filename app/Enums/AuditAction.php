@@ -63,6 +63,8 @@ enum AuditAction: string
 
     case AdminPlanDeleted = 'admin.plan.deleted';
 
+    case AdminPlanSubscribersMoved = 'admin.plan.subscribers_moved';
+
     case AdminPlanCommonBenefitsUpdated = 'admin.plan.common_benefits_updated';
 
     case FinanceReportViewed = 'finance.report.viewed';
@@ -100,6 +102,7 @@ enum AuditAction: string
             self::AdminPlanActivated,
             self::AdminPlanDeactivated,
             self::AdminPlanDeleted,
+            self::AdminPlanSubscribersMoved,
             self::AdminPlanCommonBenefitsUpdated => 'admin',
             self::BillingTrialStarted,
             self::BillingSubscribed,
@@ -151,6 +154,7 @@ enum AuditAction: string
             self::AdminPlanActivated => 'Subscription plan activated',
             self::AdminPlanDeactivated => 'Subscription plan deactivated',
             self::AdminPlanDeleted => 'Subscription plan deleted',
+            self::AdminPlanSubscribersMoved => 'Plan subscribers moved',
             self::AdminPlanCommonBenefitsUpdated => 'Shared benefits updated',
             self::FinanceReportViewed => 'Finance report viewed',
             self::FinanceExportDownloaded => 'Finance export downloaded',

@@ -27,7 +27,7 @@ use Laravel\Cashier\Subscription;
 final class SubscriberDetailResource extends JsonResource
 {
     /**
-     * @param  array{transactions: Collection<int, FinancialTransaction>, grants: Collection<int, CreditGrant>, subscriptions: Collection<int, Subscription>, lifetime: array{gross_cents: int, refund_cents: int, fee_cents: int, net_cents: int}, credit_balance: string, plans: Collection<int, SubscriptionPlan>}  $detail
+     * @param  array{transactions: Collection<int, FinancialTransaction>, grants: Collection<int, CreditGrant>, subscriptions: Collection<int, Subscription>, lifetime: array{gross_cents: int, refund_cents: int, fee_cents: int, net_cents: int}, credit_balance: string, plans: Collection<int, SubscriptionPlan>, plans_by_price: Collection<string, SubscriptionPlan>}  $detail
      */
     public function __construct(User $user, private readonly array $detail)
     {
@@ -45,9 +45,7 @@ final class SubscriberDetailResource extends JsonResource
         $now = CarbonImmutable::now();
         $effective = $this->detail['subscriptions']->first();
         $status = $this->status($user, $effective, $now);
-        $byPrice = $this->detail['plans']->filter(
-            static fn (SubscriptionPlan $plan): bool => $plan->stripePriceId() !== null
-        )->keyBy('stripe_price_id');
+        $byPrice = $this->detail['plans_by_price'];
         $bySlug = $this->detail['plans']->keyBy('slug');
         $scheduled = $user->pending_plan === null ? null : $bySlug->get($user->pending_plan);
         $currentPlan = $effective instanceof Subscription

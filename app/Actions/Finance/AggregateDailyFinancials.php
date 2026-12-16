@@ -13,8 +13,8 @@ use App\Models\AuditLog;
 use App\Models\CreditGrant;
 use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
-use App\Models\SubscriptionPlan;
 use App\Models\Usage;
+use App\Queries\PlanPriceLookup;
 use App\Support\Money;
 use App\Support\NumericString;
 use App\Support\RevenueAccrual;
@@ -51,6 +51,7 @@ final readonly class AggregateDailyFinancials
     public function __construct(
         private RevenueAccrual $accrual,
         private RecordAudit $recordAudit,
+        private PlanPriceLookup $lookup,
     ) {}
 
     public function handle(CarbonImmutable $date): void
@@ -171,10 +172,7 @@ final readonly class AggregateDailyFinancials
         CarbonImmutable $from,
         CarbonImmutable $to,
     ): void {
-        $plansByPrice = SubscriptionPlan::query()
-            ->whereNotNull('stripe_price_id')
-            ->get()
-            ->keyBy('stripe_price_id');
+        $plansByPrice = $this->lookup->plansByPrice();
 
         Usage::query()
             ->with('subscription')

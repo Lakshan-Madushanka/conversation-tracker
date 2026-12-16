@@ -39,7 +39,10 @@ final readonly class SubscribersOverview
     /** The Stripe states whose row, while not past its end date, still counts. */
     private const array CURRENT_STATUSES = ['active', 'trialing', 'pending', 'past_due'];
 
-    public function __construct(private FinanceOverview $finance) {}
+    public function __construct(
+        private FinanceOverview $finance,
+        private PlanPriceLookup $lookup,
+    ) {}
 
     /**
      * @return array{
@@ -133,21 +136,26 @@ final readonly class SubscribersOverview
      */
     private function planBreakdown(CarbonImmutable $now): array
     {
-        return array_values(SubscriptionPlan::query()
-            ->whereNotNull('stripe_price_id')
-            ->inCatalogueOrder()
-            ->get(['slug', 'name', 'stripe_price_id'])
-            ->map(function (SubscriptionPlan $plan) use ($now): array {
-                $members = Subscription::query()
-                    ->where('stripe_price', $plan->stripe_price_id)
-                    ->whereIn('stripe_status', self::CURRENT_STATUSES)
-                    ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
-                    ->distinct()
-                    ->count('user_id');
+        $breakdown = [];
 
-                return ['slug' => $plan->slug, 'name' => $plan->name, 'members' => $members];
-            })
-            ->all());
+        foreach (SubscriptionPlan::query()->inCatalogueOrder()->with('prices')->get() as $plan) {
+            $priceIds = $this->lookup->priceIdsForPlan($plan);
+
+            if ($priceIds === []) {
+                continue;
+            }
+
+            $members = Subscription::query()
+                ->whereIn('stripe_price', $priceIds)
+                ->whereIn('stripe_status', self::CURRENT_STATUSES)
+                ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+                ->distinct()
+                ->count('user_id');
+
+            $breakdown[] = ['slug' => $plan->slug, 'name' => $plan->name, 'members' => $members];
+        }
+
+        return $breakdown;
     }
 
     /**

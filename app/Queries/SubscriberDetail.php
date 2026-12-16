@@ -27,6 +27,8 @@ final readonly class SubscriberDetail
     /** How many ledger rows the dialog lists newest-first. */
     public const int TRANSACTION_LIMIT = 100;
 
+    public function __construct(private PlanPriceLookup $lookup) {}
+
     /**
      * @return array{
      *     transactions: Collection<int, FinancialTransaction>,
@@ -34,7 +36,8 @@ final readonly class SubscriberDetail
      *     subscriptions: Collection<int, Subscription>,
      *     lifetime: array{gross_cents: int, refund_cents: int, fee_cents: int, net_cents: int},
      *     credit_balance: string,
-     *     plans: Collection<int, SubscriptionPlan>
+     *     plans: Collection<int, SubscriptionPlan>,
+     *     plans_by_price: Collection<string, SubscriptionPlan>
      * }
      */
     public function for(User $account, CarbonImmutable $now): array
@@ -59,7 +62,8 @@ final readonly class SubscriberDetail
                 ->get(),
             'lifetime' => $this->lifetime($account),
             'credit_balance' => $this->creditBalance($account, $now),
-            'plans' => SubscriptionPlan::query()->get(['slug', 'name', 'stripe_price_id']),
+            'plans' => SubscriptionPlan::query()->get(['slug', 'name']),
+            'plans_by_price' => $this->lookup->plansByPrice(),
         ];
     }
 

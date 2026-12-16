@@ -120,6 +120,47 @@ it('grants the period credits and expires the old allowance when an invoice is p
         ->and($old->refresh()->expires_at->lessThanOrEqualTo(now()))->toBeTrue();
 });
 
+it('grants the plan\'s current credits for an invoice on a superseded price', function (): void {
+    $this->freezeTime();
+
+    $plan = billingPlan('starter');
+    $plan->prices()->create([
+        'stripe_price_id' => 'price_starter_v2',
+        'amount_cents' => 600,
+        'currency' => 'usd',
+        'interval' => 'month',
+    ]);
+    $plan->forceFill([
+        'stripe_price_id' => 'price_starter_v2',
+        'price_cents' => 600,
+        'credits' => 700,
+    ])->save();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_old_grant']);
+
+    $body = json_encode(stripeEvent('evt_old_grant', 'invoice.paid', [
+        'id' => 'in_old_grant',
+        'customer' => 'cus_old_grant',
+        'billing_reason' => 'subscription_cycle',
+        'lines' => ['data' => [invoiceLine([
+            'price' => ['id' => 'price_starter'],
+            'period' => [
+                'start' => now()->getTimestamp(),
+                'end' => now()->addMonth()->getTimestamp(),
+            ],
+        ])]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $grant = CreditGrant::query()->ownedBy($user->id)
+        ->where('stripe_ref', 'in_old_grant')
+        ->sole();
+
+    expect($grant->type)->toBe(CreditGrantType::Plan)
+        ->and($grant->credits)->toBe('700.00000000');
+});
+
 it('grants the same invoice only once, even under a fresh event id', function (): void {
     $this->freezeTime();
 

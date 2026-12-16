@@ -30,40 +30,25 @@ defineOptions({ layout: AppLayout });
 
 withDefaults(
     defineProps<{
-        /** Session-derived streak and practice-day totals. */
-        progress?: ProgressNumbers;
+        /** Session-derived streak and practice-day totals. Premium only. */
+        progress?: ProgressNumbers | null;
         /** One month of conversations completed and reviews finished. */
         dailyActivity?: DailyActivity | null;
         /** The most recent unfinished session, if there is one. */
         unfinishedSession?: ContinueCardData | null;
         /** The most recent finished sessions, newest first. */
         recentSessions?: SessionCardData[];
-        /** Today's review suggestion, or the "You've reviewed today" state. */
-        todayReview?: TodayReviewData;
-        /** Whether the Premium streak and activity chart are open. */
+        /** Today's review suggestion, or the "You've reviewed today" state. Premium only. */
+        todayReview?: TodayReviewData | null;
+        /** Whether the Premium streak, suggestion and activity chart are open. */
         premium?: boolean;
     }>(),
     {
         premium: false,
-        progress: () => ({
-            words: 0,
-            phrases: 0,
-            mistakes: 0,
-            grammar_notes: 0,
-            practice_days: 0,
-            current_streak: 0,
-            longest_streak: 0,
-            sessions: 0,
-        }),
+        progress: null,
         recentSessions: () => [],
         dailyActivity: null,
-        todayReview: () => ({
-            state: 'nothing',
-            count: null,
-            minutes: null,
-            mix: null,
-            canReviewMore: null,
-        }),
+        todayReview: null,
     },
 );
 </script>
@@ -92,11 +77,11 @@ withDefaults(
             :session="unfinishedSession"
         />
 
-        <!-- Today's review suggestion -->
-        <ReviewSuggestionCard :suggestion="todayReview" />
+        <!-- Today's review suggestion. Sent only with Premium access. -->
+        <ReviewSuggestionCard v-if="todayReview" :suggestion="todayReview" />
 
         <!-- Streak, practice days and the activity chart are Premium. -->
-        <template v-if="premium">
+        <template v-if="premium && progress">
             <section class="mt-6" aria-labelledby="home-practice-heading">
                 <h2 id="home-practice-heading" class="sr-only">
                     Practice summary

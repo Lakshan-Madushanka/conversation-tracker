@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { DownloadIcon, TrendingUpIcon } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
+import FinanceRangePicker from '@/components/finance/FinanceRangePicker.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,23 +22,93 @@ import {
     daily as dailyExport,
     transactions as transactionsExport,
 } from '@/routes/admin/finance/exports';
-import type { FinanceDashboard, FinanceSeriesPoint } from '@/types';
+import type {
+    FinanceDashboard,
+    FinancePeriod,
+    FinanceSelection,
+    FinanceSeriesPoint,
+} from '@/types';
 
 defineOptions({ layout: AppLayout });
 
 const props = defineProps<FinanceDashboard>();
 
-const periods = [
+const periods: ReadonlyArray<{ value: FinancePeriod; label: string }> = [
     { value: 'day', label: 'By day' },
     { value: 'week', label: 'By week' },
     { value: 'month', label: 'By month' },
-] as const;
+];
+
+const exportLabels: Record<FinancePeriod, string> = {
+    day: 'Daily CSV',
+    week: 'Weekly CSV',
+    month: 'Monthly CSV',
+};
+
+const exportLabel = computed(() => exportLabels[props.period]);
 
 const maxIncome = computed(() =>
     Math.max(1, ...props.series.map((point) => point.income_cents)),
 );
 
-const rangeLabel = computed(() => `${props.range.from} to ${props.range.to}`);
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+});
+
+function formatIsoDate(value: string): string {
+    const parts = value.split('-').map(Number);
+
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return value;
+    }
+
+    return dateFormat.format(
+        new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])),
+    );
+}
+
+const asOfLabel = computed(() => formatIsoDate(props.subscriptions.as_of));
+
+const historyNote = computed<string | null>(() => {
+    const historyStartsAt = props.subscriptions.history_starts_at;
+
+    if (historyStartsAt === null) {
+        return 'Subscription history begins with the first nightly aggregation.';
+    }
+
+    if (props.subscriptions.as_of < historyStartsAt) {
+        return `Subscription history begins ${formatIsoDate(historyStartsAt)}.`;
+    }
+
+    return null;
+});
+
+function changeRange(selection: FinanceSelection): void {
+    const query: Record<string, string> = { period: props.period };
+
+    if ('month' in selection) {
+        query.month = selection.month;
+    } else if ('from_month' in selection) {
+        query.from_month = selection.from_month;
+        query.to_month = selection.to_month;
+    } else {
+        query.from_year = selection.from_year;
+        query.to_year = selection.to_year;
+    }
+
+    router.get(
+        financeIndex.url({ query }),
+        {},
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
+}
 
 function barWidth(point: FinanceSeriesPoint): string {
     return `${Math.max(0, Math.round((point.income_cents / maxIncome.value) * 100))}%`;
@@ -80,39 +151,53 @@ function money(cents: number): string {
                         "
                     >
                         <DownloadIcon aria-hidden="true" />
-                        Daily CSV
+                        {{ exportLabel }}
                     </a>
                 </Button>
             </template>
         </PageHeader>
 
-        <nav
-            class="mb-4 inline-flex flex-wrap gap-2 rounded-xl border bg-card p-1"
-            aria-label="Reporting period"
+        <div
+            class="mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between"
         >
-            <Button
-                v-for="period in periods"
-                :key="period.value"
-                as-child
-                :variant="period.value === props.period ? 'default' : 'ghost'"
-                size="sm"
+            <nav
+                class="inline-flex flex-wrap gap-2 self-start rounded-xl border bg-card p-1 md:self-auto"
+                aria-label="Reporting granularity"
             >
-                <Link
-                    :href="
-                        financeIndex.url({ query: { period: period.value } })
+                <Button
+                    v-for="period in periods"
+                    :key="period.value"
+                    as-child
+                    :variant="
+                        period.value === props.period ? 'default' : 'ghost'
                     "
-                    preserve-scroll
-                    :aria-current="
-                        period.value === props.period ? 'page' : undefined
-                    "
+                    size="sm"
                 >
-                    {{ period.label }}
-                </Link>
-            </Button>
-        </nav>
+                    <Link
+                        :href="
+                            financeIndex.url({
+                                query: { period: period.value },
+                            })
+                        "
+                        preserve-scroll
+                        :aria-current="
+                            period.value === props.period ? 'page' : undefined
+                        "
+                    >
+                        {{ period.label }}
+                    </Link>
+                </Button>
+            </nav>
+
+            <FinanceRangePicker
+                :period="props.period"
+                :selection="props.selection"
+                @change="changeRange"
+            />
+        </div>
 
         <p class="mb-4 text-sm text-muted-foreground">
-            {{ rangeLabel }}
+            {{ props.range.label }}
         </p>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -181,6 +266,9 @@ function money(cents: number): string {
                         {{ props.subscriptions.active_subscribers }} active
                         subscribers, {{ props.subscriptions.on_trial }} on trial
                     </p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        As of {{ asOfLabel }}
+                    </p>
                 </CardContent>
             </Card>
         </div>
@@ -189,30 +277,41 @@ function money(cents: number): string {
             <CardHeader>
                 <CardTitle>Trial to paid</CardTitle>
             </CardHeader>
-            <CardContent class="flex flex-wrap gap-x-8 gap-y-2">
-                <p>
-                    <span class="text-2xl font-semibold tabular-nums">{{
-                        props.subscriptions.trials_started
-                    }}</span>
-                    <span class="ml-2 text-sm text-muted-foreground"
-                        >trials started</span
-                    >
+            <CardContent>
+                <div class="flex flex-wrap gap-x-8 gap-y-2">
+                    <p>
+                        <span class="text-2xl font-semibold tabular-nums">{{
+                            props.subscriptions.trials_started
+                        }}</span>
+                        <span class="ml-2 text-sm text-muted-foreground"
+                            >trials started</span
+                        >
+                    </p>
+                    <p>
+                        <span class="text-2xl font-semibold tabular-nums">{{
+                            props.subscriptions.trials_converted
+                        }}</span>
+                        <span class="ml-2 text-sm text-muted-foreground"
+                            >converted</span
+                        >
+                    </p>
+                    <p>
+                        <span class="text-2xl font-semibold tabular-nums">{{
+                            formatPercent(props.subscriptions.conversion_rate)
+                        }}</span>
+                        <span class="ml-2 text-sm text-muted-foreground"
+                            >conversion rate</span
+                        >
+                    </p>
+                </div>
+                <p class="mt-3 text-xs text-muted-foreground">
+                    Trials started and converted within {{ props.range.label }}.
                 </p>
-                <p>
-                    <span class="text-2xl font-semibold tabular-nums">{{
-                        props.subscriptions.trials_converted
-                    }}</span>
-                    <span class="ml-2 text-sm text-muted-foreground"
-                        >converted</span
-                    >
-                </p>
-                <p>
-                    <span class="text-2xl font-semibold tabular-nums">{{
-                        formatPercent(props.subscriptions.conversion_rate)
-                    }}</span>
-                    <span class="ml-2 text-sm text-muted-foreground"
-                        >conversion rate</span
-                    >
+                <p
+                    v-if="historyNote"
+                    class="mt-1 text-xs text-muted-foreground"
+                >
+                    {{ historyNote }}
                 </p>
             </CardContent>
         </Card>
@@ -230,16 +329,14 @@ function money(cents: number): string {
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>{{
-                            props.period === 'month' ? 'Month' : 'Day'
-                        }}</TableHead>
+                        <TableHead>{{ props.trend_label }}</TableHead>
                         <TableHead>Income</TableHead>
                         <TableHead>Outcome</TableHead>
                         <TableHead>Net</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    <TableRow v-for="point in props.series" :key="point.label">
+                    <TableRow v-for="point in props.series" :key="point.key">
                         <TableCell class="font-medium">
                             {{ point.label }}
                         </TableCell>

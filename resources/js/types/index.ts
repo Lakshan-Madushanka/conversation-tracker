@@ -7,6 +7,7 @@ export * from './billing';
 export * from './collections';
 export * from './custom-review';
 export * from './finance';
+export * from './notifications';
 export * from './practice';
 export * from './progress';
 export * from './review';

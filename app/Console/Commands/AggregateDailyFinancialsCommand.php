@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Actions\Finance\AggregateDailyFinancials;
+use App\Actions\Finance\SnapshotSubscriptionMetrics;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -22,8 +23,10 @@ use Throwable;
 #[Signature('finance:aggregate {--date= : The date to rebuild as Y-m-d. Defaults to yesterday.}')]
 final class AggregateDailyFinancialsCommand extends Command
 {
-    public function handle(AggregateDailyFinancials $aggregateDailyFinancials): int
-    {
+    public function handle(
+        AggregateDailyFinancials $aggregateDailyFinancials,
+        SnapshotSubscriptionMetrics $snapshotSubscriptionMetrics,
+    ): int {
         $option = $this->option('date');
 
         try {
@@ -37,6 +40,7 @@ final class AggregateDailyFinancialsCommand extends Command
         }
 
         $aggregateDailyFinancials->handle($date);
+        $snapshotSubscriptionMetrics->handle($date);
 
         $this->info('Aggregated financials for '.$date->toDateString().'.');
 

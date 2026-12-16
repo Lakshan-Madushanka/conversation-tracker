@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use Carbon\CarbonImmutable;
+use App\Support\FinanceRange;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,16 +27,14 @@ final class FinanceDashboardResource extends JsonResource
 {
     /**
      * @param  Totals  $totals
-     * @param  list<array{label: string, income_cents: int, outcome_cents: int, net_cents: int}>  $series
-     * @param  array{mrr_cents: int, active_subscribers: int, on_trial: int, trials_started: int, trials_converted: int, conversion_rate: float}  $subscriptions
+     * @param  list<array{key: string, label: string, income_cents: int, outcome_cents: int, net_cents: int}>  $series
+     * @param  array{mrr_cents: int, active_subscribers: int, on_trial: int, trials_started: int, trials_converted: int, conversion_rate: float, as_of: string, history_starts_at: string|null}  $subscriptions
      */
     public function __construct(
         private readonly array $totals,
         private readonly array $series,
         private readonly array $subscriptions,
-        private readonly string $period,
-        private readonly CarbonImmutable $from,
-        private readonly CarbonImmutable $to,
+        private readonly FinanceRange $range,
     ) {
         parent::__construct(null);
     }
@@ -48,10 +46,14 @@ final class FinanceDashboardResource extends JsonResource
     {
         return [
             'currency' => (string) config('billing.currency'),
-            'period' => $this->period,
+            'period' => $this->range->period->value,
+            'period_label' => $this->range->period->label(),
+            'trend_label' => $this->range->period->trendLabel(),
+            'selection' => $this->range->selection,
             'range' => [
-                'from' => $this->from->toDateString(),
-                'to' => $this->to->toDateString(),
+                'from' => $this->range->from->toDateString(),
+                'to' => $this->range->to->toDateString(),
+                'label' => $this->range->label(),
             ],
             'totals' => $this->totals,
             'series' => $this->series,

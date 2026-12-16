@@ -52,7 +52,7 @@ final readonly class AdminDashboard
             ?? throw new LogicException('The last-30-days window must be bounded.');
 
         $totals = $this->finance->totals($from, $to);
-        $subscriptions = $this->finance->subscriptions($now);
+        $subscriptions = $this->finance->currentSubscriptions($now);
         $riskFrom = $now->subDays(self::RISK_DAYS - 1)->startOfDay();
 
         return [

@@ -59,14 +59,21 @@ it('shows the nightly statement and records the report view', function (): void 
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('admin/Finance')
             ->where('period', 'day')
+            ->where('trend_label', 'Day')
+            ->where('selection', ['month' => now()->format('Y-m')])
+            ->where('range.from', now()->startOfMonth()->toDateString())
+            ->where('range.to', now()->endOfMonth()->toDateString())
+            ->where('range.label', now()->startOfMonth()->format('j').'–'.now()->endOfMonth()->format('j M Y'))
             ->where('totals.income_cents', 1200)
             ->where('totals.ai_cost_cents', 300)
             ->where('totals.stripe_fee_cents', 35)
             ->where('totals.outcome_cents', 335)
             ->where('totals.net_cents', 865)
             ->where('totals.trial_ai_cost_cents', 100)
-            ->has('series', 14)
+            ->has('series', now()->day)
             ->has('subscriptions')
+            ->where('subscriptions.as_of', now()->toDateString())
+            ->where('subscriptions.history_starts_at', null)
         );
 
     $audit = AuditLog::query()
@@ -74,7 +81,10 @@ it('shows the nightly statement and records the report view', function (): void 
         ->sole();
 
     expect($audit->causer_id)->toBe($admin->id)
-        ->and($audit->properties['report'])->toBe('dashboard');
+        ->and($audit->properties['report'])->toBe('dashboard')
+        ->and($audit->properties['period'])->toBe('day')
+        ->and($audit->properties['from'])->toBe(now()->startOfMonth()->toDateString())
+        ->and($audit->properties['to'])->toBe(now()->endOfMonth()->toDateString());
 });
 
 it('breaks the margin down by plan, feature, model and provider', function (): void {

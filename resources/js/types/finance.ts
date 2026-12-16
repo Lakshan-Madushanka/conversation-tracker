@@ -10,8 +10,35 @@ export interface FinanceTotals {
     trial_ai_cost_cents: number;
 }
 
+/** How the finance dashboard groups its selected range. */
+export type FinancePeriod = 'day' | 'week' | 'month';
+
+/** The single month chosen for the By day view. */
+export interface FinanceDaySelection {
+    month: string;
+}
+
+/** The inclusive month range chosen for the By week view. */
+export interface FinanceWeekSelection {
+    from_month: string;
+    to_month: string;
+}
+
+/** The inclusive year range chosen for the By month view. */
+export interface FinanceYearSelection {
+    from_year: string;
+    to_year: string;
+}
+
+/** The normalised picker selection echoed back by the server. */
+export type FinanceSelection =
+    | FinanceDaySelection
+    | FinanceWeekSelection
+    | FinanceYearSelection;
+
 /** One point on the dashboard's day, week or month trend. */
 export interface FinanceSeriesPoint {
+    key: string;
     label: string;
     income_cents: number;
     outcome_cents: number;
@@ -26,13 +53,18 @@ export interface FinanceSubscriptions {
     trials_started: number;
     trials_converted: number;
     conversion_rate: number;
+    as_of: string;
+    history_starts_at: string | null;
 }
 
 /** The finance dashboard payload. */
 export interface FinanceDashboard {
     currency: string;
-    period: 'day' | 'week' | 'month';
-    range: { from: string; to: string };
+    period: FinancePeriod;
+    period_label: string;
+    trend_label: string;
+    selection: FinanceSelection;
+    range: { from: string; to: string; label: string };
     totals: FinanceTotals;
     series: FinanceSeriesPoint[];
     subscriptions: FinanceSubscriptions;

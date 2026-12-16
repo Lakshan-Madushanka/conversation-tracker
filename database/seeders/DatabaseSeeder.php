@@ -75,6 +75,10 @@ class DatabaseSeeder extends Seeder
         // admin with `accounts:make-admin`, because no screen can grant the role.
         app(PromoteAccountToAdmin::class)->handle($demo);
 
+        // Demo statements, snapshots and ledger rows so the admin finance
+        // ranges and CSV downloads have real history in every local install.
+        $this->call(FinanceSeeder::class);
+
         // A fresh local database gets a long Library to browse. The seeder
         // itself refuses to run outside the local environment.
         if (PracticeSession::query()->ownedBy($demo->id)->doesntExist()) {

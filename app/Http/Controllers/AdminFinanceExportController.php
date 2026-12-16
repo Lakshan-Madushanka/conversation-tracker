@@ -140,9 +140,12 @@ final class AdminFinanceExportController extends Controller
             [$from, $to] = [$to->startOfDay(), $from->endOfDay()];
         }
 
-        // A whole year is plenty for a spreadsheet and keeps the download bounded.
-        if ($from->diffInDays($to) > 366) {
-            $from = $to->subDays(366)->startOfDay();
+        // Ten years matches the widest range the dashboard picker offers and
+        // keeps a download bounded without silently shortening a valid range.
+        $floor = $to->subYears(10)->startOfDay();
+
+        if ($from->lessThan($floor)) {
+            $from = $floor;
         }
 
         return [$from, $to];

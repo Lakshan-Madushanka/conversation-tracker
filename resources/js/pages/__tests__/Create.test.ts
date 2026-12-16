@@ -70,6 +70,15 @@ function button(
     return found;
 }
 
+/** The address a stubbed fetch call was made to, however the caller spelled it. */
+function requestPath(input: RequestInfo | URL): string {
+    if (typeof input === 'string') {
+        return input;
+    }
+
+    return input instanceof URL ? input.pathname : input.url;
+}
+
 function heading(wrapper: VueWrapper): string {
     return wrapper.get('h1').text();
 }
@@ -530,7 +539,7 @@ describe('overall feedback', () => {
             // the notification endpoints through the same global fetch, so the
             // stub answers those too and the session save stays identifiable.
             const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-                if (String(input).startsWith('/notifications')) {
+                if (requestPath(input).startsWith('/notifications')) {
                     return Response.json({
                         unread_count: 0,
                         counts: [],
@@ -574,11 +583,11 @@ describe('overall feedback', () => {
             expect(fetchMock).toHaveBeenCalled();
 
             const saveCalls = fetchMock.mock.calls.filter(
-                ([input]) => !String(input).startsWith('/notifications'),
+                ([input]) => !requestPath(input).startsWith('/notifications'),
             );
-            const lastCall = saveCalls[
-                saveCalls.length - 1
-            ] as unknown as [string, RequestInit] | undefined;
+            const lastCall = saveCalls[saveCalls.length - 1] as unknown as
+                | [string, RequestInit]
+                | undefined;
 
             expect(lastCall).toBeDefined();
 

@@ -62,3 +62,12 @@ Schedule::command('finance:aggregate')
 Schedule::command('finance:reconcile')
     ->dailyAt('05:10')
     ->withoutOverlapping();
+
+/*
+ * The five-minute safety sweep for pending plan price moves. It re-queues
+ * plans with subscribers still on a superseded price and no failure marker,
+ * recovering lost dispatches while failed plans wait for an admin retry.
+ */
+Schedule::command('plans:sync-pending-prices')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

@@ -4,7 +4,7 @@
 
 Premium mode adds an optional, paid tier to the app. The free app stays exactly as it is: the learner copies and pastes tutor chats and writes notebook entries by hand. Premium adds four parts:
 
-1. **Payment management** — admin-managed subscription plans, a card-free trial, Stripe subscriptions through `laravel/cashier`, the user agreement, and idempotent webhooks.
+1. **Payment management** — admin-managed subscription plans, a card-free trial, Stripe subscriptions through `laravel/cashier`, the user agreement, idempotent webhooks, and a **billing notification centre** that emails every billing event and keeps it in a filterable inbox.
 2. **Usage management** — a credit ledger, an `AiGateway` that every AI call must pass through, per-feature model settings, and a daily pricing sync.
 3. **Premium features** — Review and exercises, Progress, and **AI Mode** (topic suggestion, AI role-play, and session auto-filling). The learner's own Data Export stays free for data-portability reasons and is not part of this tier.
 4. **Audit, income and outcome** — an append-only audit log, financial transactions, daily aggregates, reconciliation, and an admin reporting area that includes a **Subscribers directory**: who is subscribed, on what plan, for how long, and what each has netted.
@@ -14,7 +14,7 @@ Two boundaries keep the product honest:
 - **AI exists only inside Premium.** The free core never calls an AI provider. No feature outside Premium may call the Laravel AI SDK directly; every paid AI call goes through one `AiGateway` that checks the balance, records the true cost, and deducts credits.
 - **Money is shown in credits.** A learner sees their credit balance and credit history, never the internal AI-cost + platform-charge split. The admin side sees the full margin.
 
-**Status:** implemented through Phase 9, verified by the automated suite. Phases 1–9 are built, and the gating, webhook, ledger, finance, audit and directory behaviour recorded here is exercised through the routes a learner and an admin use; the evidence is in [the Premium quality report](../quality-reports/quality-report-premium-mode.md). Live Stripe credentials and the physical-device (phone checkout, real TTS voices, on-device Whisper) sign-offs remain open and are named there. This document changes access to [F4 Review](feature-F4-Review%20and%20re-practice.md) and [F5 Progress](feature-F5-Progress%20and%20motivation.md), which were previously free. [F7 Export](feature-F7-Export%20and%20backup.md) stays available to every learner; only the admin whole-database backup is restricted. The app is **not yet in production**, so the gates apply from launch with no existing learners to migrate or grandfather.
+**Status:** implemented through Phase 10, verified by the automated suite. Phases 1–10 are built, and the gating, webhook, ledger, finance, audit, directory and notification behaviour recorded here is exercised through the routes a learner and an admin use; the evidence is in [the Premium quality report](../quality-reports/quality-report-premium-mode.md). Live Stripe credentials and the physical-device (phone checkout, real TTS voices, on-device Whisper) sign-offs remain open and are named there, along with the phone-width light/dark pass over the bell, inbox and pinned alerts. This document changes access to [F4 Review](feature-F4-Review%20and%20re-practice.md) and [F5 Progress](feature-F5-Progress%20and%20motivation.md), which were previously free. [F7 Export](feature-F7-Export%20and%20backup.md) stays available to every learner; only the admin whole-database backup is restricted. The app is **not yet in production**, so the gates apply from launch with no existing learners to migrate or grandfather.
 
 ### Decisions
 
@@ -29,6 +29,7 @@ Two boundaries keep the product honest:
 - **One subscription per user**, enforced server-side before creation and by a unique constraint where the database allows it.
 - **Upgrade** is immediate and prorated through Cashier's `swap()`, with the prorated credit difference granted immediately. **Downgrade** takes effect at the next renewal; the learner keeps the higher plan's credits until then, implemented with a `pending_plan` column applied at renewal (or Stripe Subscription Schedules). **Cancel** is allowed at any time with no refund; access continues until the period ends.
 - **Reminders.** Renewal (`invoice.upcoming`), payment failure (`invoice.payment_failed`) and a **trial-ending notice on day 5**.
+- **Billing notices are emailed and kept in the app.** One `BillingNotice` carries each event through `mail` and `database` from a single content builder, so the inbox shows what the email said. Each notice has a **severity** (success, warning, error) that drives its styling and the inbox filters; a small **alert-flagged** subset is also pinned above every screen until acknowledged. See _Billing notifications_ below.
 - **Agreement.** A user agreement is shown and accepted before the trial and before checkout. Acceptance stores `user_id`, `agreement_version`, `accepted_at` and `ip_address`.
 - **Card data never touches the app.** Card entry and 3-D Secure run in Stripe Elements or Stripe Checkout at subscription time only. The agreement checkbox is validated on both client and server.
 - **Webhooks are idempotent.** Processed Stripe event IDs are stored. Monthly credits are granted and old ones expired on `invoice.paid`, never on a local timer.
@@ -53,7 +54,7 @@ This section records the remaining assumptions and the decisions taken while the
 - **Free learners lose Review and Progress.** They keep recording, notebooks, Library, Collections, export, recent sessions and the quick-start button on Home; the streak and activity chart are Premium. The app is not yet in production, so there are no existing free learners to notify or grandfather; the gates apply from launch.
 - **Retention is configurable; the default is 7 years.** It is a setting, not a hard-coded value; confirm the default with local law and change it without a code change.
 - **The Stripe webhook endpoint** still has to be created in the Stripe dashboard; the app creates, updates and archives plan products and prices itself, using optional legacy `STRIPE_PRICE_*` values only as initial pointers when reusing existing prices.
-- **The seven-day edit window is a compliance floor, not a clearance (assumed).** US and EU/UK auto-renewal rules typically expect longer notice and, for material changes, explicit consent; the exact period and the subscriber-notification flow are open questions until the Notifications feature and the selling jurisdictions are settled.
+- **The seven-day edit window is a compliance floor, not a clearance (assumed).** US and EU/UK auto-renewal rules typically expect longer notice and, for material changes, explicit consent. The subscriber notice itself now exists (see _Billing notifications_); what remains open is the required **period** and whether an explicit consent step is needed for a price increase.
 - **The avatar GLBs and their licences are settled (decided).** Both ship as CC0: the MPFB example avatar published with TalkingHead for `human`, and a VRoid Studio alpha sample model — released into the public domain by the VRoid Project and converted with Blender, the Blender VRM extension and TalkingHead's own scripts — for `anime`. Each provenance, and the tool that touched it, is recorded in `public/models/avatar/LICENSE.txt`. Conversion tooling is a build-time concern only: nothing beyond the GLB is needed on a server.
 
 ### Dependencies
@@ -143,7 +144,7 @@ The shared-benefits blurb ("The same learning tools on Starter, Plus and Pro. Th
 - **UK (CMA subscription guidance):** price increases need clear advance notice — commonly around 30 days — and a free cancellation path.
 - A **name** change is cosmetic only where the substance is unchanged: what each learner bought stays recorded on their subscription and in Stripe; receipts and agreement records keep the purchased name even if the catalogue later renames the plan.
 
-The seven-day window is a minimum, not a safe harbour. The at-least-7-days-ahead subscriber notification this regime implies is **deferred to the separate Notifications feature**; until it exists, live-plan edits stay limited to what the window and audit trail can carry, and the notice periods must be re-confirmed against the actual selling jurisdictions.
+The seven-day window is a minimum, not a safe harbour. The advance subscriber notice this regime implies is delivered by the **billing notifications** below: a material plan edit emails every renewing subscriber and pins a warning alert in the app with the `old → new` lines and the date the change applies from. The required **notice period** still has to be re-confirmed against the actual selling jurisdictions, and a longer floor is a change to the window, not to the notice path.
 
 ### Free trial
 
@@ -151,7 +152,7 @@ The seven-day window is a minimum, not a safe harbour. The at-least-7-days-ahead
 8. A disposable-email blocklist and rate limiting guard trial start.
 9. Subscribing during the trial ends the trial immediately and forfeits remaining trial credits.
 10. When the trial ends without a subscription, premium features and AI lock. Existing free features stay available.
-11. A **day-5** trial-ending notice is sent so the learner is not surprised.
+11. A **day-5** trial-ending notice is sent so the learner is not surprised — by email and as a warning notice in the inbox.
 
 ### Agreement and validation
 
@@ -284,6 +285,19 @@ The `/admin` landing overview — finance pulse, attention queue, recent activit
 67. **Summary cards** above the list show active subscribers, subscribers on trial, MRR (the same computation the finance dashboard uses), net income in the selected period, churn in the period, and the net-negative subscriber count. Subscribers and revenue per plan are shown as a small breakdown whose rows link to the matching filter.
 68. The directory and its **CSV export** are policy-protected like the other finance screens — never merely hidden — and each view or export writes an audit row carrying the applied filters, not the learner rows.
 
+### Billing notifications
+
+69. Every billing event is delivered **twice from one source of truth** — as an email and as an in-app notice — and both state the same title, detail lines and action. One `BillingNotice` class builds the content once; the mail and database channels consume the same payload, so the inbox can never drift from what was emailed.
+70. The **event set** covers the billing lifecycle: `trial_started`, `trial_ending_soon`, `subscription_started`, `payment_received`, `renewal_upcoming`, `payment_failed`, `topup_purchased`, `plan_upgraded`, `plan_downgrade_scheduled`, `subscription_cancelled`, `subscription_resumed`, `subscription_ended`, `plan_details_changed` and `plan_price_sync_failed`. The stored value is the `BillingEvent` case itself, so an old row keeps its meaning if wording changes.
+71. Each notice carries a **variant** — `success` for a positive money event (trial started, subscription started, payment or top-up received, upgrade, resume), `warning` for an advance notice or an ending (renewal upcoming, trial ending, scheduled downgrade, cancellation, subscription ended, plan details changing) and `error` for money trouble (payment failed, price sync exhausted). The variant is derived from the event, never supplied by the caller.
+72. Notices reach the **right audience**: account events go to that account, a plan-detail change goes only to subscribers who will actually renew under the new terms (cancelled-at-period-end, incomplete and card-free-trial accounts are excluded), and a price-sync failure goes to administrators. A learner's inbox contains only their own rows.
+73. The **inbox** at `/notifications` lists the account's notices newest first with severity styling, the detail lines, the action link and a relative time, marks unread rows in text as well as colour, and pages through older history. A notice is **acknowledged, never deleted** — the record of what the learner was told stays alongside the email they received.
+74. The inbox is **filterable by variant** with All / Errors / Warnings / Successes chips that show each variant's **global** count whichever filter is active. The filter runs server-side and lives in the URL query string, so a reload or a shared link opens the same list; an unknown variant is rejected rather than silently ignored. Each filter has its own empty state ("No Errors" is not "Nothing to read yet").
+75. A **bell** in the learner chrome — the phone header and the sidebar footer — shows the unread tally (shortened to `9+` on the badge, exact for a screen reader), previews the six newest notices in their variant styling, marks a notice read as its action is followed, and links to the full inbox. It checks once a minute **only while the tab is visible** and refreshes when opened.
+76. Three events are **alert-flagged** — `payment_failed`, `plan_details_changed`, `plan_price_sync_failed` — and pin a dismissible banner above page content on every screen until acknowledged, in the same severity styling as the inbox. The server collapses repeats of the same condition into one banner through an `alert_key` (`payment_failed:{invoiceId}`, `plan_sync_failed:{planId}`), and dismissing a banner marks that notice and its same-key copies read so it does not return. Non-alert notices never pin.
+77. Notices are created **only after the change they describe is committed**, and a replayed source event notifies once. Delivery is queued after commit; the trial-ending sweep and the administrator price-sync failure alert send during the run that produces them so a stalled queue cannot lose them — the trial sweep stamps `trial_ending_notified_at` only after a successful send, leaving a failure to retry.
+78. A **plan-detail change notice** describes each material change in human `old → new` terms (price, monthly credits, credit value, name, tagline/description, feature list) and says the change applies **from the next renewal**, matching the subscriber move that `sync-plan-stripe-prices` performs. An internal-only edit (activation, sort order, Stripe identifiers) and a save with nothing material changed notify nobody.
+
 ## Edge cases
 
 - **A learner tries to start a second trial.** Refused because `trial_ends_at` is set; the refusal never discloses another account's state.
@@ -292,11 +306,16 @@ The `/admin` landing overview — finance pulse, attention queue, recent activit
 - **A learner upgrades then downgrades in the same period.** The prorated upgrade is applied, and the downgrade is scheduled from the current plan.
 - **An admin deactivates or deletes a plan that still has active subscriptions.** Refused server-side; the admin UI names the blocker. The plan stays listed so its subscriber history keeps its reference.
 - **The last active plan is deactivated.** Premium disappears from the learner side — plans page, trial start and the locked-screen links — while running trials keep their expiry and running subscriptions are untouched (which is why they blocked the deactivation). The admin sees plan management with the path to turn Premium back on.
-- **An admin edits a live plan inside the seven-day renewal window.** Refused until that subscriber's renewal has passed; the change is made against the next cycle instead, with notice once the Notifications feature exists.
+- **An admin edits a live plan inside the seven-day renewal window.** Refused until that subscriber's renewal has passed, so nothing changes and nobody is notified; the change is made against the next cycle instead, where an accepted edit notifies every renewing subscriber.
 - **An admin renames a plan subscribers hold.** The catalogue shows the new name to shoppers; each subscriber's invoice, agreement and history keep the name they bought.
 - **An active plan has no Stripe price.** The catalogue shows it to learners as unavailable rather than sending them to a broken checkout, and the admin screen flags it; saving the plan on `/admin/plans` creates its Stripe product and price.
 - **A plan's price changes while subscribers are on the old price.** The new price is saved at once, renewing subscribers are moved in the background with no proration or invoice for the current period, and the old price stays valid and linked until the last renewing subscriber moves.
 - **A renewal payment fails.** `invoice.payment_failed` records the event and notifies the learner; access follows Stripe's dunning state rather than a local guess.
+- **Stripe retries the same unpaid invoice.** Each failure is emailed, but the pinned banner collapses to one per invoice through its `alert_key`, and dismissing it clears every copy so the same alert cannot return.
+- **A billing write is rolled back.** The notice is queued after the commit, never inside the transaction, so a failed upgrade, cancellation or plan save notifies nobody about work that did not happen.
+- **A learner dismisses a pinned alert without following it.** The notice stays in the inbox marked as read — the record of what they were told outlives the banner.
+- **The queue is stalled.** Ordinary notices wait for the worker, but the day-5 trial sweep and the administrator price-sync failure send during the run that produces them; a trial account is only stamped as notified after a successful send, so a failure is retried rather than lost.
+- **An account has years of notices.** The inbox pages and the bell previews six rows, so opening the shell never fetches the whole history.
 - **A webhook arrives twice.** The stored event ID and the `(type, stripe_ref)` unique index make the second delivery a no-op.
 - **A webhook arrives out of order.** Credits are granted on `invoice.paid`, not on a timer, and the latest subscription state is read from Stripe.
 - **Two AI calls start with the last credit.** Row locking lets one proceed within the limit and records the true cost for the other; the displayed balance clamps at 0.
@@ -337,7 +356,8 @@ This is a high-level implementation sequence, not a final file or schema design.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
 11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
 12. **Add the Subscribers directory.** A query class, a FormRequest for the filters, a resource and a policy-protected Inertia page over the existing subscription, plan, credit, usage and financial tables — no new schema. Reuse the finance overview computations for MRR and per-subscriber income, and follow the existing guard-and-audit pattern for the CSV export.
-13. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
+13. **Add billing notifications.** Publish Laravel's `notifications` table, replace the three mail-only billing classes with one `BillingNotice` that mails and databases from the same content builder, add the remaining event triggers to the existing actions and webhook handlers, then read the table back through one query class (`NotificationInbox`) with a page, a summary/preview/read API, a variant-filtered inbox, a bell and pinned alerts.
+14. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
 
 ### Data this feature adds
 
@@ -358,6 +378,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 | `daily_financials`         | system      | nightly aggregate by date, plan, feature and model                                                                                                                                                    |
 | `audit_logs`               | system      | append-only `activitylog` rows + `actor_type`; no update/delete path                                                                                                                                  |
 | processed webhook ids      | system      | one row per handled Stripe event, so retries are no-ops                                                                                                                                               |
+| `notifications`            | the learner | Laravel's standard table; one row per billing notice with its `BillingEvent` type, variant, alert flag and `alert_key` in `data`, and `read_at` when acknowledged. Never deleted by the learner.      |
 | AI lock on a question      | the learner | `practice_questions.ai_filled_at` / `ai_unlocked_at`; text only, never audio                                                                                                                          |
 | Subscribers directory      | system      | read-only view over the tables above; adds no schema and writes only audit rows for views and exports                                                                                                 |
 
@@ -440,7 +461,7 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - Delete and deactivate refuse while an active subscription uses the plan; live-plan edits refuse inside the seven-day renewal window.
 - While no plan is active, Premium is disabled and hidden from learners — plans page, trial start, and the locked-screen links — and the admin sees plan management with the path to activate a plan.
 - The learner Plans page renders the active plans, the common benefits in saved order, and the shared-benefits blurb with plan names fetched from the backend instead of hard-coded.
-- Subscriber notification of plan changes stays out of scope until the separate Notifications feature exists.
+- Subscriber notification of a plan change is not part of this phase; it is delivered by **Phase 10: Billing notifications**.
 
 ### Phase 8: Subscribers directory
 
@@ -462,9 +483,21 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 - Stress tests cover webhook idempotency, credit races, expiry and overshoot.
 - The full suite, Rector, Pint, PHPStan, `npm run check` and `npm run types:check` pass, and the design documents match the build.
 
+### Phase 10: Billing notifications
+
+**What it delivers:** Every billing event reaches the learner by email **and** inside the app, classified by severity, filterable, with the events that must not be missed pinned above every screen. This closes the plan-change notice deferred out of Phase 7.
+
+- The standard `notifications` table is published; the event's variant, alert flag, `alert_key`, lines and action live in `data`, so no second schema or DTO is introduced.
+- `BillingEvent` and `NotificationVariant` hold the fixed value sets and the wording/behaviour (`title()`, `variant()`, `isAlert()`, `isAdminNotice()`); one `BillingNotice` builds the content once and hands it to both the mail and database channels, replacing the mail-only `PaymentFailed`, `TrialEndingSoon` and `PlanPriceSyncFailed` classes.
+- Triggers sit on the paths that already write: `StartTrial`, `ChangePlan`, `CancelSubscription`, `ResumeSubscription`, the webhook handlers for `invoice.paid`, `invoice.upcoming`, `invoice.payment_failed`, `customer.subscription.deleted` and `checkout.session.completed`, `NotifyTrialsEndingCommand`, the exhausted `MovePlanSubscribersToCurrentPrice` job, and `UpdateSubscriptionPlan` once `PlanChangeDiff` finds a material change for the accounts named by `PlanChangeRecipients`.
+- Delivery is queued after commit; the trial-ending sweep and the admin price-sync failure send with `Notification::sendNow` so a stalled worker cannot lose them, and the trial stamp is written only after a successful send.
+- Reads go through one `NotificationInbox` query and two resources, exposed as the `/notifications` page plus summary/recent/read/read-all endpoints behind `auth` + `verified`, with the variant filter validated by a FormRequest rather than ignored.
+- The UI is one variant-aware `NotificationAlert` reused everywhere: `success`/`warning`/`error` cva variants on the shared Alert, a polling bell with a six-row preview in the phone header and sidebar footer, the filterable inbox with global counts, unread markers, pagination and mark-all, and pinned `NotificationAlerts` above the page slot that follow the learner across Inertia visits.
+- Verification is a component/page test for each surface plus feature tests through the learner's own routes; the live phone-width light/dark pass is the remaining sign-off.
+
 ## Out of scope for now
 
-Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe). Notification to subscribers when a plan changes — the at-least-7-days-ahead notice the compliance rules call for — is deferred to a separate **Notifications feature** and must land before live-plan edits become routine. The Subscribers directory is read-only: subscription changes stay on the learner's side and in Stripe, and no live Stripe fetch powers the list.
+Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from the UI (handled in Stripe). Notification preferences (per-event opt-outs, a do-not-email setting) and push/SMS delivery are out of scope: billing notices are always emailed and always recorded in the inbox. The Subscribers directory is read-only: subscription changes stay on the learner's side and in Stripe, and no live Stripe fetch powers the list.
 
 ## Open Questions
 
@@ -473,21 +506,21 @@ Multiple currencies, tax/VAT handling, annual plans, coupons, and refunds from t
 3. **Retention value.** The retention period is a configurable setting whose default is 7 years; confirm that default against local law.
 4. **Auditor role and hash chaining.** Both are deferred; revisit only if a real person or a compliance rule needs them.
 5. **Stripe products, prices and webhook endpoints.** To be created and mapped to the plan records.
-6. **Plan-change compliance.** Confirm the required notice period and consent handling for price and name changes against the jurisdictions actually sold into; the seven-day edit window is a floor, and the subscriber notice itself waits for the Notifications feature.
+6. **Plan-change compliance.** Confirm the required notice period and consent handling for price and name changes against the jurisdictions actually sold into; the seven-day edit window is a floor. The notice itself is delivered — email plus a pinned in-app alert with the `old → new` lines and the renewal it applies from — so what remains open is the length of notice and whether a price increase also needs an explicit consent step.
 
 ## Related document updates
 
 These documents share the Premium integration requirements. Keep their descriptions aligned with this specification while preserving the distinction between planned behaviour and verified implementation.
 
-| Document                                                                                          | Required coordination                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [spec.md](../spec.md)                                                                             | Replace the app-wide "no AI" decision with the free-core/Premium split, add premium screens and journeys, and record the premium decisions.                                                   |
-| [features.md](../features.md)                                                                     | Add Premium mode to the summary with its own section; mark Review and Progress as premium, keep Export free; update the tech stack and the "not included" list.                               |
-| [Review and re-practice](feature-F4-Review%20and%20re-practice.md)                                | State that the feature is premium-gated and cross-link this document.                                                                                                                         |
-| [Progress and motivation](feature-F5-Progress%20and%20motivation.md)                              | State that the Progress page is premium-gated and cross-link this document.                                                                                                                   |
-| [Export and backup](feature-F7-Export%20and%20backup.md)                                          | State that the learner export stays free for portability while the admin backup remains admin-only.                                                                                           |
-| [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area — including the read-only subscribers directory, which stays billing-only and exposes no study content — and that roles stay Learner and Admin. |
-| [Admin overview dashboard](feature-F18-Admin%20overview%20dashboard.md)                           | Record the `/admin` landing overview built on these finance screens; the screen in item 1 above is named **Finance dashboard** so the two are never confused.                                 |
-| [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                                                                                        |
+| Document                                                                                          | Required coordination                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [spec.md](../spec.md)                                                                             | Replace the app-wide "no AI" decision with the free-core/Premium split, add premium screens and journeys, record the premium decisions, and add the **Notifications** inbox and its pinned-alert behaviour. |
+| [features.md](../features.md)                                                                     | Add Premium mode to the summary with its own section; mark Review and Progress as premium, keep Export free; update the tech stack and the "not included" list.                                             |
+| [Review and re-practice](feature-F4-Review%20and%20re-practice.md)                                | State that the feature is premium-gated and cross-link this document.                                                                                                                                       |
+| [Progress and motivation](feature-F5-Progress%20and%20motivation.md)                              | State that the Progress page is premium-gated and cross-link this document.                                                                                                                                 |
+| [Export and backup](feature-F7-Export%20and%20backup.md)                                          | State that the learner export stays free for portability while the admin backup remains admin-only.                                                                                                         |
+| [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area — including the read-only subscribers directory, which stays billing-only and exposes no study content — and that roles stay Learner and Admin.               |
+| [Admin overview dashboard](feature-F18-Admin%20overview%20dashboard.md)                           | Record the `/admin` landing overview built on these finance screens; the screen in item 1 above is named **Finance dashboard** so the two are never confused.                                               |
+| [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                                                                                                      |
 
 Existing quality reports remain historical evidence. Do not rewrite their results to imply that Premium behaviour has been verified; add new evidence after implementation.

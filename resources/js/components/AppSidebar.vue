@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/vue3';
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from '@lucide/vue';
 import { cn } from 'cn';
 import AppLogo from '@/components/AppLogo.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { useSidebar } from '@/composables/useSidebar';
@@ -129,10 +130,14 @@ const sidebarClass = computed(() => {
                 <div class="min-w-0">
                     <UserMenu />
                 </div>
-                <ThemeToggle />
+                <div class="flex shrink-0 items-center gap-1">
+                    <NotificationBell />
+                    <ThemeToggle />
+                </div>
             </div>
             <div v-else class="flex flex-col items-center gap-1">
                 <UserMenu compact />
+                <NotificationBell />
                 <ThemeToggle />
             </div>
         </div>

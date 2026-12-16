@@ -526,8 +526,19 @@ describe('overall feedback', () => {
             };
 
         try {
-            const fetchMock = vi.fn(async () =>
-                Response.json({
+            // The page renders the app shell, whose bell and pinned alerts read
+            // the notification endpoints through the same global fetch, so the
+            // stub answers those too and the session save stays identifiable.
+            const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+                if (String(input).startsWith('/notifications')) {
+                    return Response.json({
+                        unread_count: 0,
+                        counts: [],
+                        alerts: [],
+                    });
+                }
+
+                return Response.json({
                     saved: true,
                     session: savedSession({
                         questions: [
@@ -536,8 +547,8 @@ describe('overall feedback', () => {
                             }),
                         ],
                     }),
-                }),
-            );
+                });
+            });
             vi.stubGlobal('fetch', fetchMock);
 
             const wrapper = await mountCreate({ session: savedSession() });
@@ -562,8 +573,11 @@ describe('overall feedback', () => {
 
             expect(fetchMock).toHaveBeenCalled();
 
-            const lastCall = fetchMock.mock.calls[
-                fetchMock.mock.calls.length - 1
+            const saveCalls = fetchMock.mock.calls.filter(
+                ([input]) => !String(input).startsWith('/notifications'),
+            );
+            const lastCall = saveCalls[
+                saveCalls.length - 1
             ] as unknown as [string, RequestInit] | undefined;
 
             expect(lastCall).toBeDefined();

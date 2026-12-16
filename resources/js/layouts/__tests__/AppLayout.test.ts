@@ -44,3 +44,19 @@ describe('the app layout while a selection bar is up', () => {
         wrapper.unmount();
     });
 });
+
+describe('the notification chrome the shell owns', () => {
+    it('offers the bell on the phone header and in the sidebar footer', async () => {
+        const wrapper = mount(AppLayout, { attachTo: document.body });
+
+        await nextTick();
+
+        // One bell in the mobile header, one in the expanded sidebar footer.
+        expect(
+            document.querySelectorAll('button[aria-label^="Notifications"]')
+                .length,
+        ).toBe(2);
+
+        wrapper.unmount();
+    });
+});

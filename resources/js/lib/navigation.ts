@@ -3,6 +3,7 @@ import { computed, type ComputedRef } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import {
     BanknoteIcon,
+    BellIcon,
     BookOpenIcon,
     ChartLineIcon,
     CreditCardIcon,
@@ -35,6 +36,7 @@ import { index as adminPlansIndex } from '@/routes/admin/plans';
 import { index as adminSubscribersIndex } from '@/routes/admin/subscribers';
 import { index as collectionsIndex } from '@/routes/collections';
 import { index as notebooksIndex } from '@/routes/notebooks';
+import { index as notificationsIndex } from '@/routes/notifications';
 import { index as plansIndex } from '@/routes/plans';
 import { index as progressIndex } from '@/routes/progress';
 import { index as reviewIndex } from '@/routes/review';
@@ -84,6 +86,11 @@ export const sidebarNav: NavItem[] = [
     { label: 'Notebooks', href: notebooksIndex.url(), icon: BookOpenIcon },
     { label: 'Review', href: reviewIndex.url(), icon: GraduationCapIcon },
     { label: 'Progress', href: progressIndex.url(), icon: ChartLineIcon },
+    {
+        label: 'Notifications',
+        href: notificationsIndex.url(),
+        icon: BellIcon,
+    },
     { label: 'Settings', href: settingsIndex.url(), icon: SettingsIcon },
     { label: 'Plans', href: plansIndex.url(), icon: SparklesIcon },
 ];
@@ -103,6 +110,7 @@ export const mobileMoreNav: NavItem[] = [
     sidebarNav[6],
     sidebarNav[7],
     sidebarNav[8],
+    sidebarNav[9],
 ];
 
 export const settingsNav: NavItem[] = [

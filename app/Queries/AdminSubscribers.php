@@ -57,6 +57,15 @@ final readonly class AdminSubscribers
     private const array PAID_STATUSES = ['active', 'trialing', 'pending'];
 
     /**
+     * How many directory rows match the filters — the count an attention
+     * link promises the list it opens will hold.
+     */
+    public function countMatching(AdminSubscriberFilters $filters, CarbonImmutable $now): int
+    {
+        return $this->filteredQuery($filters, $now)->count();
+    }
+
+    /**
      * One page of subscriber rows, ordered by the chosen sort, with the
      * paginator's links carrying the current filters.
      *
@@ -85,6 +94,19 @@ final readonly class AdminSubscribers
      */
     private function query(AdminSubscriberFilters $filters, CarbonImmutable $now): Builder
     {
+        [$from, $to] = $filters->range($now);
+
+        return $this->applySelect($this->filteredQuery($filters, $now), $from, $to, $now);
+    }
+
+    /**
+     * The matched accounts before the per-row billing scalars are added, so
+     * counting never carries the select list.
+     *
+     * @return Builder<User>
+     */
+    private function filteredQuery(AdminSubscriberFilters $filters, CarbonImmutable $now): Builder
+    {
         $query = User::query();
         [$from, $to] = $filters->range($now);
 
@@ -99,7 +121,7 @@ final readonly class AdminSubscribers
         $this->applyDuration($query, $filters->duration(), $now);
         $this->applyTriage($query, $filters, $from, $to);
 
-        return $this->applySelect($query, $from, $to, $now);
+        return $query;
     }
 
     /**

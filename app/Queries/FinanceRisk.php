@@ -91,6 +91,15 @@ final readonly class FinanceRisk
     }
 
     /**
+     * How many rows the risk list shows for the range, so the overview's
+     * attention count and the linked screen always agree.
+     */
+    public function negativeMarginCount(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return count($this->negativeMargin($from, $to));
+    }
+
+    /**
      * @return list<array{user_id: int, name: string, email: string, credits_recent: numeric-string, daily_average: numeric-string, multiple: float}>
      */
     public function usageSpikes(CarbonImmutable $now, int $limit = 25): array

@@ -13,19 +13,28 @@ import {
 } from '@/components/ui/sheet';
 import {
     useActiveHref,
-    useMobileMoreNav,
+    useMobileMoreNavSections,
     mobilePrimaryNav,
+    type NavItem,
 } from '@/lib/navigation';
 
 const { activeWithin } = useActiveHref();
-const moreNav = useMobileMoreNav();
-const moreIsActive = computed(
-    () => activeWithin(moreNav.value.map((item) => item.href)) !== '',
+const moreSections = useMobileMoreNavSections();
+const moreItems = computed<NavItem[]>(() =>
+    moreSections.value.flatMap((section) => section.items),
 );
+const activeMoreHref = computed(() =>
+    activeWithin(moreItems.value.map((item) => item.href)),
+);
+const activePrimaryHref = computed(() =>
+    activeWithin(mobilePrimaryNav.map((item) => item.href)),
+);
+const moreIsActive = computed(() => activeMoreHref.value !== '');
 const moreOpen = ref(false);
 
-/** Whether this specific link is the current page, within a nav's own hrefs. */
-const isCurrent = (href: string) => activeWithin([href]) === href;
+/** Whether this specific link is the current page, within this nav's list. */
+const isPrimaryCurrent = (href: string) => activePrimaryHref.value === href;
+const isMoreCurrent = (href: string) => activeMoreHref.value === href;
 
 const linkClasses = (active: boolean) =>
     cn(
@@ -43,8 +52,10 @@ const linkClasses = (active: boolean) =>
             <li v-for="item in mobilePrimaryNav" :key="item.href">
                 <Link
                     :href="item.href"
-                    :aria-current="isCurrent(item.href) ? 'page' : undefined"
-                    :class="linkClasses(isCurrent(item.href))"
+                    :aria-current="
+                        isPrimaryCurrent(item.href) ? 'page' : undefined
+                    "
+                    :class="linkClasses(isPrimaryCurrent(item.href))"
                 >
                     <component
                         :is="item.icon"
@@ -76,38 +87,58 @@ const linkClasses = (active: boolean) =>
                             </SheetDescription>
                         </SheetHeader>
 
-                        <ul class="grid gap-1 pb-4">
-                            <li v-for="item in moreNav" :key="item.href">
-                                <Link
-                                    :href="item.href"
-                                    :aria-current="
-                                        isCurrent(item.href)
-                                            ? 'page'
-                                            : undefined
-                                    "
-                                    :class="
-                                        cn(
-                                            'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                                            isCurrent(item.href)
-                                                ? 'bg-accent text-primary'
-                                                : 'hover:bg-accent',
-                                        )
-                                    "
-                                    @click="moreOpen = false"
+                        <div class="pb-4">
+                            <div
+                                v-for="(section, index) in moreSections"
+                                :key="section.heading ?? index"
+                                :class="index > 0 ? 'mt-3' : ''"
+                            >
+                                <p
+                                    v-if="section.heading"
+                                    class="px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
                                 >
-                                    <component
-                                        :is="item.icon"
-                                        class="size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="flex-1">{{ item.label }}</span>
-                                    <ChevronRightIcon
-                                        class="size-4 shrink-0 text-muted-foreground"
-                                        aria-hidden="true"
-                                    />
-                                </Link>
-                            </li>
-                        </ul>
+                                    {{ section.heading }}
+                                </p>
+
+                                <ul class="grid gap-1">
+                                    <li
+                                        v-for="item in section.items"
+                                        :key="item.href"
+                                    >
+                                        <Link
+                                            :href="item.href"
+                                            :aria-current="
+                                                isMoreCurrent(item.href)
+                                                    ? 'page'
+                                                    : undefined
+                                            "
+                                            :class="
+                                                cn(
+                                                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                                                    isMoreCurrent(item.href)
+                                                        ? 'bg-accent text-primary'
+                                                        : 'hover:bg-accent',
+                                                )
+                                            "
+                                            @click="moreOpen = false"
+                                        >
+                                            <component
+                                                :is="item.icon"
+                                                class="size-4 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span class="flex-1">{{
+                                                item.label
+                                            }}</span>
+                                            <ChevronRightIcon
+                                                class="size-4 shrink-0 text-muted-foreground"
+                                                aria-hidden="true"
+                                            />
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
                     </SheetContent>
                 </Sheet>
             </li>

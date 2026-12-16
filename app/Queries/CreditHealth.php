@@ -69,7 +69,7 @@ final readonly class CreditHealth
      *
      * @return numeric-string
      */
-    private function outstanding(): string
+    public function outstanding(): string
     {
         $total = '0.000000';
 

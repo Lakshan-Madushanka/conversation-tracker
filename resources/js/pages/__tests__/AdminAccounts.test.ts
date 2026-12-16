@@ -39,13 +39,13 @@ function paginator(
     return {
         current_page: 1,
         data: rows,
-        first_page_url: '/admin?page=1',
+        first_page_url: '/admin/accounts?page=1',
         from: rows.length === 0 ? null : 1,
         last_page: 1,
-        last_page_url: '/admin?page=1',
+        last_page_url: '/admin/accounts?page=1',
         links: [],
         next_page_url: null,
-        path: '/admin',
+        path: '/admin/accounts',
         per_page: 25,
         prev_page_url: null,
         to: rows.length === 0 ? null : rows.length,
@@ -162,6 +162,7 @@ describe('the admin account list', () => {
 
         const request = lastRequest(get);
 
+        expect(request.url).toContain('/admin/accounts?');
         expect(request.url).toContain('q=Ada');
         expect(request.url).toContain('role=admin');
         expect(request.url).toContain('status=suspended');
@@ -229,7 +230,8 @@ describe('the admin account list', () => {
                 current_page: 1,
                 last_page: 2,
                 total: 30,
-                next_page_url: '/admin?q=ada&role=admin&status=active&page=2',
+                next_page_url:
+                    '/admin/accounts?q=ada&role=admin&status=active&page=2',
             }),
             filters: filters({ q: 'ada', role: 'admin', status: 'active' }),
         });

@@ -60,8 +60,13 @@
 
 ## 10. Integration verification
 
-- [ ] 10.1 Run `composer rector`, `vendor/bin/pint --dirty --format agent`, `composer types:check` and `php artisan test --compact`; fix every failure, including new PHPStan findings, and confirm the full suite is green.
-- [ ] 10.2 Run `npm run check`, `npm run types:check`, `npm run test` and `npm run build`; confirm all pass.
+- [x] 10.1 Run `composer rector`, `vendor/bin/pint --dirty --format agent`, `composer types:check` and `php artisan test --compact`; fix every failure, including new PHPStan findings, and confirm the full suite is green.
+- [x] 10.2 Run `npm run check`, `npm run types:check`, `npm run test` and `npm run build`; confirm all pass.
+  Baseline: the full suite reports one **pre-existing** unhandled error — ProseMirror's
+  `DOMObserver` timer reaching `target.getClientRects` after
+  `resources/js/pages/__tests__/CreateRolePlay.test.ts` finishes. It reproduces with
+  `NotificationBell` and `NotificationAlerts` removed from `AppLayout.vue`, so it
+  predates this change and is not caused by the shell chrome.
 - [ ] 10.3 With `php artisan queue:work` and `MAIL_MAILER=log`, manually smoke-test as a learner and an admin: trigger a trial start, a payment event and an admin plan edit with a subscriber, then confirm the bell count, sheet preview, `/notifications` filters and counts, per-variant Alert styling in light and dark mode at mobile width, the pinned plan-change and payment-failure alerts with dismiss behaviour, and the admin price-sync error alert when the move job fails.
 
 ## Workflow follow-up

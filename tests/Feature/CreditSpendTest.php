@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Billing\DrawCredits;
 use App\Ai\Agents\MeteredAgent;
 use App\Enums\AiFeature;
 use App\Exceptions\AiAccessExpiredException;
@@ -240,3 +241,56 @@ it('charges by the model rate history row in force', function (): void {
     // ai = 100k*1.25/M + 100k*10/M = 0.125 + 1.000 = 1.125; total = 1.80.
     expect($result->creditsUsed)->toBe('180.000000');
 });
+
+it('keeps the ledger exact when two overlapping calls split the last credits', function (): void {
+    $user = User::factory()->premium()->create();
+
+    $first = CreditGrant::factory()->for($user)->remaining('0.1')
+        ->create(['expires_at' => now()->addDays(2)]);
+    $second = CreditGrant::factory()->for($user)->remaining('0.1')
+        ->create(['expires_at' => now()->addDays(5)]);
+
+    $draw = app(DrawCredits::class);
+
+    // Two calls that started while both grants still held credits — the race
+    // the row lock serialises. Each must be metered in full, and one credit
+    // may never be handed to two calls: the first empties the earliest-expiry
+    // grant and takes its remainder from the next, and the second does the
+    // same against what is genuinely left.
+    $draw->handle($user, drawCall('0.150000'));
+    $draw->handle($user, drawCall('0.150000'));
+
+    expect($first->refresh()->credits_remaining)->toBe('0.00000000')
+        ->and($second->refresh()->credits_remaining)->toBe('-0.10000000')
+        ->and(Usage::query()->count())->toBe(2)
+        ->and(Usage::query()->pluck('credits_used')->all())
+        ->toBe(['0.15000000', '0.15000000'])
+        ->and(app(CreditBalance::class)->displayed($user))->toBe('0.000000')
+        ->and(app(CreditBalance::class)->outstanding($user))->toBe('-0.10000000');
+});
+
+/**
+ * One finished call's draw request, shaped the way AiGateway sends it.
+ *
+ * @return array{usage: array<string, mixed>, credits_used: string}
+ */
+function drawCall(string $credits): array
+{
+    return [
+        'credits_used' => $credits,
+        'usage' => [
+            'subscription_id' => null,
+            'ai_model_id' => null,
+            'provider' => 'openai',
+            'model' => 'gpt-5-mini',
+            'feature' => AiFeature::RolePlayQuestion->value,
+            'input_tokens' => 1_000,
+            'output_tokens' => 500,
+            'ai_charge' => '0.00125000',
+            'platform_charge' => '0.00075000',
+            'total_charge' => '0.00200000',
+            'period_start' => now(),
+            'period_end' => now()->addMonth(),
+        ],
+    ];
+}

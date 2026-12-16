@@ -180,6 +180,38 @@ it('rebuilds a date instead of duplicating its rows', function (): void {
         ->and(DailyFinancial::query()->sum('income_cents'))->toBe(100);
 });
 
+it('carries a late refund into the next aggregation without rewriting the transaction history', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
+    $payment = FinancialTransaction::factory()->create([
+        'type' => FinancialTransactionType::Topup,
+        'direction' => FinancialDirection::Income,
+        'amount_cents' => 100,
+        'occurred_at' => '2026-06-10 09:00:00',
+    ]);
+
+    $this->artisan('finance:aggregate', ['--date' => '2026-06-10'])->assertSuccessful();
+
+    expect(DailyFinancial::query()->whereDate('date', '2026-06-10')->sum('income_cents'))->toBe(100)
+        ->and(DailyFinancial::query()->whereDate('date', '2026-06-10')->sum('refund_cents'))->toBe(0);
+
+    // Stripe opens the refund days after the night already aggregated the
+    // payment's day. The refund belongs on the day it occurred, and the old
+    // day's aggregate keeps the figures it was built from.
+    FinancialTransaction::factory()->refund()->create([
+        'amount_cents' => 60,
+        'occurred_at' => '2026-06-12 15:00:00',
+    ]);
+
+    $this->artisan('finance:aggregate', ['--date' => '2026-06-12'])->assertSuccessful();
+
+    expect(DailyFinancial::query()->whereDate('date', '2026-06-12')->sum('refund_cents'))->toBe(60)
+        ->and(DailyFinancial::query()->whereDate('date', '2026-06-10')->sum('income_cents'))->toBe(100)
+        ->and(DailyFinancial::query()->whereDate('date', '2026-06-10')->sum('refund_cents'))->toBe(0)
+        ->and(FinancialTransaction::query()->count())->toBe(2)
+        ->and($payment->refresh()->amount_cents)->toBe(100);
+});
+
 it('converts dollar strings to integer cents without a float', function (): void {
     expect(Money::toCents('0.50000000'))->toBe(50)
         ->and(Money::toCents('0.00100000'))->toBe(0)

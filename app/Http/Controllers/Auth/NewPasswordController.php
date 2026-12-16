@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\NewPasswordRequest;
 use App\Models\User;
 use App\Support\KnownDeviceCookie;
+use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -72,7 +73,7 @@ class NewPasswordController extends Controller
             $request->ip(),
         );
 
-        $response = redirect()->route('home')->with(
+        $response = redirect()->to(LandingPage::defaultFor($user))->with(
             'status',
             'Your password has been reset.',
         );

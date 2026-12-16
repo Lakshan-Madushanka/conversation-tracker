@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Auth\SendEmailVerification;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\SafeIntendedUrl;
+use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +22,7 @@ class EmailVerificationNotificationController extends Controller
         $user = $request->user();
 
         if ($user instanceof User && $user->hasVerifiedEmail()) {
-            return redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
+            return redirect()->to(LandingPage::for($request, $user));
         }
 
         if ($user instanceof User) {

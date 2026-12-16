@@ -13,7 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AccountSuspension;
 use App\Support\KnownDeviceCookie;
-use App\Support\SafeIntendedUrl;
+use App\Support\LandingPage;
 use App\Support\SocialProviders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -194,8 +194,10 @@ final class SocialAuthController extends Controller
         BeginTwoFactorChallenge $beginTwoFactorChallenge,
         CompleteSignIn $completeSignIn,
     ): RedirectResponse {
-        if ($request->user() !== null) {
-            return redirect()->route('home')->with(
+        $signedIn = $request->user();
+
+        if ($signedIn !== null) {
+            return redirect()->to(LandingPage::defaultFor($signedIn))->with(
                 'status',
                 'You are already signed in.',
             );
@@ -239,7 +241,7 @@ final class SocialAuthController extends Controller
 
         $response = $outcome === SocialSignInOutcome::CreatedUnverified
             ? redirect()->route('verification.notice')
-            : redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
+            : redirect()->to(LandingPage::for($request, $user));
 
         if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');

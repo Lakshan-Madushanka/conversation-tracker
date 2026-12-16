@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ConfirmPasswordRequest;
+use App\Models\User;
+use App\Support\LandingPage;
 use App\Support\SafeIntendedUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -43,6 +45,9 @@ class ConfirmablePasswordController extends Controller
 
         $request->session()->put('auth.password_confirmed_at', time());
 
-        return redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
+        $user = $request->user();
+        $fallback = $user instanceof User ? LandingPage::defaultFor($user) : route('home');
+
+        return redirect()->to(SafeIntendedUrl::pull($request) ?? $fallback);
     }
 }

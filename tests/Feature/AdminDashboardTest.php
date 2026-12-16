@@ -78,6 +78,38 @@ it('sends a guest to sign in and returns them to the admin overview', function (
     $this->assertAuthenticatedAs($admin);
 });
 
+it('lands an admin on the overview after signing in', function (): void {
+    asGuest();
+
+    $admin = User::factory()->admin()->create([
+        'email' => 'owner@example.com',
+        'password' => 'secret-password',
+    ]);
+
+    $this->post(route('login.store'), [
+        'email' => 'owner@example.com',
+        'password' => 'secret-password',
+    ])->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
+});
+
+it('sends a signed-in admin from the home address to the overview', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->get(route('home'))
+        ->assertRedirect(route('admin.dashboard'));
+});
+
+it('sends a signed-in admin opening a guest screen to the overview', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->get(route('login'))
+        ->assertRedirect(route('admin.dashboard'));
+});
+
 it('refuses a learner the overview and keeps every admin gate', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('admin.dashboard'))

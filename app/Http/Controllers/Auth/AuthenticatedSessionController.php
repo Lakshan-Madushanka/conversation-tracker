@@ -11,7 +11,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Support\KnownDeviceCookie;
-use App\Support\SafeIntendedUrl;
+use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -95,7 +95,7 @@ class AuthenticatedSessionController extends Controller
             $request->ip(),
         );
 
-        $response = redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
+        $response = redirect()->to(LandingPage::for($request, $user));
 
         if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');

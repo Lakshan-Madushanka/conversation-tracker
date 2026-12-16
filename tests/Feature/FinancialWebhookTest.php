@@ -56,6 +56,44 @@ it('records a subscription payment with its plan and period', function (): void 
         ->and($row->meta['period_end'])->toBe(now()->addMonth()->toDateString());
 });
 
+it('records the plan slug for a payment on a superseded price', function (): void {
+    $this->freezeTime();
+
+    $plan = billingPlan('starter');
+    $plan->prices()->create([
+        'stripe_price_id' => 'price_starter_v2',
+        'amount_cents' => 600,
+        'currency' => 'usd',
+        'interval' => 'month',
+    ]);
+    $plan->forceFill(['stripe_price_id' => 'price_starter_v2', 'price_cents' => 600])->save();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_old_price']);
+
+    $body = json_encode(stripeEvent('evt_old_price', 'invoice.paid', [
+        'id' => 'in_old_price',
+        'customer' => 'cus_old_price',
+        'amount_paid' => 500,
+        'currency' => 'usd',
+        'billing_reason' => 'subscription_cycle',
+        'lines' => ['data' => [financeInvoiceLine([
+            'price' => ['id' => 'price_starter'],
+            'period' => [
+                'start' => now()->getTimestamp(),
+                'end' => now()->addMonth()->getTimestamp(),
+            ],
+        ])]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $row = FinancialTransaction::query()->sole();
+
+    expect($row->plan)->toBe('starter')
+        ->and($row->user_id)->toBe($user->id)
+        ->and($row->amount_cents)->toBe(500);
+});
+
 it('writes the same invoice payment only once', function (): void {
     $this->freezeTime();
 

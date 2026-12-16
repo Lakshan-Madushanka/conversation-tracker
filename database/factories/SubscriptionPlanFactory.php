@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPlanPrice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -31,6 +32,25 @@ class SubscriptionPlanFactory extends Factory
             'is_active' => true,
             'sort_order' => 0,
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (SubscriptionPlan $plan): void {
+            $priceId = $plan->stripePriceId();
+
+            if ($priceId === null) {
+                return;
+            }
+
+            SubscriptionPlanPrice::query()->create([
+                'subscription_plan_id' => $plan->id,
+                'stripe_price_id' => $priceId,
+                'amount_cents' => $plan->price_cents,
+                'currency' => 'usd',
+                'interval' => 'month',
+            ]);
+        });
     }
 
     /** A plan that is not in the learner's catalogue. */

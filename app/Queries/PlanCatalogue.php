@@ -128,14 +128,14 @@ final readonly class PlanCatalogue
      */
     private function subscriberQuery(SubscriptionPlan $plan): ?Builder
     {
-        $priceId = $plan->stripePriceId();
+        $priceIds = $plan->stripePriceIds();
 
-        if ($priceId === null) {
+        if ($priceIds === []) {
             return null;
         }
 
         return Subscription::query()
-            ->where('stripe_price', $priceId)
+            ->whereIn('stripe_price', $priceIds)
             ->whereIn('stripe_status', ['active', 'trialing'])
             ->where(fn ($query) => $query
                 ->whereNull('ends_at')

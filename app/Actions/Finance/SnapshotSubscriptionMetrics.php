@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Actions\Finance;
 
 use App\Models\DailySubscriptionSnapshot;
-use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Queries\PlanPriceLookup;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Laravel\Cashier\Subscription;
@@ -20,6 +20,8 @@ use Laravel\Cashier\Subscription;
  */
 final readonly class SnapshotSubscriptionMetrics
 {
+    public function __construct(private PlanPriceLookup $lookup) {}
+
     public function handle(CarbonImmutable $date): DailySubscriptionSnapshot
     {
         $day = $date->startOfDay();
@@ -33,17 +35,7 @@ final readonly class SnapshotSubscriptionMetrics
                 ->orWhere('ends_at', '>', $asOf))
             ->get();
 
-        $plansByPrice = SubscriptionPlan::query()
-            ->whereNotNull('stripe_price_id')
-            ->get()
-            ->keyBy('stripe_price_id');
-
-        $mrr = 0;
-
-        foreach ($active as $subscription) {
-            $plan = $plansByPrice->get((string) $subscription->stripe_price);
-            $mrr += $plan instanceof SubscriptionPlan ? $plan->price_cents : 0;
-        }
+        $mrr = $this->lookup->mrrCents($active);
 
         $trialled = fn () => User::query()
             ->where('created_at', '<=', $asOf)

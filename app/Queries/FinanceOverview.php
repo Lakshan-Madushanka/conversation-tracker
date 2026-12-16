@@ -6,7 +6,6 @@ namespace App\Queries;
 
 use App\Models\DailyFinancial;
 use App\Models\DailySubscriptionSnapshot;
-use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\FinanceRange;
 use Carbon\CarbonImmutable;
@@ -35,6 +34,8 @@ use Laravel\Cashier\Subscription;
  */
 final readonly class FinanceOverview
 {
+    public function __construct(private PlanPriceLookup $lookup) {}
+
     /**
      * @return Totals
      */
@@ -209,16 +210,7 @@ final readonly class FinanceOverview
                 ->orWhere('ends_at', '>', $now))
             ->get();
 
-        $mrr = 0;
-        $plansByPrice = SubscriptionPlan::query()
-            ->whereNotNull('stripe_price_id')
-            ->get()
-            ->keyBy('stripe_price_id');
-
-        foreach ($active as $subscription) {
-            $plan = $plansByPrice->get((string) $subscription->stripe_price);
-            $mrr += $plan instanceof SubscriptionPlan ? $plan->price_cents : 0;
-        }
+        $mrr = $this->lookup->mrrCents($active);
 
         $trialled = fn () => User::query()
             ->where(fn ($query) => $query

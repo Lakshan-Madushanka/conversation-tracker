@@ -30,6 +30,9 @@ use Illuminate\Support\Carbon;
  * @property string $credit_value
  * @property string|null $description
  * @property string|null $stripe_price_id
+ * @property string|null $stripe_product_id
+ * @property Carbon|null $stripe_sync_failed_at
+ * @property string|null $stripe_sync_error
  * @property bool $is_active
  * @property int $sort_order
  * @property Carbon|null $created_at
@@ -44,6 +47,9 @@ use Illuminate\Support\Carbon;
     'credit_value',
     'description',
     'stripe_price_id',
+    'stripe_product_id',
+    'stripe_sync_failed_at',
+    'stripe_sync_error',
     'is_active',
     'sort_order',
 ])]
@@ -61,6 +67,7 @@ final class SubscriptionPlan extends Model
             'price_cents' => 'integer',
             'credits' => 'integer',
             'is_active' => 'boolean',
+            'stripe_sync_failed_at' => 'datetime',
         ];
     }
 
@@ -68,6 +75,12 @@ final class SubscriptionPlan extends Model
     public function features(): HasMany
     {
         return $this->hasMany(PlanFeature::class)->orderBy('sort_order');
+    }
+
+    /** @return HasMany<SubscriptionPlanPrice, $this> */
+    public function prices(): HasMany
+    {
+        return $this->hasMany(SubscriptionPlanPrice::class)->orderBy('id');
     }
 
     /**
@@ -93,14 +106,22 @@ final class SubscriptionPlan extends Model
         $query->orderBy('sort_order')->orderBy('id');
     }
 
-    /** The plan a Stripe price belongs to, or null for an unknown price. */
+    /** The plan a Stripe price belongs to, current or superseded, or null for an unknown price. */
     public static function forStripePriceId(?string $priceId): ?self
     {
         if ($priceId === null || $priceId === '') {
             return null;
         }
 
-        return self::query()->where('stripe_price_id', $priceId)->first();
+        $plan = self::query()->where('stripe_price_id', $priceId)->first();
+
+        if ($plan instanceof self) {
+            return $plan;
+        }
+
+        return self::query()
+            ->whereHas('prices', fn (Builder $query): Builder => $query->where('stripe_price_id', $priceId))
+            ->first();
     }
 
     /** The plan a stored slug names, or null if it is no longer in the table. */
@@ -130,6 +151,52 @@ final class SubscriptionPlan extends Model
         return $this->stripe_price_id !== null && $this->stripe_price_id !== ''
             ? $this->stripe_price_id
             : null;
+    }
+
+    /**
+     * Every Stripe price linked to this plan: the current pointer first, then
+     * every ledger row, current or superseded.
+     *
+     * @return list<string>
+     */
+    public function stripePriceIds(): array
+    {
+        $priceIds = $this->prices->pluck('stripe_price_id')->all();
+        $current = $this->stripePriceId();
+
+        if ($current !== null) {
+            array_unshift($priceIds, $current);
+        }
+
+        $unique = [];
+
+        foreach ($priceIds as $priceId) {
+            if (is_string($priceId) && $priceId !== '' && ! in_array($priceId, $unique, true)) {
+                $unique[] = $priceId;
+            }
+        }
+
+        return $unique;
+    }
+
+    /**
+     * Superseded prices that still have no archived mark, i.e. work the move
+     * job has not finished yet.
+     *
+     * @return list<string>
+     */
+    public function pendingPriceIds(): array
+    {
+        $current = $this->stripePriceId();
+        $pending = [];
+
+        foreach ($this->prices as $price) {
+            if ($price->archived_at === null && $price->stripe_price_id !== $current) {
+                $pending[] = $price->stripe_price_id;
+            }
+        }
+
+        return $pending;
     }
 
     /** Whether checkout can be offered for this plan. */

@@ -9,7 +9,6 @@ use App\Enums\FinancialTransactionType;
 use App\Enums\SubscriberDuration;
 use App\Enums\SubscriberSort;
 use App\Enums\SubscriberStatusFilter;
-use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\AdminSubscriberFilters;
 use App\Support\SearchText;
@@ -40,6 +39,8 @@ final readonly class AdminSubscribers
 {
     /** How many subscribers the directory shows at a time. */
     public const int PER_PAGE = 25;
+
+    public function __construct(private PlanPriceLookup $lookup) {}
 
     /** The transaction types the directory counts as income. */
     private const array INCOME_TYPES = [
@@ -190,12 +191,7 @@ final readonly class AdminSubscribers
         }
 
         if ($plan === AdminSubscriberFilters::NO_PLAN) {
-            $priced = array_values(SubscriptionPlan::query()
-                ->whereNotNull('stripe_price_id')
-                ->pluck('stripe_price_id')
-                ->mapWithKeys(fn (string $price): array => [$price => true])
-                ->keys()
-                ->all());
+            $priced = $this->lookup->allPriceIds();
 
             if ($priced !== []) {
                 $query->whereRaw(
@@ -207,11 +203,17 @@ final readonly class AdminSubscribers
             return;
         }
 
-        $priceId = SubscriptionPlan::query()->where('slug', $plan)->value('stripe_price_id');
+        $priceIds = $this->lookup->priceIdsForSlug($plan);
+
+        if ($priceIds === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
 
         $query->whereRaw(
-            "exists (select 1 from subscriptions s where s.user_id = users.id and s.stripe_price = ? and {$this->liveSql()})",
-            [(string) $priceId, $now->toDateTimeString()],
+            "exists (select 1 from subscriptions s where s.user_id = users.id and s.stripe_price in ({$this->placeholders($priceIds)}) and {$this->liveSql()})",
+            [...$priceIds, $now->toDateTimeString()],
         );
     }
 
@@ -313,8 +315,8 @@ final readonly class AdminSubscribers
             $this->effectiveSelectSql('s.stripe_status', $now).' as sub_stripe_status,'.
             $this->effectiveSelectSql('s.ends_at', $now).' as sub_ends_at,'.
             $this->effectiveSelectSql('s.stripe_price', $now).' as sub_stripe_price,'.
-            "(select p.slug from subscription_plans p where p.stripe_price_id = {$priceSql} limit 1) as sub_plan_slug,".
-            "(select p.name from subscription_plans p where p.stripe_price_id = {$priceSql} limit 1) as sub_plan_name,".
+            '(select pp.slug from ('.PlanPriceLookup::PLAN_PRICE_SQL.") pp where pp.price_id = {$priceSql} limit 1) as sub_plan_slug,".
+            '(select pp.name from ('.PlanPriceLookup::PLAN_PRICE_SQL.") pp where pp.price_id = {$priceSql} limit 1) as sub_plan_name,".
             '(select p2.name from subscription_plans p2 where p2.slug = users.pending_plan limit 1) as pending_plan_name,'.
             '(select max(u.created_at) from `usage` u where u.user_id = users.id) as last_ai_at';
 

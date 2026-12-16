@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPlanPrice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -156,8 +157,36 @@ function activateBillingPlans(?string $proPriceId = 'price_pro'): void
     SubscriptionPlan::query()->update(['is_active' => true]);
 
     foreach (['starter' => 'price_starter', 'plus' => 'price_plus', 'pro' => $proPriceId] as $slug => $priceId) {
-        SubscriptionPlan::query()->where('slug', $slug)->update(['stripe_price_id' => $priceId]);
+        $plan = SubscriptionPlan::query()->where('slug', $slug)->sole();
+
+        if ($priceId === null) {
+            unconfigureBillingPlan($plan);
+
+            continue;
+        }
+
+        $plan->forceFill(['stripe_price_id' => $priceId])->save();
+
+        SubscriptionPlanPrice::query()->updateOrCreate(
+            ['stripe_price_id' => $priceId],
+            [
+                'subscription_plan_id' => $plan->id,
+                'amount_cents' => $plan->price_cents,
+                'currency' => 'usd',
+                'interval' => 'month',
+                'archived_at' => null,
+            ],
+        );
     }
+}
+
+/** Clear a plan's Stripe pointer and ledger rows together. */
+function unconfigureBillingPlan(SubscriptionPlan|string $plan): void
+{
+    $plan = $plan instanceof SubscriptionPlan ? $plan : billingPlan($plan);
+
+    $plan->prices()->delete();
+    $plan->forceFill(['stripe_price_id' => null])->save();
 }
 
 /** A seeded plan by slug, freshly loaded. */

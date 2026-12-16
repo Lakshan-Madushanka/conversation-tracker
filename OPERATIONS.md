@@ -8,6 +8,8 @@ For external-service credentials and dashboard setup, see [SETUP.md](SETUP.md).
 
 The scheduled tasks below are registered in `routes/console.php`. They only run when Laravel's scheduler runs.
 
+Queued work also needs a queue worker. Plan price changes move subscribers through the database queue, so keep `php artisan queue:work` running alongside the scheduler; without both the move stays pending and the Plans screen shows the remaining subscribers. Locally, run the worker in its own terminal. Failed moves retry with backoff and then wait for an admin's **Retry sync** on the Plans screen.
+
 On a server, add one cron entry that runs every minute:
 
 ```bash
@@ -36,6 +38,7 @@ php artisan schedule:list
 | Daily 04:10     | `ai:sync-pricing`              | Compares active AI model rates with the versioned `pricing/ai-models.json` file. Applies only real rate changes; large jumps (over `billing.pricing_sync.jump_threshold`, default 50%) or a rise from zero are held for admin review and admins are notified. |
 | Daily 05:10     | `finance:reconcile`            | Reads the day's Stripe balance transactions, records Stripe fees, and compares Stripe's view with the local ledger. A mismatch or failure alerts admins; it never rewrites history.                                                                           |
 | Daily 09:00     | `billing:notify-trials-ending` | Sends the "trial ending soon" notice to learners whose card-free trial ends within the reminder window (`billing.trial.reminder_days`, default 2 days left) and who have no subscription and have not already been notified.                                  |
+| Every 5 minutes | `plans:sync-pending-prices`    | Re-queues the subscriber price move for plans that still have pending superseded prices and no failure marker. Failed plans are skipped and wait for an admin's manual Retry sync.                                                                            |
 
 All scheduled tasks use `withoutOverlapping()`, so a slow run does not start a second copy.
 
@@ -127,6 +130,18 @@ php artisan finance:reconcile --date=2026-12-01
 - Records Stripe fees and compares income, fees and refunds against the ledger.
 - A mismatch or Stripe/read failure alerts admins and exits with failure; it never edits history to make totals agree.
 - Requires valid Stripe credentials (see [SETUP.md](SETUP.md#stripe)).
+
+### `plans:sync-pending-prices`
+
+Re-queues pending plan subscriber price moves. Scheduled every 5 minutes.
+
+```bash
+php artisan plans:sync-pending-prices
+```
+
+- Dispatches `App\Jobs\MovePlanSubscribersToCurrentPrice` for each plan with an unarchived superseded price row and no failure marker.
+- Plans marked failed are skipped until an admin chooses **Retry sync** on the Plans screen, so a stuck subscriber does not retry forever.
+- A working queue worker and scheduler are required for queued moves to run.
 
 ### `practice:split-legacy-feedback`
 

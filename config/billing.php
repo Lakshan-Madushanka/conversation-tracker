@@ -71,11 +71,12 @@ return [
 
     /*
      * The plans a learner can pick live in the subscription_plans table and
-     * are managed on the admin Plans screen. The migration seeds Starter, Plus
-     * and Pro deactivated, taking their Stripe price IDs from STRIPE_PRICE_*
-     * in the environment because they differ per Stripe account; a plan
-     * without one is shown as unavailable rather than sending the learner to
-     * a broken checkout.
+     * are managed on the admin Plans screen. The app creates, updates and
+     * archives each plan's Stripe product and monthly price in this currency
+     * and keeps every past price linked. The migration seeds Starter, Plus and
+     * Pro deactivated, with optional legacy STRIPE_PRICE_* values as initial
+     * price pointers; a plan without a Stripe price is shown as unavailable
+     * rather than sending the learner to a broken checkout.
      */
 
     /*

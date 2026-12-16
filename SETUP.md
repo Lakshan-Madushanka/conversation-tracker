@@ -8,12 +8,12 @@ For the app's custom Artisan commands and scheduled tasks (what runs when, and h
 
 ## Services at a glance
 
-| Service              | Used for                                        | Environment variables                                                                                                   |
-| -------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare Turnstile | Bot protection on the public auth forms         | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                            |
-| Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks  | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO` |
-| OpenAI / Gemini      | Metered AI answers through the AI gateway       | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                                                      |
-| Hugging Face Hub     | The Whisper model a learner's browser downloads | `VITE_WHISPER_MODEL` (optional)                                                                                         |
+| Service              | Used for                                        | Environment variables                                                                     |
+| -------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Cloudflare Turnstile | Bot protection on the public auth forms         | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                              |
+| Stripe (Cashier)     | Premium plans, Checkout, subscription webhooks  | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` (optional legacy `STRIPE_PRICE_*`) |
+| OpenAI / Gemini      | Metered AI answers through the AI gateway       | `OPENAI_API_KEY`, `GEMINI_API_KEY`                                                        |
+| Hugging Face Hub     | The Whisper model a learner's browser downloads | `VITE_WHISPER_MODEL` (optional)                                                           |
 
 ## Before you start
 
@@ -102,10 +102,13 @@ The app sends the token, secret and visitor IP to `https://challenges.cloudflare
 Stripe (through Laravel Cashier) powers the Premium plans, the card-free trial, Checkout, plan changes, cancellation and resume.
 
 - Plans, prices, credits and selling points live in the database (`subscription_plans` and `plan_features`) and are managed on `/admin/plans`. Migrations seed Starter, Plus and Pro **deactivated**, so Premium stays closed until an admin turns a plan on.
+- The app manages each plan's Stripe product and monthly USD price: creating a plan creates both, editing the name or description updates the product, changing the amount creates a new price, and deleting a subscriber-free plan archives its prices and product. Every price a plan has been sold at stays linked to it, so old-price subscribers and invoices keep resolving to the plan.
 - Checkout is `App\Actions\Billing\StartCheckout` through `App\Support\StripeBilling`.
 - The webhook endpoint is `POST /stripe/webhook` handled by `App\Http\Controllers\StripeWebhookController`.
 
-All amounts are in USD. Keep the Stripe prices in USD too, because the app formats the plan amounts itself.
+A plan price change moves renewing subscribers to the new Stripe price through the queued `App\Jobs\MovePlanSubscribersToCurrentPrice` job. Run the queue worker (`php artisan queue:work`) and the scheduler (see [OPERATIONS.md](OPERATIONS.md)) so those moves run; without them subscribers stay on the old price and the Plans screen keeps showing them as pending. Old prices are archived only after the last renewing subscriber moves. The scheduled `plans:sync-pending-prices` command re-queues pending moves every five minutes, while a plan marked failed waits for an admin's **Retry sync**.
+
+All amounts are in USD, and the app creates monthly USD prices. Keep the Stripe account consistent with USD, because the app formats the plan amounts itself.
 
 ### 1. Get API keys
 
@@ -120,25 +123,21 @@ STRIPE_KEY=pk_test_...
 STRIPE_SECRET=sk_test_...
 ```
 
-### 2. Create the products and prices
+### 2. Products and prices
 
-Create one product per plan with a single **monthly recurring** price in **USD**. These are the prices of the seeded catalogue; an admin can later change plans (and add new ones) on `/admin/plans`.
+The app manages Stripe products and prices for you — there is no need to create them in the Stripe dashboard. Each plan on `/admin/plans` maps to one Stripe product and one active monthly recurring price in USD (`billing.currency`). Creating a plan creates both; renaming it or changing its description updates the product; changing its monthly amount creates a new price; deleting a subscriber-free plan archives its prices and product. Past prices stay linked to the plan so old subscribers and invoices remain attributed.
 
-| Plan    | Environment variable   | Monthly price |
-| ------- | ---------------------- | ------------- |
-| Starter | `STRIPE_PRICE_STARTER` | $5.00         |
-| Plus    | `STRIPE_PRICE_PLUS`    | $12.00        |
-| Pro     | `STRIPE_PRICE_PRO`     | $25.00        |
+On a fresh install leave `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PLUS` and `STRIPE_PRICE_PRO` blank. The seeded Starter, Plus and Pro plans start deactivated without Stripe IDs; save each plan on `/admin/plans` to provision its Stripe product and price before activating it. A plan without a Stripe price is treated as unavailable: it stays visible to learners but checkout is disabled.
 
-Copy each price ID (`price_...`) into `.env` **before the first `php artisan migrate`**: the seed migration reads these variables and stores them as the plans' Stripe price IDs.
+Those three variables are optional legacy seed values. If your Stripe account already has prices you want to reuse, set them **before the first `php artisan migrate`**; the seed migration stores them as the plans' initial price pointers. On the first save of each plan the app adopts the existing price and its product when the price is active, monthly, USD and matches the plan's amount; otherwise it creates a compatible new price and keeps the old price linked. After the first migration these variables are never read again.
 
 ```ini
-STRIPE_PRICE_STARTER=price_...
-STRIPE_PRICE_PLUS=price_...
-STRIPE_PRICE_PRO=price_...
+STRIPE_PRICE_STARTER=
+STRIPE_PRICE_PLUS=
+STRIPE_PRICE_PRO=
 ```
 
-A plan without a price ID is treated as unavailable: it stays visible but checkout is disabled. After the first migration the environment variables no longer matter for these plans — set or change a plan's Stripe price ID (and its displayed price together with it) on the admin Plans screen. Changing the Stripe price ID alone does not change the amount shown on the plans page, and a plan can only be edited while no subscriber renews within the next seven days.
+A plan can only be edited while no subscriber renews within the next seven days, and its displayed amount is always set on the admin Plans screen.
 
 The trial is a local, card-free trial managed by the app, so no Stripe trial settings are needed.
 
@@ -214,8 +213,9 @@ stripe trigger invoice.payment_succeeded
 
 ### Behaviour when configuration is missing
 
-- **No price ID for a plan**: the plan is shown as unavailable and checkout is refused.
-- **Missing `STRIPE_KEY` or `STRIPE_SECRET`**: a configured plan still looks available, but the request to Stripe fails. Set both before offering checkout.
+- **A plan has no Stripe price**: the plan is shown as unavailable and checkout is refused. Saving it on `/admin/plans` provisions its Stripe product and price.
+- **Missing legacy `STRIPE_PRICE_*`**: no effect on a fresh install; the seeded plans simply have no Stripe price until saved on `/admin/plans`.
+- **Missing `STRIPE_KEY` or `STRIPE_SECRET`**: a configured plan still looks available, but the request to Stripe fails. Admin plan create, edit and delete requests show an error and save nothing. Set both before offering checkout or managing plans.
 - **Missing `STRIPE_WEBHOOK_SECRET`**: Cashier skips signature verification, so the webhook endpoint accepts unsigned requests. Always set it in production.
 - **Wrong `STRIPE_WEBHOOK_SECRET`**: Stripe receives a 403 and retries. Subscriptions and the local trial mirror stay out of date until it is fixed.
 - **Webhook endpoint not reachable**: plan changes, cancellations and payment results made in Stripe are not reflected locally. Cashier syncs subscription state from webhooks.
@@ -223,7 +223,7 @@ stripe trigger invoice.payment_succeeded
 ### Going live checklist
 
 - [ ] Switch the Stripe dashboard to live mode and use live API keys.
-- [ ] Create live products and prices, then set the live `price_...` IDs.
+- [ ] Save each seeded plan on `/admin/plans` (or create new plans) to create the live Stripe products and prices before activating it; only set optional legacy `STRIPE_PRICE_*` first if reusing existing live prices.
 - [ ] Create the live webhook endpoint with all events listed above and set its signing secret.
 - [ ] Set `APP_URL` to the real HTTPS address.
 - [ ] Set the real Turnstile keys and restrict the widget to the production hostname.

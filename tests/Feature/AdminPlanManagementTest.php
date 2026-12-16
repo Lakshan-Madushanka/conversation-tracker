@@ -8,8 +8,56 @@ use App\Models\CreditGrant;
 use App\Models\PlanFeature;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Support\StripeCatalogue;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
+
+/**
+ * Fake the plan catalogue calls so a create request never reaches Stripe.
+ */
+function fakePlanCatalogueForCreate(): void
+{
+    $catalogue = Mockery::mock(StripeCatalogue::class);
+    $catalogue->shouldReceive('createProduct')
+        ->andReturnUsing(fn (SubscriptionPlan $plan): string => 'prod_'.$plan->slug);
+    $catalogue->shouldReceive('createPrice')
+        ->andReturnUsing(fn (SubscriptionPlan $plan, int $amountCents): string => 'price_'.$plan->slug.'_'.$amountCents);
+    app()->instance(StripeCatalogue::class, $catalogue);
+}
+
+/**
+ * Fake the catalogue calls made when an admin edits a seeded plan.
+ */
+function fakePlanCatalogueForUpdate(string $newPriceId = 'price_starter_v2'): void
+{
+    $catalogue = Mockery::mock(StripeCatalogue::class);
+    $catalogue->shouldReceive('findPrice')
+        ->andReturn([
+            'active' => true,
+            'currency' => 'usd',
+            'unit_amount' => 500,
+            'recurring' => ['interval' => 'month', 'interval_count' => 1],
+            'product' => 'prod_legacy',
+        ]);
+    $catalogue->shouldReceive('updateProduct')->andReturnNull();
+    $catalogue->shouldReceive('createProduct')->andReturn('prod_new');
+    $catalogue->shouldReceive('createPrice')->andReturn($newPriceId);
+    $catalogue->shouldReceive('archiveProduct')->andReturnNull();
+    $catalogue->shouldReceive('archivePrice')->andReturnNull();
+    app()->instance(StripeCatalogue::class, $catalogue);
+}
+
+/**
+ * Fake the catalogue calls made when an admin deletes a seeded plan.
+ */
+function fakePlanCatalogueForDelete(): void
+{
+    $catalogue = Mockery::mock(StripeCatalogue::class);
+    $catalogue->shouldReceive('archivePrice')->andReturnNull();
+    $catalogue->shouldReceive('archiveProduct')->andReturnNull();
+    app()->instance(StripeCatalogue::class, $catalogue);
+}
 
 /**
  * A paying subscription on a seeded plan, optionally ending its period on a
@@ -90,6 +138,7 @@ it('shows each plan with its switch state and no subscribers', function (): void
 });
 
 it('creates a deactivated plan with its ordered features and audits it', function (): void {
+    fakePlanCatalogueForCreate();
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)
@@ -121,6 +170,7 @@ it('creates a deactivated plan with its ordered features and audits it', functio
 });
 
 it('mints a unique slug when two plans share a name', function (): void {
+    fakePlanCatalogueForCreate();
     $admin = User::factory()->admin()->create();
     $payload = [
         'price' => '30.00',
@@ -151,6 +201,8 @@ it('rejects a plan without features or with a zero price', function (): void {
 });
 
 it('updates a plan and replaces its features in the saved order', function (): void {
+    Queue::fake();
+    fakePlanCatalogueForUpdate();
     $plan = billingPlan('starter');
     $admin = User::factory()->admin()->create();
 
@@ -162,7 +214,6 @@ it('updates a plan and replaces its features in the saved order', function (): v
             'credits' => 400,
             'credit_value' => '0.01',
             'description' => null,
-            'stripe_price_id' => 'price_starter',
             'features' => ['New top line', 'Second line', 'Third line'],
         ])
         ->assertRedirect(route('admin.plans.index'))
@@ -200,6 +251,8 @@ it('locks the edit while a subscriber renews inside seven days', function (): vo
 });
 
 it('allows the edit when the soonest renewal is past the window', function (): void {
+    Queue::fake();
+    fakePlanCatalogueForUpdate();
     $plan = billingPlan('starter');
     planSubscriber($plan, Carbon::now()->addDays(8));
 
@@ -257,6 +310,7 @@ it('refuses to deactivate or delete a plan that still has subscribers', function
 });
 
 it('deletes a free plan and its features, recording the snapshot', function (): void {
+    fakePlanCatalogueForDelete();
     $plan = billingPlan('plus');
     $admin = User::factory()->admin()->create();
 

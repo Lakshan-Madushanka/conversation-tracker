@@ -14,9 +14,11 @@ use App\Http\Requests\Admin\StoreSubscriptionPlanRequest;
 use App\Http\Requests\Admin\UpdateCommonBenefitsRequest;
 use App\Http\Requests\Admin\UpdateSubscriptionPlanRequest;
 use App\Http\Resources\PlanAdminResource;
+use App\Jobs\MovePlanSubscribersToCurrentPrice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Queries\PlanCatalogue;
+use App\Queries\PlanPriceMoves;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,16 +34,16 @@ use Inertia\Response;
  */
 final class AdminPlansController extends Controller
 {
-    public function index(Request $request, PlanCatalogue $catalogue): Response
+    public function index(Request $request, PlanCatalogue $catalogue, PlanPriceMoves $moves): Response
     {
         $plans = SubscriptionPlan::query()
             ->inCatalogueOrder()
-            ->with('features')
+            ->with(['features', 'prices'])
             ->get();
 
         return Inertia::render('admin/Plans', [
             'plans' => $plans
-                ->map(fn (SubscriptionPlan $plan): array => (new PlanAdminResource($plan, $catalogue))->resolve($request))
+                ->map(fn (SubscriptionPlan $plan): array => (new PlanAdminResource($plan, $catalogue, $moves))->resolve($request))
                 ->all(),
             'commonFeatures' => $catalogue->commonBenefitBodies(),
             'offered' => $catalogue->offered(),
@@ -59,7 +61,7 @@ final class AdminPlansController extends Controller
 
         return redirect()
             ->route('admin.plans.index')
-            ->with('success', $plan->name.' is in the catalogue, deactivated. Turn it on when its Stripe price is set.');
+            ->with('success', $plan->name.' is in the catalogue, deactivated. Turn it on when you are ready to sell it.');
     }
 
     public function update(
@@ -92,6 +94,15 @@ final class AdminPlansController extends Controller
         return redirect()
             ->route('admin.plans.index')
             ->with('success', $active ? $plan->name.' is now on sale.' : $plan->name.' has been deactivated.');
+    }
+
+    public function syncPrice(SubscriptionPlan $plan): RedirectResponse
+    {
+        MovePlanSubscribersToCurrentPrice::dispatch($plan->id);
+
+        return redirect()
+            ->route('admin.plans.index')
+            ->with('success', $plan->name.' price sync has been queued.');
     }
 
     public function destroy(Request $request, DeleteSubscriptionPlan $delete, SubscriptionPlan $plan): RedirectResponse

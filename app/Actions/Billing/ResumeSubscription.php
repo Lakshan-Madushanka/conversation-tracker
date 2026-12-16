@@ -9,16 +9,22 @@ use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\User;
 use App\Support\StripeBilling;
+use App\Support\StripeCatalogue;
 use Illuminate\Validation\ValidationException;
 use Laravel\Cashier\Subscription;
 
 /**
  * Reverses a cancellation while the paid period is still running.
+ *
+ * When the subscription sits on a price the plan has since superseded, it is
+ * swapped to the plan's current price without proration after the resume so a
+ * subscriber who chooses to stay is not left billed at an old amount.
  */
 final readonly class ResumeSubscription
 {
     public function __construct(
         private StripeBilling $billing,
+        private StripeCatalogue $catalogue,
         private RecordAudit $recordAudit,
     ) {}
 
@@ -36,6 +42,13 @@ final readonly class ResumeSubscription
         }
 
         $this->billing->resume($user);
+
+        $plan = $user->currentPlan();
+        $currentPriceId = $plan?->stripePriceId();
+
+        if ($currentPriceId !== null && $currentPriceId !== $subscription->stripe_price) {
+            $this->catalogue->moveSubscriptionToPrice($subscription, $currentPriceId);
+        }
 
         $this->recordAudit->handle(
             actorType: AuditActorType::User,

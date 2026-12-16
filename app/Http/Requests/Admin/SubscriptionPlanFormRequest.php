@@ -22,7 +22,6 @@ use Illuminate\Foundation\Http\FormRequest;
  *     credits: int,
  *     credit_value: string,
  *     description: string|null,
- *     stripe_price_id: string|null,
  * }
  */
 abstract class SubscriptionPlanFormRequest extends FormRequest
@@ -39,7 +38,6 @@ abstract class SubscriptionPlanFormRequest extends FormRequest
             'credits' => ['required', 'integer', 'between:1,1000000'],
             'credit_value' => ['required', 'numeric', 'regex:/^\d{1,3}(\.\d{1,8})?$/', 'between:0.00000001,1'],
             'description' => ['nullable', 'string', 'max:300'],
-            'stripe_price_id' => ['nullable', 'string', 'max:255'],
             'features' => ['required', 'array', 'between:1,20'],
             'features.*' => ['required', 'string', 'min:2', 'max:200'],
         ];
@@ -75,9 +73,6 @@ abstract class SubscriptionPlanFormRequest extends FormRequest
             'credits' => (int) $this->validated('credits'),
             'credit_value' => (string) $this->validated('credit_value'),
             'description' => $this->validated('description') === null ? null : (string) $this->validated('description'),
-            'stripe_price_id' => $this->validated('stripe_price_id') === null || $this->validated('stripe_price_id') === ''
-                ? null
-                : (string) $this->validated('stripe_price_id'),
         ];
     }
 

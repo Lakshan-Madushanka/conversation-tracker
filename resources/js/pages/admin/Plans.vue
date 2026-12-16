@@ -5,8 +5,10 @@ import {
     ArrowDownIcon,
     ArrowUpIcon,
     GripVerticalIcon,
+    LoaderCircleIcon,
     PencilIcon,
     PlusIcon,
+    RefreshCwIcon,
     Trash2Icon,
     TriangleAlertIcon,
 } from '@lucide/vue';
@@ -46,8 +48,10 @@ import { Label } from '@/components/ui/label';
 import { Reorder } from '@/components/ui/reorder';
 import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { useMergedFormErrors } from '@/lib/throttle';
 import {
     deleteMethod as deletePlan,
+    priceSync as priceSyncPlan,
     store as storePlan,
     update as updatePlan,
 } from '@/routes/admin/plans';
@@ -62,6 +66,13 @@ const props = defineProps<AdminPlansOverview>();
 
 const page = usePage();
 const flash = computed(() => (page.props.flash ?? {}) as FlashMessages);
+const pageErrors = computed(
+    () => (page.props.errors ?? {}) as Record<string, string | undefined>,
+);
+/** A delete refusal or Stripe failure that arrived outside the plan form. */
+const pageError = computed(
+    () => pageErrors.value.stripe ?? pageErrors.value.plan ?? '',
+);
 
 /**
  * One editable list line. The id survives body edits so the drag list can
@@ -127,7 +138,6 @@ interface PlanFormShape {
     credits: string;
     credit_value: string;
     description: string;
-    stripe_price_id: string;
     features: string[];
 }
 
@@ -143,7 +153,6 @@ const planForm = useForm<PlanFormShape>({
     credits: '',
     credit_value: '',
     description: '',
-    stripe_price_id: '',
     features: [],
 });
 
@@ -165,7 +174,6 @@ function openEditPlan(plan: AdminPlanRow): void {
     planForm.credits = String(plan.credits);
     planForm.credit_value = plan.credit_value;
     planForm.description = plan.description ?? '';
-    planForm.stripe_price_id = plan.stripe_price_id ?? '';
     planForm.features = [];
     planFeatureRows.value = plan.features.map(newRow);
     newPlanFeature.value = '';
@@ -207,6 +215,42 @@ function submitPlan(): void {
 
 const deletingPlan = ref<AdminPlanRow | null>(null);
 const switchingPlanId = ref<number | null>(null);
+const syncingPlanId = ref<number | null>(null);
+
+const pendingMovesLabel = (plan: AdminPlanRow): string =>
+    `${plan.pending_price_moves} ${
+        plan.pending_price_moves === 1 ? 'subscriber' : 'subscribers'
+    }`;
+
+function syncStatusCopy(plan: AdminPlanRow): string {
+    if (plan.pending_price_moves === 0) {
+        return plan.sync_state === 'failed'
+            ? 'The last price sync failed. No renewing subscribers remain on an old price.'
+            : 'Finishing the price sync and archiving the old price.';
+    }
+
+    if (plan.sync_state === 'failed') {
+        return `${pendingMovesLabel(plan)} still renewing on the old price. Retry sync moves them without charging for the current period.`;
+    }
+
+    return `Moving ${pendingMovesLabel(plan)} to the new price. Old prices stay valid until they finish.`;
+}
+
+const planErrors = useMergedFormErrors(planForm);
+
+function retryPriceSync(plan: AdminPlanRow): void {
+    syncingPlanId.value = plan.id;
+    router.post(
+        priceSyncPlan.url(plan.id),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                syncingPlanId.value = null;
+            },
+        },
+    );
+}
 
 function flipActive(plan: AdminPlanRow, active: boolean): void {
     switchingPlanId.value = plan.id;
@@ -278,11 +322,28 @@ function confirmDelete(): void {
             <AlertDescription>{{ flash.error }}</AlertDescription>
         </Alert>
 
+        <Alert
+            v-if="pageError && !planDialogOpen"
+            variant="destructive"
+            role="alert"
+        >
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertTitle>That did not work</AlertTitle>
+            <AlertDescription>{{ pageError }}</AlertDescription>
+        </Alert>
+
         <!-- The catalogue -->
         <section aria-labelledby="plans-heading" class="space-y-4">
             <h2 id="plans-heading" class="text-lg font-semibold tracking-tight">
                 Plans
             </h2>
+
+            <p class="text-sm text-muted-foreground">
+                Stripe products and monthly prices are managed automatically.
+                Creating a plan creates its product and price; changing the
+                price creates a new Stripe price and moves renewing subscribers
+                in the background without charging them for the current period.
+            </p>
 
             <p
                 v-if="plans.length === 0"
@@ -302,6 +363,18 @@ function confirmDelete(): void {
                         <Badge v-else>Off</Badge>
                         <Badge v-if="!plan.configured" variant="destructive">
                             No Stripe price
+                        </Badge>
+                        <Badge
+                            v-if="plan.sync_state === 'failed'"
+                            variant="destructive"
+                        >
+                            Sync failed
+                        </Badge>
+                        <Badge
+                            v-else-if="plan.sync_state === 'pending'"
+                            variant="secondary"
+                        >
+                            Syncing
                         </Badge>
                     </div>
                     <CardDescription>
@@ -336,6 +409,32 @@ function confirmDelete(): void {
                     >
                         {{ plan.description }}
                     </p>
+                    <div
+                        v-if="
+                            plan.sync_state === 'pending' ||
+                            plan.sync_state === 'failed'
+                        "
+                        class="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
+                    >
+                        <span>{{ syncStatusCopy(plan) }}</span>
+                        <Button
+                            v-if="plan.pending_price_moves > 0"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="ms-auto"
+                            :disabled="syncingPlanId === plan.id"
+                            @click="retryPriceSync(plan)"
+                        >
+                            <LoaderCircleIcon
+                                v-if="syncingPlanId === plan.id"
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />
+                            <RefreshCwIcon v-else aria-hidden="true" />
+                            Retry sync
+                        </Button>
+                    </div>
                     <p
                         v-if="!plan.editable"
                         class="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
@@ -531,6 +630,18 @@ function confirmDelete(): void {
                 </DialogHeader>
 
                 <form class="space-y-4" @submit.prevent="submitPlan">
+                    <Alert
+                        v-if="planErrors.stripe"
+                        variant="destructive"
+                        role="alert"
+                    >
+                        <TriangleAlertIcon aria-hidden="true" />
+                        <AlertTitle>That did not work</AlertTitle>
+                        <AlertDescription>
+                            {{ planErrors.stripe }}
+                        </AlertDescription>
+                    </Alert>
+
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="space-y-2">
                             <Label for="plan-name">Name</Label>
@@ -623,27 +734,14 @@ function confirmDelete(): void {
                                 {{ planForm.errors.credit_value }}
                             </p>
                         </div>
-                        <div class="space-y-2">
-                            <Label for="plan-stripe-price">
-                                Stripe price id
-                            </Label>
-                            <Input
-                                id="plan-stripe-price"
-                                v-model="planForm.stripe_price_id"
-                                maxlength="255"
-                                placeholder="price_…"
-                                :aria-invalid="
-                                    Boolean(planForm.errors.stripe_price_id)
-                                "
-                            />
-                            <p
-                                v-if="planForm.errors.stripe_price_id"
-                                class="text-sm text-destructive"
-                            >
-                                {{ planForm.errors.stripe_price_id }}
-                            </p>
-                        </div>
                     </div>
+
+                    <p class="text-xs text-muted-foreground">
+                        Changing the price creates a new monthly Stripe price
+                        and moves renewing subscribers in the background;
+                        renaming or changing the description updates the Stripe
+                        product only.
+                    </p>
 
                     <div class="space-y-2">
                         <Label for="plan-description">Description</Label>

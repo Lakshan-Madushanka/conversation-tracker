@@ -5,20 +5,22 @@ declare(strict_types=1);
 namespace App\Queries;
 
 use App\Models\DailyFinancial;
+use App\Models\DailySubscriptionSnapshot;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Support\FinanceRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Subscription;
 
 /**
- * The finance dashboard: the day's totals, a short trend and the two
+ * The finance dashboard: the range's totals, its trend buckets, and the
  * subscription measures the operator watches.
  *
- * Every figure comes from `daily_financials`, the nightly statement, so the
- * dashboard and the margin reports always agree. A range that the aggregate
- * has not covered yet reads zero rather than inventing a figure from the raw
- * ledgers.
+ * Every money figure comes from `daily_financials`, the nightly statement, so
+ * the dashboard and the margin reports always agree. Subscription history
+ * comes from `daily_subscription_snapshots`; a range that includes today uses
+ * live values for today because its snapshot is written overnight.
  *
  * @phpstan-type Totals array{
  *     income_cents: int,
@@ -62,46 +64,57 @@ final readonly class FinanceOverview
     }
 
     /**
-     * Income, outcome and net for each recent day, week or month, oldest first.
+     * Income, outcome and net for each bucket in the range, oldest first.
+     * Buckets that have not started yet are left out.
      *
-     * @return list<array{label: string, income_cents: int, outcome_cents: int, net_cents: int}>
+     * @return list<array{key: string, label: string, income_cents: int, outcome_cents: int, net_cents: int}>
      */
-    public function series(string $period, CarbonImmutable $now): array
+    public function series(FinanceRange $range, CarbonImmutable $today): array
     {
-        $starts = match ($period) {
-            'week' => $this->starts($now->startOfWeek(), 8, 'week'),
-            'month' => $this->starts($now->startOfMonth(), 12, 'month'),
-            default => $this->starts($now->startOfDay(), 14, 'day'),
-        };
+        $bucketStarts = $today->startOfDay();
+        $buckets = array_values(array_filter(
+            $range->buckets(),
+            static fn (array $bucket): bool => $bucket['start']->lessThanOrEqualTo($bucketStarts),
+        ));
+
+        if ($buckets === []) {
+            return [];
+        }
 
         $rows = DailyFinancial::query()
-            ->betweenDates($starts[0], $now)
+            ->betweenDates($range->from, $range->to)
             ->get(['date', 'income_cents', 'ai_cost_cents', 'stripe_fee_cents', 'refund_cents']);
 
-        $series = [];
+        $incomeSums = array_fill(0, count($buckets), 0);
+        $outcomeSums = array_fill(0, count($buckets), 0);
 
-        foreach ($starts as $index => $start) {
-            $end = $starts[$index + 1] ?? $now->addDay();
+        foreach ($rows as $row) {
+            $date = $row->date;
 
-            $income = 0;
-            $outcome = 0;
+            foreach ($buckets as $index => $bucket) {
+                if ($date->lessThan($bucket['start'])) {
+                    break;
+                }
 
-            foreach ($rows as $row) {
-                $date = $row->date;
-
-                if ($date->lessThan($start) || ! $date->lessThan($end)) {
+                if ($date->greaterThan($bucket['end'])) {
                     continue;
                 }
 
-                $income += $row->income_cents;
-                $outcome += $row->ai_cost_cents + $row->stripe_fee_cents + $row->refund_cents;
+                $incomeSums[$index] += $row->income_cents;
+                $outcomeSums[$index] += $row->ai_cost_cents + $row->stripe_fee_cents + $row->refund_cents;
+                break;
             }
+        }
 
+        $series = [];
+
+        foreach ($buckets as $index => $bucket) {
             $series[] = [
-                'label' => $this->label($start, $period),
-                'income_cents' => $income,
-                'outcome_cents' => $outcome,
-                'net_cents' => $income - $outcome,
+                'key' => $bucket['key'],
+                'label' => $bucket['label'],
+                'income_cents' => $incomeSums[$index],
+                'outcome_cents' => $outcomeSums[$index],
+                'net_cents' => $incomeSums[$index] - $outcomeSums[$index],
             ];
         }
 
@@ -109,8 +122,9 @@ final readonly class FinanceOverview
     }
 
     /**
-     * The subscription side of the business: recurring revenue, paying
-     * accounts, and how many trials became subscriptions.
+     * The subscription side of the business for the range: MRR, paying
+     * accounts and accounts on trial as of the range end, and trial flow
+     * within the range.
      *
      * @return array{
      *     mrr_cents: int,
@@ -118,10 +132,74 @@ final readonly class FinanceOverview
      *     on_trial: int,
      *     trials_started: int,
      *     trials_converted: int,
-     *     conversion_rate: float
+     *     conversion_rate: float,
+     *     as_of: string,
+     *     history_starts_at: string|null
      * }
      */
-    public function subscriptions(CarbonImmutable $now): array
+    public function subscriptions(FinanceRange $range, CarbonImmutable $today): array
+    {
+        $day = $today->startOfDay();
+        $includesToday = $range->to->greaterThanOrEqualTo($day);
+        $historyStartsAt = DailySubscriptionSnapshot::query()->orderBy('date')->first()?->date->toDateString();
+
+        if ($includesToday) {
+            $live = $this->currentSubscriptions(CarbonImmutable::now());
+            $asOf = $day->toDateString();
+            $point = [
+                'mrr_cents' => $live['mrr_cents'],
+                'active_subscribers' => $live['active_subscribers'],
+                'on_trial' => $live['on_trial'],
+            ];
+            $started = $live['trials_started'];
+            $converted = $live['trials_converted'];
+        } else {
+            $asOf = $range->to->toDateString();
+            $snapshot = DailySubscriptionSnapshot::query()
+                ->whereDate('date', '<=', $asOf)
+                ->orderByDesc('date')
+                ->first();
+            $point = [
+                'mrr_cents' => $snapshot->mrr_cents ?? 0,
+                'active_subscribers' => $snapshot->active_subscribers ?? 0,
+                'on_trial' => $snapshot->on_trial ?? 0,
+            ];
+            $started = $snapshot->trials_started ?? 0;
+            $converted = $snapshot->trials_converted ?? 0;
+        }
+
+        $baseline = DailySubscriptionSnapshot::query()
+            ->whereDate('date', '<', $range->from->toDateString())
+            ->orderByDesc('date')
+            ->first();
+
+        $trialsStarted = max(0, $started - ($baseline->trials_started ?? 0));
+        $trialsConverted = max(0, $converted - ($baseline->trials_converted ?? 0));
+
+        return [
+            ...$point,
+            'trials_started' => $trialsStarted,
+            'trials_converted' => $trialsConverted,
+            'conversion_rate' => $trialsStarted === 0 ? 0.0 : $trialsConverted / $trialsStarted,
+            'as_of' => $asOf,
+            'history_starts_at' => $historyStartsAt,
+        ];
+    }
+
+    /**
+     * The current live subscription figures, ignoring any range. The range
+     * report uses these when the chosen range includes today, and other admin
+     * screens use them for today's MRR and headcounts.
+     *
+     * @return array{
+     *     mrr_cents: int,
+     *     active_subscribers: int,
+     *     on_trial: int,
+     *     trials_started: int,
+     *     trials_converted: int
+     * }
+     */
+    public function currentSubscriptions(CarbonImmutable $now): array
     {
         /** @var Collection<int, Subscription> $active */
         $active = Subscription::query()
@@ -142,18 +220,10 @@ final readonly class FinanceOverview
             $mrr += $plan instanceof SubscriptionPlan ? $plan->price_cents : 0;
         }
 
-        $trialled = User::query()
+        $trialled = fn () => User::query()
             ->where(fn ($query) => $query
                 ->whereNotNull('trial_used_at')
-                ->orWhereNotNull('trial_ends_at'))
-            ->count();
-
-        $converted = User::query()
-            ->where(fn ($query) => $query
-                ->whereNotNull('trial_used_at')
-                ->orWhereNotNull('trial_ends_at'))
-            ->whereHas('subscriptions')
-            ->count();
+                ->orWhereNotNull('trial_ends_at'));
 
         return [
             'mrr_cents' => $mrr,
@@ -161,34 +231,8 @@ final readonly class FinanceOverview
             'on_trial' => User::query()
                 ->where('trial_ends_at', '>', $now)
                 ->count(),
-            'trials_started' => $trialled,
-            'trials_converted' => $converted,
-            'conversion_rate' => $trialled === 0 ? 0.0 : $converted / $trialled,
+            'trials_started' => $trialled()->count(),
+            'trials_converted' => $trialled()->whereHas('subscriptions')->count(),
         ];
-    }
-
-    /**
-     * @return list<CarbonImmutable>
-     */
-    private function starts(CarbonImmutable $anchor, int $count, string $unit): array
-    {
-        $starts = [];
-
-        for ($offset = $count - 1; $offset >= 0; $offset--) {
-            $starts[] = match ($unit) {
-                'week' => $anchor->subWeeks($offset),
-                'month' => $anchor->subMonths($offset),
-                default => $anchor->subDays($offset),
-            };
-        }
-
-        return $starts;
-    }
-
-    private function label(CarbonImmutable $start, string $period): string
-    {
-        return $period === 'month'
-            ? $start->format('M Y')
-            : $start->format('j M');
     }
 }

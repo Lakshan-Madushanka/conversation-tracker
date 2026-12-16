@@ -73,7 +73,7 @@ final readonly class SubscribersOverview
                 ->whereRaw('(users.trial_ends_at is null or users.trial_ends_at <= ?)', [$now->toDateTimeString()])
                 ->whereRaw('not exists ('.$currentSql.')', $currentBindings)
                 ->count(),
-            'mrr_cents' => $this->finance->subscriptions($now)['mrr_cents'],
+            'mrr_cents' => $this->finance->currentSubscriptions($now)['mrr_cents'],
             'period_income_cents' => $income,
             'period_net_cents' => $income - $this->sumTypes(self::OUTCOME_TYPES, $from, $to),
             'net_negative' => $this->netNegativeCount($from, $to),

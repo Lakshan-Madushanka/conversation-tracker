@@ -10,6 +10,7 @@ use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
 use App\Models\CreditGrant;
 use App\Models\User;
+use App\Support\BillingPeriod;
 use App\Support\CreditValuation;
 use App\Support\NumericString;
 use Carbon\CarbonImmutable;
@@ -65,22 +66,9 @@ final readonly class AdjustLearnerCredits
      */
     private function periodEnd(User $learner): CarbonImmutable
     {
-        $allowanceEnd = CreditGrant::query()
-            ->ownedBy($learner->getKey())
-            ->spendable()
-            ->where(fn ($query) => $query
-                ->where('type', CreditGrantType::Trial)
-                ->orWhere('type', CreditGrantType::Plan))
-            ->max('expires_at');
-
-        if (is_string($allowanceEnd)) {
-            return CarbonImmutable::parse($allowanceEnd);
-        }
-
-        if ($learner->trial_ends_at !== null) {
-            return CarbonImmutable::instance($learner->trial_ends_at);
-        }
-
-        return CarbonImmutable::now()->addMonth();
+        return BillingPeriod::endsAt($learner)
+            ?? ($learner->trial_ends_at !== null
+                ? CarbonImmutable::instance($learner->trial_ends_at)
+                : CarbonImmutable::now()->addMonth());
     }
 }

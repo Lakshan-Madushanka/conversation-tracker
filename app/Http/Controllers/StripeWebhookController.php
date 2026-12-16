@@ -8,16 +8,19 @@ use App\Actions\Audit\RecordAudit;
 use App\Actions\Billing\ApplyPendingPlan;
 use App\Actions\Billing\GrantInvoiceCredits;
 use App\Actions\Billing\GrantTopupCredits;
+use App\Actions\Billing\NotifyInvoicePaid;
+use App\Actions\Billing\NotifyRenewalUpcoming;
 use App\Actions\Finance\RecordDispute;
 use App\Actions\Finance\RecordInvoicePayment;
 use App\Actions\Finance\RecordRefund;
 use App\Actions\Finance\RecordTopupPayment;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Models\FinancialTransaction;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
-use App\Notifications\PaymentFailed;
+use App\Notifications\BillingNotice;
 use Illuminate\Http\Request;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
@@ -106,6 +109,12 @@ final class StripeWebhookController extends CashierWebhookController
         if ($user instanceof User) {
             app(RecordTopupPayment::class)->handle($user, $session);
             app(GrantTopupCredits::class)->handle($user, $session);
+
+            $user->notify(new BillingNotice(
+                event: BillingEvent::TopupPurchased,
+                amountCents: (int) config('billing.topup.price_cents'),
+                credits: (int) config('billing.topup.credits'),
+            ));
         }
 
         return $this->successMethod();
@@ -114,7 +123,8 @@ final class StripeWebhookController extends CashierWebhookController
     /**
      * A paid invoice is the moment a period's credits belong to the learner.
      * The invoice's own lines name the plan and the period, so the grant (and
-     * the expiry of the period it replaces) never depends on local timers.
+     * the expiry of the period it replaces) never depends on local timers. The
+     * learner is told from the same row the finance ledger gained.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -129,6 +139,7 @@ final class StripeWebhookController extends CashierWebhookController
 
             $payment = app(RecordInvoicePayment::class)->handle($user, $invoice);
             app(GrantInvoiceCredits::class)->handle($user, $invoice);
+            app(NotifyInvoicePaid::class)->handle($user, $payment);
 
             if ($payment instanceof FinancialTransaction
                 && ($invoice['billing_reason'] ?? null) === 'subscription_create') {
@@ -186,7 +197,8 @@ final class StripeWebhookController extends CashierWebhookController
     /**
      * Before the renewal invoice is finalised, a scheduled downgrade is
      * applied. The swap is not prorated: the learner already paid for the
-     * higher plan until the period ends.
+     * higher plan until the period ends. The renewal is announced once per
+     * period so the charge is never the learner's first news of it.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -196,9 +208,34 @@ final class StripeWebhookController extends CashierWebhookController
 
         if ($user instanceof User) {
             app(ApplyPendingPlan::class)->handle($user);
+
+            $invoice = is_array($payload['data']['object'] ?? null)
+                ? $payload['data']['object']
+                : [];
+
+            app(NotifyRenewalUpcoming::class)->handle($user, $invoice);
         }
 
         return $this->successMethod();
+    }
+
+    /**
+     * Stripe ended the subscription, so Premium closes with it. The parent runs
+     * first: the notice describes the reconciled local state rather than the
+     * moment before it.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function handleCustomerSubscriptionDeleted(array $payload): Response
+    {
+        $response = parent::handleCustomerSubscriptionDeleted($payload);
+        $user = $this->billableFor($payload);
+
+        if ($user instanceof User) {
+            $user->notify(new BillingNotice(event: BillingEvent::SubscriptionEnded));
+        }
+
+        return $response;
     }
 
     /**
@@ -212,8 +249,9 @@ final class StripeWebhookController extends CashierWebhookController
         $user = $this->billableFor($payload);
 
         if ($user instanceof User) {
-            $user->notify(new PaymentFailed(
-                $payload['data']['object']['id'] ?? null,
+            $user->notify(new BillingNotice(
+                event: BillingEvent::PaymentFailed,
+                invoiceId: $payload['data']['object']['id'] ?? null,
             ));
         }
 

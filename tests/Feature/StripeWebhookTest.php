@@ -2,18 +2,46 @@
 
 declare(strict_types=1);
 
+use App\Enums\BillingEvent;
 use App\Models\CreditGrant;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
-use App\Notifications\PaymentFailed;
+use App\Notifications\BillingNotice;
 use App\Support\StripeBilling;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Mockery\MockInterface;
 
 beforeEach(function (): void {
     config(['cashier.webhook.secret' => 'whsec_test']);
 });
+
+afterEach(function (): void {
+    Carbon::setTestNow();
+});
+
+/**
+ * A signed invoice.paid body for a customer, billed for the plan price over a
+ * month starting now.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function webhookTestInvoicePaid(string $eventId, string $invoiceId, string $customer, string $reason, array $overrides = []): string
+{
+    return json_encode(stripeEvent($eventId, 'invoice.paid', array_merge([
+        'id' => $invoiceId,
+        'customer' => $customer,
+        'amount_paid' => 500,
+        'currency' => 'usd',
+        'billing_reason' => $reason,
+        'lines' => ['data' => [[
+            'proration' => false,
+            'price' => ['id' => 'price_starter'],
+            'period' => ['start' => now()->getTimestamp(), 'end' => now()->addMonth()->getTimestamp()],
+        ]]],
+    ], $overrides)));
+}
 
 it('refuses a webhook without a valid signature', function (): void {
     $body = json_encode(stripeEvent('evt_unsigned', 'invoice.paid', [
@@ -59,7 +87,13 @@ it('treats a replayed event as a no-op and notifies only once', function (): voi
 
     expect(ProcessedWebhookEvent::query()->count())->toBe(1);
 
-    Notification::assertSentToTimes($user, PaymentFailed::class, 1);
+    Notification::assertSentToTimes(
+        $user,
+        BillingNotice::class,
+        1,
+        fn (BillingNotice $notice): bool => $notice->event === BillingEvent::PaymentFailed
+            && $notice->invoiceId === 'in_failed',
+    );
 });
 
 it('applies a scheduled downgrade when the renewal invoice is upcoming', function (): void {
@@ -201,4 +235,224 @@ it('leaves premium access to Stripe after a failed renewal charge', function ():
     $this->actingAs($user)
         ->get(route('review.index'))
         ->assertOk();
+});
+
+/*
+ * The billing notices the webhook owns. The invoice's own lines name the plan,
+ * the amount and the period, so a notice says what was paid and what comes next
+ * without a second trip to Stripe.
+ */
+
+it('announces the plan a first payment opened', function (): void {
+    $user = User::factory()->create(['stripe_id' => 'cus_open']);
+
+    $user->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_open',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+    ]);
+
+    $body = webhookTestInvoicePaid('evt_open', 'in_open', 'cus_open', 'subscription_create');
+    $signature = stripeSignature($body);
+
+    postStripeWebhook($body, $signature)->assertOk();
+    postStripeWebhook($body, $signature)->assertOk();
+
+    $row = $user->notifications()->sole()->data;
+
+    expect($row['type'])->toBe(BillingEvent::SubscriptionStarted->value)
+        ->and($row['variant'])->toBe('success')
+        ->and($row['action'])->toBe(['label' => 'View billing history', 'url' => route('settings.billing')])
+        ->and($row['lines'])->toBe([
+            'Your Starter plan is active at $5.00 per month.',
+            'Premium stays open while the payment renews each month.',
+        ]);
+});
+
+it('announces a renewal with the date it renews on', function (): void {
+    $this->freezeTime();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_cycle']);
+
+    $user->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_cycle',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+    ]);
+
+    $body = webhookTestInvoicePaid('evt_cycle', 'in_cycle', 'cus_cycle', 'subscription_cycle');
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $row = $user->notifications()->sole()->data;
+
+    expect($row['type'])->toBe(BillingEvent::PaymentReceived->value)
+        ->and($row['lines'])->toBe([
+            'We received $5.00 for Starter.',
+            'Your next renewal is on 16 Jan 2027.',
+        ]);
+});
+
+it('announces the credits a paid top-up bought', function (): void {
+    $user = User::factory()->create(['stripe_id' => 'cus_topup_notice']);
+
+    $body = json_encode(stripeEvent('evt_topup_notice', 'checkout.session.completed', [
+        'id' => 'cs_topup_notice',
+        'customer' => 'cus_topup_notice',
+        'metadata' => ['purpose' => 'topup'],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $row = $user->notifications()->sole()->data;
+
+    expect($row['type'])->toBe(BillingEvent::TopupPurchased->value)
+        ->and($row['variant'])->toBe('success')
+        ->and($row['lines'])->toBe([
+            'We received $1.00 for 75 extra credits.',
+            'They expire at the end of your current billing period.',
+        ]);
+});
+
+it('says nothing about an invoice that paid no plan', function (): void {
+    $user = User::factory()->create(['stripe_id' => 'cus_unpriced']);
+
+    $body = webhookTestInvoicePaid('evt_unpriced', 'in_unpriced', 'cus_unpriced', 'subscription_cycle', [
+        'amount_paid' => 0,
+    ]);
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    expect($user->notifications()->exists())->toBeFalse();
+});
+
+it('warns about a renewal once per paid period', function (): void {
+    $this->freezeTime();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_warn']);
+
+    $user->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_warn',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+    ]);
+
+    $invoice = [
+        'id' => 'in_upcoming_warn',
+        'customer' => 'cus_warn',
+        'amount_due' => 500,
+        'lines' => ['data' => [[
+            'proration' => false,
+            'price' => ['id' => 'price_starter'],
+            'period' => ['start' => now()->getTimestamp(), 'end' => now()->addMonth()->getTimestamp()],
+        ]]],
+    ];
+
+    $first = json_encode(stripeEvent('evt_warn_1', 'invoice.upcoming', $invoice));
+    postStripeWebhook($first, stripeSignature($first))->assertOk();
+
+    // Stripe may send the upcoming invoice again for the same period.
+    $second = json_encode(stripeEvent('evt_warn_2', 'invoice.upcoming', $invoice));
+    postStripeWebhook($second, stripeSignature($second))->assertOk();
+
+    $row = $user->notifications()->sole()->data;
+
+    expect($row['type'])->toBe(BillingEvent::RenewalUpcoming->value)
+        ->and($row['variant'])->toBe('warning')
+        ->and($row['alert'])->toBeFalse()
+        ->and($row['lines'])->toBe([
+            'Your Starter plan renews on 16 Jan 2027 for $5.00.',
+            'Nothing to do: the payment takes itself. Change or cancel before then from Plans.',
+        ]);
+});
+
+it('skips the renewal warning for a trial, a cancelling subscription and a free invoice', function (): void {
+    $this->freezeTime();
+
+    $trialing = User::factory()->create(['stripe_id' => 'cus_warn_trial']);
+    $trialing->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_warn_trial',
+        'stripe_status' => 'trialing',
+        'stripe_price' => 'price_starter',
+        'trial_ends_at' => now()->addDays(3),
+    ]);
+
+    $cancelling = User::factory()->create(['stripe_id' => 'cus_warn_end']);
+    $cancelling->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_warn_end',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+        'ends_at' => now()->addDays(3),
+    ]);
+
+    foreach ([[$trialing, 'cus_warn_trial', 'sub_warn_trial'], [$cancelling, 'cus_warn_end', 'sub_warn_end']] as [$user, $customer, $id]) {
+        $body = json_encode(stripeEvent('evt_'.$id, 'invoice.upcoming', [
+            'customer' => $customer,
+            'amount_due' => 500,
+            'lines' => ['data' => [[
+                'proration' => false,
+                'price' => ['id' => 'price_starter'],
+                'period' => ['start' => now()->getTimestamp(), 'end' => now()->addMonth()->getTimestamp()],
+            ]]],
+        ]));
+
+        postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+        expect($user->notifications()->exists())->toBeFalse();
+    }
+
+    $paying = User::factory()->create(['stripe_id' => 'cus_warn_zero']);
+    $paying->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_warn_zero',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+    ]);
+
+    $body = json_encode(stripeEvent('evt_warn_zero', 'invoice.upcoming', [
+        'customer' => 'cus_warn_zero',
+        'amount_due' => 0,
+        'lines' => ['data' => [[
+            'proration' => false,
+            'price' => ['id' => 'price_starter'],
+            'period' => ['start' => now()->getTimestamp(), 'end' => now()->addMonth()->getTimestamp()],
+        ]]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    expect($paying->notifications()->exists())->toBeFalse();
+});
+
+it('announces the end of premium after marking the subscription canceled', function (): void {
+    $user = User::factory()->create(['stripe_id' => 'cus_gone']);
+
+    $subscription = $user->subscriptions()->create([
+        'type' => 'default',
+        'stripe_id' => 'sub_gone',
+        'stripe_status' => 'active',
+        'stripe_price' => 'price_starter',
+    ]);
+
+    $body = json_encode(stripeEvent('evt_gone', 'customer.subscription.deleted', [
+        'id' => 'sub_gone',
+        'customer' => 'cus_gone',
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $row = $user->notifications()->sole()->data;
+
+    expect($subscription->refresh()->stripe_status)->toBe('canceled')
+        ->and($row['type'])->toBe(BillingEvent::SubscriptionEnded->value)
+        ->and($row['variant'])->toBe('warning')
+        ->and($row['lines'])->toBe([
+            'Your Premium subscription has ended.',
+            'Review and Progress lock until you subscribe again. Your sessions, notebooks, Collections and exports stay available.',
+        ]);
 });

@@ -7,7 +7,9 @@ namespace App\Actions\Billing;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Models\User;
+use App\Notifications\BillingNotice;
 use App\Support\StripeBilling;
 use Illuminate\Validation\ValidationException;
 use Laravel\Cashier\Subscription;
@@ -50,5 +52,10 @@ final readonly class CancelSubscription
             subject: $user,
             newValues: ['plan' => $user->currentPlan()?->slug],
         );
+
+        $user->notify(new BillingNotice(
+            event: BillingEvent::SubscriptionCancelled,
+            endsAt: $subscription->refresh()->ends_at,
+        ));
     }
 }

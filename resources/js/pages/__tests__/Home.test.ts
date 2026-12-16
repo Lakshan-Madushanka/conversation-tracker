@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import DailyActivityCard from '@/components/home/DailyActivityCard.vue';
 import Home from '@/pages/Home.vue';
 import { index as sessionsIndex } from '@/routes/sessions';
-import type { DailyActivity, SessionCardData } from '@/types';
+import type { DailyActivity, ProgressNumbers, SessionCardData } from '@/types';
 
 function session(id: number): SessionCardData {
     return {
@@ -20,6 +20,19 @@ function session(id: number): SessionCardData {
             mistakes: 1,
             grammar_notes: 1,
         },
+    };
+}
+
+function zeroProgress(): ProgressNumbers {
+    return {
+        words: 0,
+        phrases: 0,
+        mistakes: 0,
+        grammar_notes: 0,
+        practice_days: 0,
+        current_streak: 0,
+        longest_streak: 0,
+        sessions: 0,
     };
 }
 
@@ -104,7 +117,11 @@ describe('the Home page', () => {
 
     it('starts from zeros before anything is practised', () => {
         const wrapper = mount(Home, {
-            props: { recentSessions: [], premium: true },
+            props: {
+                recentSessions: [],
+                premium: true,
+                progress: zeroProgress(),
+            },
         });
 
         expect(wrapper.text()).toContain('0 days');
@@ -116,6 +133,7 @@ describe('the Home page', () => {
             props: {
                 recentSessions: [],
                 premium: true,
+                progress: zeroProgress(),
                 dailyActivity: dailyActivity(),
             },
         });
@@ -131,6 +149,7 @@ describe('the Home page', () => {
             props: {
                 recentSessions: [],
                 premium: true,
+                progress: zeroProgress(),
                 dailyActivity: dailyActivity(),
             },
         });

@@ -164,6 +164,19 @@ enum AuditAction: string
     }
 
     /**
+     * Whether the action records someone reading a report rather than changing
+     * something. View rows stay in the audit trail but are left out of feeds
+     * that show what changed.
+     */
+    public function isView(): bool
+    {
+        return in_array($this, [
+            self::FinanceReportViewed,
+            self::FinanceSubscribersViewed,
+        ], true);
+    }
+
+    /**
      * Every action that belongs to one channel, for the audit viewer filter.
      *
      * @return list<self>

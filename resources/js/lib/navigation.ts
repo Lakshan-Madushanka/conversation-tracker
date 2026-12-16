@@ -10,6 +10,7 @@ import {
     DatabaseBackupIcon,
     DownloadIcon,
     GraduationCapIcon,
+    GaugeIcon,
     HouseIcon,
     LayersIcon,
     LibraryIcon,
@@ -25,6 +26,7 @@ import {
     UsersIcon,
 } from '@lucide/vue';
 import { home } from '@/routes';
+import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as adminAccountsIndex } from '@/routes/admin/accounts';
 import { index as adminAiSettingsIndex } from '@/routes/admin/aiSettings';
 import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
@@ -56,6 +58,12 @@ export interface NavItem {
     shortLabel?: string;
     href: string;
     icon: Component;
+}
+
+/** A group of nav items, with an optional heading shown above them. */
+export interface NavSection {
+    heading?: string;
+    items: NavItem[];
 }
 
 /** Order shown in the desktop / tablet sidebar. */
@@ -153,8 +161,16 @@ const adminAuditLogNav: NavItem = {
     icon: ScrollTextIcon,
 };
 
-/** The admin entries that sit beside the learner's own destinations. */
+/** The overview landing page, which opens the admin area. */
+const adminOverviewNav: NavItem = {
+    label: 'Overview',
+    href: adminDashboard.url(),
+    icon: GaugeIcon,
+};
+
+/** The admin entries, grouped under the Admin heading in sidebar and More. */
 const adminNav: NavItem[] = [
+    adminOverviewNav,
     adminAccountsNav,
     adminAiSettingsNav,
     adminPlansNav,
@@ -195,20 +211,38 @@ export function useSettingsNav(): ComputedRef<NavItem[]> {
     );
 }
 
-/** Puts the admin entries just before Settings, where they belong on every nav. */
-function withAdminEntries(items: NavItem[]): NavItem[] {
+/**
+ * Puts the admin entries in their own heading group just before Settings,
+ * where they belong on every nav. A learner's nav stays one unheaded list.
+ */
+function withAdminSections(items: NavItem[], isAdmin: boolean): NavSection[] {
+    if (!isAdmin) {
+        return [{ items }];
+    }
+
     const settingsPosition = items.findIndex(
         (item) => item.label === 'Settings',
     );
 
     if (settingsPosition === -1) {
-        return [...items, ...adminNav];
+        return [{ items }, { heading: 'Admin', items: adminNav }];
     }
 
-    const next = [...items];
-    next.splice(settingsPosition, 0, ...adminNav);
+    const before = items.slice(0, settingsPosition);
+    const after = items.slice(settingsPosition);
+    const sections: NavSection[] = [];
 
-    return next;
+    if (before.length > 0) {
+        sections.push({ items: before });
+    }
+
+    sections.push({ heading: 'Admin', items: adminNav });
+
+    if (after.length > 0) {
+        sections.push({ items: after });
+    }
+
+    return sections;
 }
 
 /**
@@ -247,8 +281,8 @@ function withoutLockedPlans(
     return items.filter((item) => item.href !== plansHref);
 }
 
-/** The sidebar destinations this account may open. */
-export function useSidebarNav(): ComputedRef<NavItem[]> {
+/** The sidebar destinations, grouped under headings, for this account. */
+export function useSidebarNavSections(): ComputedRef<NavSection[]> {
     const isAdmin = useIsAdmin();
     const offered = usePremiumOffered();
 
@@ -259,12 +293,19 @@ export function useSidebarNav(): ComputedRef<NavItem[]> {
             isAdmin.value,
         );
 
-        return isAdmin.value ? withAdminEntries(items) : items;
+        return withAdminSections(items, isAdmin.value);
     });
 }
 
-/** The destinations tucked behind the mobile "More" sheet for this account. */
-export function useMobileMoreNav(): ComputedRef<NavItem[]> {
+/** The sidebar destinations this account may open. */
+export function useSidebarNav(): ComputedRef<NavItem[]> {
+    const sections = useSidebarNavSections();
+
+    return computed(() => sections.value.flatMap((section) => section.items));
+}
+
+/** The More sheet destinations, grouped under headings, for this account. */
+export function useMobileMoreNavSections(): ComputedRef<NavSection[]> {
     const isAdmin = useIsAdmin();
     const offered = usePremiumOffered();
 
@@ -275,8 +316,15 @@ export function useMobileMoreNav(): ComputedRef<NavItem[]> {
             isAdmin.value,
         );
 
-        return isAdmin.value ? withAdminEntries(items) : items;
+        return withAdminSections(items, isAdmin.value);
     });
+}
+
+/** The destinations tucked behind the mobile "More" sheet for this account. */
+export function useMobileMoreNav(): ComputedRef<NavItem[]> {
+    const sections = useMobileMoreNavSections();
+
+    return computed(() => sections.value.flatMap((section) => section.items));
 }
 
 function pathMatches(href: string, path: string): boolean {

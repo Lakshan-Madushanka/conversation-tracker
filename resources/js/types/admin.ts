@@ -137,6 +137,51 @@ export interface AdminSubscribersSummary {
     plans: { slug: string; name: string; members: number }[];
 }
 
+/** The shared reporting window the overview's figures cover. */
+export interface AdminDashboardWindow {
+    period: string;
+    label: string;
+    from: string;
+    to: string;
+}
+
+/** The finance pulse: subscription measures plus the nightly statement. */
+export interface AdminDashboardFinance {
+    mrr_cents: number;
+    active_subscribers: number;
+    on_trial: number;
+    income_cents: number;
+    net_cents: number;
+}
+
+/** The counts behind the attention queue. */
+export interface AdminDashboardAttention {
+    past_due: number;
+    grace: number;
+    net_negative: number;
+    negative_margin: number;
+    /** The live spendable balance as a decimal string. */
+    outstanding_credits: string;
+}
+
+/** One audit change event on the activity feed. */
+export interface AdminDashboardActivity {
+    id: number;
+    label: string;
+    actor: string;
+    created_at: string | null;
+}
+
+/** The whole admin overview payload: metadata only, no learning facts. */
+export interface AdminDashboard {
+    currency: string;
+    window: AdminDashboardWindow;
+    finance: AdminDashboardFinance;
+    attention: AdminDashboardAttention;
+    activity: AdminDashboardActivity[];
+    newest_accounts: AdminAccountRow[];
+}
+
 /** The whole subscriber detail dialog payload. */
 export interface SubscriberDetail {
     id: number;

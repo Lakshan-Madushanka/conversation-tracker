@@ -38,7 +38,7 @@ it('signs in an existing account that holds the chosen role', function (): void 
     $sessionBefore = session()->getId();
 
     $this->post(route('loginLinkLogin'), devSignInPayload(UserRole::Admin->value))
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('admin.dashboard'));
 
     $this->assertAuthenticatedAs($admin);
     expect(session()->getId())->not->toBe($sessionBefore);
@@ -49,12 +49,25 @@ it('creates a verified account with the role when none holds it', function (): v
     $this->app['env'] = 'local';
 
     $this->post(route('loginLinkLogin'), devSignInPayload(UserRole::Admin->value))
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('admin.dashboard'));
 
     $admin = User::query()->where('role', UserRole::Admin->value)->sole();
 
     expect($admin->email_verified_at)->not->toBeNull();
     $this->assertAuthenticatedAs($admin);
+});
+
+it('lands a learner on home when signing in with the developer panel', function (): void {
+    $this->app['env'] = 'local';
+
+    $learner = User::query()->where('role', UserRole::Learner->value)->firstOrFail();
+    $sessionBefore = session()->getId();
+
+    $this->post(route('loginLinkLogin'), devSignInPayload(UserRole::Learner->value))
+        ->assertRedirect(route('home'));
+
+    $this->assertAuthenticatedAs($learner);
+    expect(session()->getId())->not->toBe($sessionBefore);
 });
 
 it('rejects a role that is not supported', function (): void {

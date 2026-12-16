@@ -11,6 +11,7 @@ use App\Support\AdminAccountFilters;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 /**
  * The accounts the admin list shows, narrowed by the search, role and status
@@ -33,12 +34,34 @@ final readonly class AdminAccounts
      */
     public function paginate(AdminAccountFilters $filters): LengthAwarePaginator
     {
-        return $this->query($filters)
-            ->withMax('knownDevices as last_sign_in_at', 'last_seen_at')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+        return $this->ordered($this->query($filters))
             ->paginate(self::PER_PAGE)
             ->withQueryString();
+    }
+
+    /**
+     * The most recently created accounts, carrying the same last-sign-in
+     * aggregate the list does so the account resource reads them unchanged.
+     *
+     * @return Collection<int, User>
+     */
+    public function recent(int $limit = 5): Collection
+    {
+        return $this->ordered(User::query())
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    private function ordered(Builder $query): Builder
+    {
+        return $query
+            ->withMax('knownDevices as last_sign_in_at', 'last_seen_at')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     /**

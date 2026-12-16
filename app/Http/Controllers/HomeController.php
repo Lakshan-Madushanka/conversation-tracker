@@ -39,6 +39,10 @@ class HomeController extends Controller
             return redirect()->route('verification.notice');
         }
 
+        if ($user->role->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
+
         $continue = $sessions->continueCard();
         $premium = $user->hasPremiumAccess();
 

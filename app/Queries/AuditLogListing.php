@@ -12,6 +12,7 @@ use App\Support\SearchText;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * One page of audit rows, narrowed by the actor, action, subject and dates the
@@ -67,6 +68,29 @@ final readonly class AuditLogListing
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
+    }
+
+    /**
+     * The newest change rows, newest first, with their causer loaded.
+     *
+     * Read-only report views are left out so opening a report never crowds out
+     * a real change on the overview; the full trail still carries every view.
+     *
+     * @return Collection<int, AuditLog>
+     */
+    public function recentChanges(int $limit = 8): Collection
+    {
+        $viewActions = array_values(array_map(
+            static fn (AuditAction $action): string => $action->value,
+            array_filter(AuditAction::cases(), static fn (AuditAction $action): bool => $action->isView()),
+        ));
+
+        return AuditLog::query()
+            ->with('causer')
+            ->whereNotIn('event', $viewActions)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
     }
 
     /**

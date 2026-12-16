@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Enums\UserRole;
+use App\Models\User;
+use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
 use Spatie\LoginLink\Exceptions\NotAllowedInCurrentEnvironment;
 use Spatie\LoginLink\Exceptions\NotAllowedInCurrentHost;
@@ -35,6 +37,23 @@ final class DevLoginLinkController extends LoginLinkController
         $request->session()->regenerate();
 
         return $response;
+    }
+
+    /**
+     * An explicit redirect still wins; otherwise the role's landing page opens
+     * instead of a page the developer happened to ask for last.
+     */
+    protected function getRedirectUrl(LoginLinkRequest $request): string
+    {
+        if ($request->redirect_url) {
+            return $request->redirect_url;
+        }
+
+        $user = auth()->user();
+
+        return $user instanceof User
+            ? LandingPage::defaultFor($user)
+            : parent::getRedirectUrl($request);
     }
 
     /** The supported role carried by the payload, or null when there is none. */

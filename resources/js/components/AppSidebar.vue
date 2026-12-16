@@ -7,13 +7,21 @@ import AppLogo from '@/components/AppLogo.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { useSidebar } from '@/composables/useSidebar';
-import { useActiveHref, useSidebarNav } from '@/lib/navigation';
+import {
+    useActiveHref,
+    useSidebarNavSections,
+    type NavItem,
+} from '@/lib/navigation';
 
 const { collapsed, toggleSidebar } = useSidebar();
 
 const { activeWithin } = useActiveHref();
 
-const navItems = useSidebarNav();
+const navSections = useSidebarNavSections();
+
+const navItems = computed<NavItem[]>(() =>
+    navSections.value.flatMap((section) => section.items),
+);
 
 const activeHref = computed(() =>
     activeWithin(navItems.value.map((item) => item.href)),
@@ -57,33 +65,57 @@ const sidebarClass = computed(() => {
         </div>
 
         <nav
-            class="flex-1 space-y-1 overflow-y-auto py-2"
+            class="flex-1 overflow-y-auto py-2"
             :class="collapsed ? 'px-2' : 'px-3'"
         >
-            <Link
-                v-for="item in navItems"
-                :key="item.href"
-                :href="item.href"
-                :aria-current="activeHref === item.href ? 'page' : undefined"
-                :aria-label="collapsed ? item.label : undefined"
-                :title="collapsed ? item.label : undefined"
+            <div
+                v-for="(section, index) in navSections"
+                :key="section.heading ?? index"
                 :class="
-                    cn(
-                        'flex items-center rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                        collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2',
-                        activeHref === item.href
-                            ? 'bg-sidebar-accent text-sidebar-primary'
-                            : 'text-sidebar-foreground hover:bg-sidebar-accent/60',
-                    )
+                    index > 0 ? (collapsed ? 'mt-3 border-t pt-3' : 'mt-4') : ''
                 "
             >
-                <component
-                    :is="item.icon"
-                    class="size-4 shrink-0"
-                    aria-hidden="true"
-                />
-                <span v-if="!collapsed">{{ item.label }}</span>
-            </Link>
+                <template v-if="section.heading">
+                    <p
+                        v-if="!collapsed"
+                        class="px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    >
+                        {{ section.heading }}
+                    </p>
+                    <span v-else class="sr-only">{{ section.heading }}</span>
+                </template>
+
+                <div class="space-y-1">
+                    <Link
+                        v-for="item in section.items"
+                        :key="item.href"
+                        :href="item.href"
+                        :aria-current="
+                            activeHref === item.href ? 'page' : undefined
+                        "
+                        :aria-label="collapsed ? item.label : undefined"
+                        :title="collapsed ? item.label : undefined"
+                        :class="
+                            cn(
+                                'flex items-center rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                                collapsed
+                                    ? 'justify-center p-2.5'
+                                    : 'gap-3 px-3 py-2',
+                                activeHref === item.href
+                                    ? 'bg-sidebar-accent text-sidebar-primary'
+                                    : 'text-sidebar-foreground hover:bg-sidebar-accent/60',
+                            )
+                        "
+                    >
+                        <component
+                            :is="item.icon"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span v-if="!collapsed">{{ item.label }}</span>
+                    </Link>
+                </div>
+            </div>
         </nav>
 
         <div

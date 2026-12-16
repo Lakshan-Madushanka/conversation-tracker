@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
+import { computed, type Component } from 'vue';
+import { cn } from 'cn';
 
-defineProps<{
+const props = defineProps<{
     label: string;
     value: string | number;
     icon?: Component;
     hint?: string;
+    tone?: 'default' | 'destructive';
 }>();
+
+const isDestructive = computed(() => props.tone === 'destructive');
 </script>
 
 <template>
@@ -18,13 +22,17 @@ defineProps<{
             <component
                 :is="icon"
                 v-if="icon"
-                class="size-4 shrink-0 text-muted-foreground"
+                class="size-4 shrink-0"
+                :class="
+                    isDestructive ? 'text-destructive' : 'text-muted-foreground'
+                "
                 aria-hidden="true"
             />
         </div>
 
         <p
             class="mt-2 text-2xl font-semibold tracking-tight break-words tabular-nums"
+            :class="isDestructive ? 'text-destructive' : undefined"
         >
             {{ value }}
         </p>

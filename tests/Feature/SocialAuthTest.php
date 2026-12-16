@@ -142,6 +142,26 @@ it('creates a passwordless verified account from a verified Google email', funct
     Notification::assertNothingSent();
 });
 
+it('lands an admin on the overview after signing in with Google', function (): void {
+    Notification::fake();
+
+    $admin = User::factory()->admin()->create(['email' => 'aiko@example.com']);
+    $admin->socialAccounts()->create([
+        'provider' => 'google',
+        'provider_user_id' => 'google-123',
+        'email' => 'aiko@example.com',
+    ]);
+
+    mockGoogleProvider(fakeGoogleUser());
+    asGuest();
+
+    $this->withSession(socialIntent())
+        ->get(route('social.callback', ['provider' => 'google']))
+        ->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
+});
+
 it('uses the email local part when Google shares no name', function (): void {
     mockGoogleProvider(fakeGoogleUser([
         'name' => null,

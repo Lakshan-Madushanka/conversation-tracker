@@ -86,6 +86,28 @@ it('resets the password, revokes other devices and rotates the remember token', 
     ])->assertRedirect(route('home'));
 });
 
+it('lands an admin on the overview after resetting their password', function (): void {
+    Notification::fake();
+
+    $admin = User::factory()->admin()->create([
+        'password' => 'old-password',
+    ]);
+
+    $token = Password::broker()->createToken($admin);
+
+    asGuest();
+    $this->post(route('password.store'), [
+        'token' => $token,
+        'email' => $admin->email,
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+    ])
+        ->assertRedirect(route('admin.dashboard'))
+        ->assertSessionHas('status', 'Your password has been reset.');
+
+    $this->assertAuthenticatedAs($admin);
+});
+
 it('refuses a reset link that has already been used', function (): void {
     $learner = User::factory()->create();
     $token = Password::broker()->createToken($learner);

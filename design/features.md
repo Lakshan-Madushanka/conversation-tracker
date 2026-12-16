@@ -2,7 +2,7 @@
 
 A plain-language specification of the app's intended behaviour, written so anyone on the team can follow it. Each feature gives a short description, what the learner can do, a **step-by-step user flow** showing how it feels to use, and a **UI overview** describing what the screen looks like.
 
-The Notebook extension and Premium mode below were planned additions; both are now built, with their evidence in the linked specifications and, for Premium, [the quality report](quality-reports/quality-report-premium-mode.md). Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). The Admin overview dashboard (F18) is a planned addition: its specification records the agreed behaviour and does not claim implementation. Priority labels do not report implementation status.
+The Notebook extension and Premium mode below were planned additions; both are now built, with their evidence in the linked specifications and, for Premium, [the quality report](quality-reports/quality-report-premium-mode.md). Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). The Admin overview dashboard (F18) is now built; its agreed behaviour and decisions are in [Admin overview dashboard](features/feature-F18-Admin%20overview%20dashboard.md). Priority labels do not report implementation status.
 
 **Priority key:** 🟢 First version · ⚪ Idea for the future
 **Tier key:** Free · Premium · Admin · — (not assigned yet)
@@ -32,7 +32,7 @@ The Notebook extension and Premium mode below were planned additions; both are n
 | F15 | Accounts and multi-user                  | Free         | 🟢                | ✅     |
 | F16 | Admin account management                 | Admin        | 🟢                | ✅     |
 | F17 | Premium mode                             | Premium      | 🟢                | ✅     |
-| F18 | Admin overview dashboard                 | Admin        | 🟢                | 🔜     |
+| F18 | Admin overview dashboard                 | Admin        | 🟢                | ✅     |
 
 ---
 
@@ -581,7 +581,7 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 
 ## F18. Admin overview dashboard 🟢
 
-**Status:** planned. [The Admin overview dashboard specification](features/feature-F18-Admin%20overview%20dashboard.md) records the agreed behaviour and decisions; the dashboard is not built yet.
+**Status:** shipped. [The Admin overview dashboard specification](features/feature-F18-Admin%20overview%20dashboard.md) records the agreed behaviour and decisions. The dashboard, route move, metadata boundary and Admin navigation group are implemented and covered by backend and frontend tests; a live browser sign-off remains a visual check.
 
 The landing page at `/admin` where an operator sees how the installation is doing and what needs attention: a finance pulse, an attention queue, recent change activity, the newest accounts and shortcuts to every admin screen. The Accounts list moves to `/admin/accounts`. It summarises existing admin screens and reads identity, billing and audit metadata only — never a learner's study content.
 

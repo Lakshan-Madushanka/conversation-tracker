@@ -8,6 +8,8 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePremiumAccess;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\User;
+use App\Support\LandingPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,9 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Guests are sent to sign in and returned to the address they asked
-        // for; a signed-in learner who opens a guest screen goes Home.
+        // for; a signed-in learner who opens a guest screen goes Home, and an
+        // admin goes to the overview.
         $middleware->redirectGuestsTo(fn (): string => route('login'));
-        $middleware->redirectUsersTo('/');
+        $middleware->redirectUsersTo(function (Request $request): string {
+            $user = $request->user();
+
+            return $user instanceof User ? LandingPage::defaultFor($user) : route('home');
+        });
 
         // The whole-database backup is an admin tool, so every route that
         // reaches it carries this alias rather than its own inline check.

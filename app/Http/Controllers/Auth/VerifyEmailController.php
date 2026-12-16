@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Auth\MarkEmailAsVerified;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\LandingPage;
 use App\Support\SafeIntendedUrl;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,10 @@ class VerifyEmailController extends Controller
 
         $markEmailAsVerified->handle($user);
 
-        return redirect()->to(SafeIntendedUrl::pull($request) ?? route('home').'?verified=1');
+        $fallback = $user->role->isAdmin()
+            ? LandingPage::defaultFor($user)
+            : route('home').'?verified=1';
+
+        return redirect()->to(SafeIntendedUrl::pull($request) ?? $fallback);
     }
 }

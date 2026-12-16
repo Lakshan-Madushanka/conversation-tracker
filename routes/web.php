@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminAiSettingsController;
 use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminAvatarDefaultController;
 use App\Http\Controllers\AdminCreditHealthController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminFinanceController;
 use App\Http\Controllers\AdminFinanceExportController;
 use App\Http\Controllers\AdminFinanceMarginController;
@@ -422,10 +423,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             ->name('settings.backup.schedule.update');
     });
 
-    // The admin account list. Identity and status only: no admin screen reads
-    // another learner's sessions, notebooks, reviews or progress.
+    // The admin landing overview and the admin screens. Identity, billing and
+    // audit metadata only: no admin screen reads another learner's sessions,
+    // notebooks, reviews or progress.
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
-        Route::get('/', AdminAccountsController::class)->name('accounts.index');
+        Route::get('/', AdminDashboardController::class)->name('dashboard');
+        Route::get('/accounts', AdminAccountsController::class)->name('accounts.index');
 
         Route::middleware('throttle:admin-writes')->group(function (): void {
             Route::post('/accounts/{account}/suspend', [AdminAccountsController::class, 'suspend'])

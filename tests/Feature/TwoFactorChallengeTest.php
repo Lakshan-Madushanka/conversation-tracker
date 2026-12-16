@@ -53,6 +53,24 @@ it('asks for the second factor without signing the learner in', function (): voi
         ->not->toContain(UserFactory::TWO_FACTOR_SECRET);
 });
 
+it('lands an admin on the overview after the second factor', function (): void {
+    $this->freezeTime();
+
+    $admin = User::factory()->admin()->withTwoFactor()->create([
+        'password' => 'secret-password',
+    ]);
+
+    asGuest();
+
+    twoFactorSignIn($admin->email)
+        ->assertRedirect(route('two-factor.challenge'));
+
+    submitTwoFactorCode(totpCode($admin->two_factor_secret))
+        ->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
+});
+
 it('accepts a current authenticator code and applies remember me afterwards', function (): void {
     $this->freezeTime();
 

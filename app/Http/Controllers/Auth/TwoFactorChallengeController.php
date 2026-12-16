@@ -9,9 +9,10 @@ use App\Actions\Auth\CompleteSignIn;
 use App\Actions\Auth\VerifyTwoFactorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\TwoFactorChallengeRequest;
+use App\Models\User;
 use App\Support\AccountSuspension;
 use App\Support\KnownDeviceCookie;
-use App\Support\SafeIntendedUrl;
+use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,11 @@ final class TwoFactorChallengeController extends Controller
     public function show(Request $request): Response|RedirectResponse
     {
         if (Auth::guard('web')->check()) {
-            return redirect()->route('home');
+            $user = $request->user();
+
+            return redirect()->to(
+                $user instanceof User ? LandingPage::defaultFor($user) : route('home'),
+            );
         }
 
         $pending = BeginTwoFactorChallenge::pending();
@@ -104,7 +109,7 @@ final class TwoFactorChallengeController extends Controller
             $request->ip(),
         );
 
-        $response = redirect()->to(SafeIntendedUrl::pull($request) ?? route('home'));
+        $response = redirect()->to(LandingPage::for($request, $pending['user']));
 
         if ($completed['restored']) {
             $response->with('status', 'Your account has been restored.');

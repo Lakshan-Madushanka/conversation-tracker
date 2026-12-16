@@ -45,6 +45,20 @@ it('unlocks the app from a signed verification link', function (): void {
     $this->get(route('sessions.index'))->assertOk();
 });
 
+it('sends a newly verified admin to the admin overview', function (): void {
+    $admin = User::factory()->admin()->unverified()->create();
+    $this->actingAs($admin);
+
+    $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
+        'id' => $admin->id,
+        'hash' => sha1($admin->email),
+    ]);
+
+    $this->get($url)->assertRedirect(route('admin.dashboard'));
+
+    expect($admin->refresh()->hasVerifiedEmail())->toBeTrue();
+});
+
 it('fails calmly on a tampered or expired verification link', function (): void {
     $learner = User::factory()->unverified()->create();
     $this->actingAs($learner);

@@ -1,21 +1,27 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import {
+    useActiveHref,
     useMobileMoreNav,
+    useMobileMoreNavSections,
     useSettingsNav,
     useSidebarNav,
+    useSidebarNavSections,
     type NavItem,
+    type NavSection,
 } from '@/lib/navigation';
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
     usePage: () => ({
+        url: inertia.url,
         props: { auth: { user: inertia.user }, premium: inertia.premium },
     }),
 }));
 
 /** The signed-in account and premium state the shared page props report. */
 const inertia = vi.hoisted(() => ({
+    url: '/',
     user: null as { role: string } | null,
     premium: undefined as { offered?: boolean } | undefined,
 }));
@@ -37,6 +43,40 @@ function labelsFor(
 
 function navFor(user: { role: string } | null): string[] {
     return labelsFor(useSettingsNav, user);
+}
+
+/** Runs a sectioned nav composable inside a mounted setup and returns sections. */
+function sectionsFor(
+    useNav: () => { value: NavSection[] },
+    user: { role: string } | null,
+): NavSection[] {
+    inertia.user = user;
+
+    const wrapper = mount({
+        setup: () => ({ sections: useNav() }),
+        template: '<div />',
+    });
+
+    return wrapper.vm.sections as NavSection[];
+}
+
+/** Calls activeWithin with the page sitting at one URL. */
+function activeFor(hrefs: readonly string[], url: string): string {
+    inertia.url = url;
+
+    let active = '';
+
+    mount({
+        setup: () => {
+            const { activeWithin } = useActiveHref();
+            active = activeWithin(hrefs);
+
+            return {};
+        },
+        template: '<div />',
+    });
+
+    return active;
 }
 
 describe('the Settings navigation', () => {
@@ -106,6 +146,88 @@ describe('the admin account list link', () => {
         );
         expect(more.indexOf('Accounts')).toBe(more.indexOf('AI settings') - 1);
         expect(more.indexOf('Audit log')).toBe(more.indexOf('Settings') - 1);
+    });
+});
+
+describe('the Admin navigation group', () => {
+    const adminLabels = [
+        'Overview',
+        'Accounts',
+        'AI settings',
+        'Plan management',
+        'Finance',
+        'Subscribers',
+        'Audit log',
+    ];
+
+    it('groups the seven admin screens under an Admin heading for an admin', () => {
+        const sidebar = sectionsFor(useSidebarNavSections, { role: 'admin' });
+        const more = sectionsFor(useMobileMoreNavSections, { role: 'admin' });
+
+        for (const sections of [sidebar, more]) {
+            const admin = sections.find(
+                (section) => section.heading === 'Admin',
+            );
+
+            expect(admin).toBeDefined();
+            expect(admin?.items.map((item) => item.label)).toEqual(adminLabels);
+            expect(admin?.items.map((item) => item.href)).toEqual([
+                '/admin',
+                '/admin/accounts',
+                '/admin/ai-settings',
+                '/admin/plans',
+                '/admin/finance',
+                '/admin/subscribers',
+                '/admin/audit-log',
+            ]);
+        }
+
+        expect(sidebar.map((section) => section.heading)).toEqual([
+            undefined,
+            'Admin',
+            undefined,
+        ]);
+        expect(more.map((section) => section.heading)).toEqual([
+            undefined,
+            'Admin',
+            undefined,
+        ]);
+    });
+
+    it('shows no Admin heading and no admin links to a learner', () => {
+        const sidebar = sectionsFor(useSidebarNavSections, {
+            role: 'learner',
+        });
+        const more = sectionsFor(useMobileMoreNavSections, {
+            role: 'learner',
+        });
+
+        for (const sections of [sidebar, more]) {
+            expect(sections).toHaveLength(1);
+            expect(sections[0].heading).toBeUndefined();
+            expect(sections[0].items.map((item) => item.label)).not.toContain(
+                'Overview',
+            );
+        }
+    });
+
+    it('highlights only the most specific matching admin link', () => {
+        const admin = sectionsFor(useSidebarNavSections, {
+            role: 'admin',
+        }).find((section) => section.heading === 'Admin');
+        const hrefs = admin?.items.map((item) => item.href) ?? [];
+
+        expect(activeFor(hrefs, '/admin')).toBe('/admin');
+        expect(activeFor(hrefs, '/admin/accounts')).toBe('/admin/accounts');
+        expect(activeFor(hrefs, '/admin/finance')).toBe('/admin/finance');
+        expect(activeFor(hrefs, '/admin/finance/risk')).toBe('/admin/finance');
+        expect(activeFor(hrefs, '/admin/subscribers')).toBe(
+            '/admin/subscribers',
+        );
+        expect(activeFor(hrefs, '/admin/audit-log')).toBe('/admin/audit-log');
+
+        // A learner page is never highlighted as an admin link.
+        expect(activeFor(hrefs, '/settings')).toBe('');
     });
 });
 

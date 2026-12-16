@@ -3,18 +3,20 @@
 declare(strict_types=1);
 
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Jobs\MovePlanSubscribersToCurrentPrice;
 use App\Models\AuditLog;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanPrice;
 use App\Models\User;
-use App\Notifications\PlanPriceSyncFailed;
+use App\Notifications\BillingNotice;
 use App\Support\StripeCatalogue;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Cashier\Subscription;
 
 /**
@@ -303,10 +305,26 @@ it('marks the plan failed and notifies admins when retries are exhausted', funct
         ->and($audit->properties['failed'])->toBeTrue()
         ->and($audit->properties['remaining'])->toBe(1);
 
-    Notification::assertSentTo($admin, PlanPriceSyncFailed::class, fn (PlanPriceSyncFailed $notification): bool => $notification->planName === $plan->name
-        && $notification->remaining === 1
+    Notification::assertSentTo($admin, BillingNotice::class, fn (BillingNotice $notification): bool => $notification->event === BillingEvent::PlanPriceSyncFailed
+        && $notification->planName === $plan->name
+        && $notification->remainingSubscribers === 1
         && $notification->failure === 'Stripe unavailable');
-    Notification::assertNotSentTo($learner, PlanPriceSyncFailed::class);
+    Notification::assertNotSentTo($learner, BillingNotice::class);
+});
+
+it('reaches the admin inbox when the queue cannot run', function (): void {
+    Queue::fake();
+
+    $plan = moveTestChangePrice(billingPlan('starter'));
+    moveTestSubscription('price_starter');
+
+    $admin = User::factory()->admin()->create();
+
+    (new MovePlanSubscribersToCurrentPrice($plan->id))->failed(new RuntimeException('Stripe unavailable'));
+
+    expect($admin->notifications()
+        ->where('data->type', BillingEvent::PlanPriceSyncFailed->value)
+        ->exists())->toBeTrue();
 });
 
 it('serialises per-plan and configures retries, backoff and timeout', function (): void {

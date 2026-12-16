@@ -2,7 +2,7 @@
 
 A plain-language specification of the app's intended behaviour, written so anyone on the team can follow it. Each feature gives a short description, what the learner can do, a **step-by-step user flow** showing how it feels to use, and a **UI overview** describing what the screen looks like.
 
-The Notebook extension and Premium mode below are planned behaviour, not a claim of completed implementation or testing. Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). Priority labels do not report implementation status.
+The Notebook extension and Premium mode below were planned additions; both are now built, with their evidence in the linked specifications and, for Premium, [the quality report](quality-reports/quality-report-premium-mode.md). Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). Priority labels do not report implementation status.
 
 **Priority key:** 🟢 First version · ⚪ Idea for the future
 **Tier key:** Free · Premium · Admin · — (not assigned yet)
@@ -31,7 +31,7 @@ The Notebook extension and Premium mode below are planned behaviour, not a claim
 | F14 | Notebooks                                | Free         | Planned extension | ✅     |
 | F15 | Accounts and multi-user                  | Free         | 🟢                | ✅     |
 | F16 | Admin account management                 | Admin        | 🟢                | ✅     |
-| F17 | Premium mode                             | Premium      | 🟢                | 🔜     |
+| F17 | Premium mode                             | Premium      | 🟢                | ✅     |
 
 ---
 
@@ -561,7 +561,7 @@ A small area only an admin can open, for the ordinary jobs that used to need dat
 
 ## F17. Premium mode 🟢
 
-**Status:** planned. [The Premium mode specification](features/feature-F17-Premium.md) records the agreed behaviour, assumptions and phases. This section does not claim it is implemented.
+**Status:** shipped through Phase 9, with the automated evidence in [the Premium quality report](quality-reports/quality-report-premium-mode.md). Live Stripe credentials and the physical-device billing/AI-Mode sign-offs remain open and are named there. [The Premium mode specification](features/feature-F17-Premium.md) records the agreed behaviour.
 
 Premium mode is an optional paid tier. The free app stays manual and AI-free: recording sessions by copy/paste, notebooks, Library and Collections remain free.
 

@@ -40,20 +40,26 @@ class HomeController extends Controller
         }
 
         $continue = $sessions->continueCard();
+        $premium = $user->hasPremiumAccess();
 
+        // Streak, review suggestion and the chart are Premium, so a free
+        // learner's Home never receives the figures at all: the server withholds
+        // them rather than trusting the page to hide them.
         return Inertia::render('Home', [
-            // Streak and activity are Premium; the free Home keeps the
-            // recording, notebook and Library paths that never lock.
-            'premium' => $user->hasPremiumAccess(),
-            'progress' => ProgressNumbersResource::make($progress->numbers($request))->resolve(),
-            'dailyActivity' => HomeDailyActivityResource::make($dailyActivity->for($request))->resolve(),
+            'premium' => $premium,
+            'progress' => $premium
+                ? ProgressNumbersResource::make($progress->numbers($request))->resolve()
+                : null,
+            'dailyActivity' => $premium
+                ? HomeDailyActivityResource::make($dailyActivity->for($request))->resolve()
+                : null,
             'unfinishedSession' => $continue instanceof PracticeSession
                 ? SessionContinueCardResource::make($continue)->resolve()
                 : null,
             'recentSessions' => $sessions->recent(5)
                 ->map(fn (PracticeSession $session): array => SessionCardResource::make($session)->resolve())
                 ->all(),
-            'todayReview' => $todaysReview->card($request),
+            'todayReview' => $premium ? $todaysReview->card($request) : null,
         ]);
     }
 }

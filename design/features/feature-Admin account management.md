@@ -15,7 +15,7 @@ Every change an admin makes to someone else's account is emailed to that account
 ### Decisions
 
 - **Metadata, never content.** The admin surface reads `users` and the per-account sign-in records only. No query in this feature joins from a learning table, and no requirement asks for one. Usage counts, study volume and "is this account active" questions stay out because they are answered by reading a learner's work.
-- **One admin area at `/admin`, separate from Settings.** Settings belongs to every learner; putting a management table inside it blurs which screen is whose. The area has its own routes, navigation entry and layout heading. The whole-database backup screen stays where F15 puts it (its own Settings page, hidden from learners) in this iteration.
+- **One admin area at `/admin`, separate from Settings.** Settings belongs to every learner; putting a management table inside it blurs which screen is whose. The area has its own routes, navigation group and layout heading. Since [F18](feature-F18-Admin%20overview%20dashboard.md), `/admin` lands on the Admin overview dashboard and the account list lives at `/admin/accounts`; admin links are grouped under an **Admin** heading. The whole-database backup screen stays where F15 puts it (its own Settings page, hidden from learners) in this iteration.
 - **Reversible lock, not a delete.** Suspension sets `users.suspended_at`. It revokes sign-in immediately and changes nothing else — no data is hidden, moved or marked for purge, and the 7-day deletion window is neither started nor extended by it.
 - **A suspended account is refused after its credentials pass.** The refusal is reachable only by someone who already holds the correct password, so the sign-in screen still never reveals whether an address is registered. The message says the account is not active and names the deployment's configured contact address (`mail.from.address`); it never says why or by whom.
 - **Every admin write notifies the account and records the act.** Each action sends one security notice and appends one row to an audit table. A learner can always answer "who changed this, and when?" from their inbox, and the operator can answer it from the database.
@@ -77,7 +77,7 @@ Every change an admin makes to someone else's account is emailed to that account
 
 1. Every `/admin` route requires a signed-in, email-verified account whose role is Admin. A learner receives 403; a guest is redirected to sign in and returned to the intended admin address afterwards.
 2. The admin gate is one route middleware alias. No controller re-implements the role check, and no admin screen is reachable outside the group.
-3. Navigation exposes the area only to an admin. The client reads the shared role for presentation; every route still checks the role on the server.
+3. Navigation exposes the area only to an admin, grouped under an **Admin** heading ([F18](feature-F18-Admin%20overview%20dashboard.md)). The client reads the shared role for presentation; every route still checks the role on the server.
 4. Admin screens are marked noindex and carry none of the learning props a learner's own screens use.
 5. Admin write routes share one named limiter of ten attempts a minute, keyed by the acting admin and the request address. The budget is deliberately loose: it exists to slow a hijacked admin session, not to interrupt an operator working through real requests. Exceeding it keeps the admin on the screen they were using with a calm retry message that names the seconds left, never the framework's default 429 page, and the response keeps its 429 status — the same rule F15's rate limit map carries.
 
@@ -132,13 +132,13 @@ Every change an admin makes to someone else's account is emailed to that account
 37. Reading, searching, exporting or editing another learner's sessions, notebooks, collections, reviews, progress or settings — including through the whole-database backup, which remains F15's point-in-time file and never a browsing tool.
 38. An admin generating a per-learner F7 export for someone else.
 39. Purging an account ahead of its deletion window, or deleting an account on its owner's behalf.
-40. Additional roles, per-account quotas, and a support ticket queue. Billing, finance reporting and admin dashboards belong to [Premium mode](feature-F17-Premium.md), not this feature.
+40. Additional roles, per-account quotas, and a support ticket queue. Billing and finance reporting belong to [Premium mode](feature-F17-Premium.md), the overview dashboard to [F18](feature-F18-Admin%20overview%20dashboard.md), not this feature.
 
 ## Technical
 
 This is a high-level implementation sequence, not a final file or schema design.
 
-1. **Add the gate.** An `EnsureUserIsAdmin` middleware, registered as the `admin` alias, wrapping an `/admin` route group behind `auth` and `verified`. A navigation entry shown from the shared role.
+1. **Add the gate.** An `EnsureUserIsAdmin` middleware, registered as the `admin` alias, wrapping an `/admin` route group behind `auth` and `verified`. Admin links grouped under an **Admin** heading, shown from the shared role.
 2. **Add the schema.** `users.suspended_at`, and an append-only `admin_account_actions` table holding the actor, the target id and email, the action, and the timestamp. Additive migration; the local database is reset and reseeded as F15 assumes.
 3. **Read accounts in one place.** A query class owns search, filtering and pagination over `users` with the last sign-in derived from the existing known-device row. A resource decides the row shape, which carries only the columns Requirement 6 lists. Nothing else in the app reads `users` across accounts.
 4. **One action per write.** Suspend, reinstate, change role, send reset link, mark verified, reset sign-in methods — each an Action that authorises the actor, applies its change, revokes sessions and tokens where required, appends the audit row, and queues its notice after commit. Validation lives in a FormRequest per action: conditional current-password rule, typed confirmation, and the shared admin limiter, whose response callback returns the calm message to the panel instead of a bare 429 page.

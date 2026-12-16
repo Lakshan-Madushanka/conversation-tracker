@@ -246,7 +246,7 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 ### Admin pages
 
 52. The admin area adds:
-    1. **Dashboard** — income, outcome and net profit by day, week and month, plus MRR, active subscribers and trial-to-paid conversion.
+    1. **Finance dashboard** — income, outcome and net profit by day, week and month, plus MRR, active subscribers and trial-to-paid conversion.
     2. **Margin breakdown** — by plan, feature, model and provider.
     3. **Credit health** — granted, used, expired (breakage) and top-up revenue.
     4. **Risk list** — negative-margin users and usage spikes.
@@ -255,6 +255,9 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
     7. **CSV export** of transactions and daily summaries.
     8. **Plan management** — the subscription plan management above: create and edit plans, sortable common-benefit and plan-feature lists, activate/deactivate switches, and delete, with the active-subscription and seven-day-window rules enforced server-side.
     9. **Subscribers** — the subscribers directory defined below: current and past subscribers with status, plan, subscribed date, duration, per-subscriber net income, filters, a read-only detail timeline and CSV export. Billing and identity data only; no study content.
+
+The `/admin` landing overview — finance pulse, attention queue, recent activity and shortcuts — is specified in [Admin overview dashboard](feature-F18-Admin%20overview%20dashboard.md). The finance screens here are what it summarises and links to; the screen in item 1 is the **Finance dashboard**.
+
 53. Every admin finance and audit screen is protected by a policy, not only hidden from navigation. The roles stay Learner and Admin.
 
 ### Access control, retention and deletion
@@ -328,7 +331,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 5. **Build `AiGateway`.** One service that checks the balance, locks the grants, calls the SDK, records `usage`, deducts credits and clamps the displayed balance. Add the cost calculator as a pure support class so it can be unit-tested.
 6. **Add feature gating.** A premium-access check (subscribed or on generic trial) and policies for Review, Progress and AI Mode. Lock those screens calmly when access has ended. Export stays ungated for portability; only its admin-backup sibling remains admin-only.
 7. **Add admin settings and pricing.** `feature_ai_settings`, selectable priced models, cached settings with invalidation, audit rows for every change, and the `ai:sync-pricing` command with its scheduler entry and failure notification.
-8. **Add finance and audit.** Install `spatie/laravel-activitylog`, bind it to `App\Models\AuditLog` on the `audit_logs` table with the `actor_type` extension and append-only guards, then add `financial_transactions`, `daily_financials`, the nightly aggregation, the daily reconciliation job, and the admin dashboard, margin, credit-health, risk, audit-viewer and CSV screens.
+8. **Add finance and audit.** Install `spatie/laravel-activitylog`, bind it to `App\Models\AuditLog` on the `audit_logs` table with the `actor_type` extension and append-only guards, then add `financial_transactions`, `daily_financials`, the nightly aggregation, the daily reconciliation job, and the finance dashboard, margin, credit-health, risk, audit-viewer and CSV screens.
 9. **Add the user's billing and credit history.** Cashier invoices, top-ups, plan changes, grants, usage by feature and expiry, in the existing Settings patterns.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
 11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
@@ -481,6 +484,7 @@ These documents share the Premium integration requirements. Keep their descripti
 | [Progress and motivation](feature-F5-Progress%20and%20motivation.md)                              | State that the Progress page is premium-gated and cross-link this document.                                                                                                                   |
 | [Export and backup](feature-F7-Export%20and%20backup.md)                                          | State that the learner export stays free for portability while the admin backup remains admin-only.                                                                                           |
 | [Admin account management](feature-Admin%20account%20management.md)                               | Note the new premium admin finance/audit area — including the read-only subscribers directory, which stays billing-only and exposes no study content — and that roles stay Learner and Admin. |
+| [Admin overview dashboard](feature-F18-Admin%20overview%20dashboard.md)                           | Record the `/admin` landing overview built on these finance screens; the screen in item 1 above is named **Finance dashboard** so the two are never confused.                               |
 | [Multi-user authentication and accounts](feature-Multi-user%20authentication%20and%20accounts.md) | Note that subscriptions, credits, agreements and financial rows are owned per learner.                                                                                                        |
 
 Existing quality reports remain historical evidence. Do not rewrite their results to imply that Premium behaviour has been verified; add new evidence after implementation.

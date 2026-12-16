@@ -2,7 +2,7 @@
 
 A plain-language specification of the app's intended behaviour, written so anyone on the team can follow it. Each feature gives a short description, what the learner can do, a **step-by-step user flow** showing how it feels to use, and a **UI overview** describing what the screen looks like.
 
-The Notebook extension and Premium mode below were planned additions; both are now built, with their evidence in the linked specifications and, for Premium, [the quality report](quality-reports/quality-report-premium-mode.md). Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). Priority labels do not report implementation status.
+The Notebook extension and Premium mode below were planned additions; both are now built, with their evidence in the linked specifications and, for Premium, [the quality report](quality-reports/quality-report-premium-mode.md). Their detailed requirements and agreed decisions are in [Notebooks](features/feature-Notebooks.md) and [Premium mode](features/feature-F17-Premium.md). The Admin overview dashboard (F18) is a planned addition: its specification records the agreed behaviour and does not claim implementation. Priority labels do not report implementation status.
 
 **Priority key:** 🟢 First version · ⚪ Idea for the future
 **Tier key:** Free · Premium · Admin · — (not assigned yet)
@@ -32,6 +32,7 @@ The Notebook extension and Premium mode below were planned additions; both are n
 | F15 | Accounts and multi-user                  | Free         | 🟢                | ✅     |
 | F16 | Admin account management                 | Admin        | 🟢                | ✅     |
 | F17 | Premium mode                             | Premium      | 🟢                | ✅     |
+| F18 | Admin overview dashboard                 | Admin        | 🟢                | 🔜     |
 
 ---
 
@@ -552,7 +553,7 @@ A small area only an admin can open, for the ordinary jobs that used to need dat
 
 - **Accounts list:** search field, role and status filters, 25 per page, and rows showing name, email, role, verified state, status, created date and last sign-in. Cards at phone width, a table above it.
 - **Account actions:** a dialog per account naming what each action does and what it cannot do, with typed confirmation for the irreversible ones and a password check when the admin has one.
-- **Access:** an entry in the sidebar and user menu for admins only; a learner who opens the address directly gets 403, and a guest is sent to sign in and returned.
+- **Access:** admin links sit in an **Admin** group in the sidebar and mobile More sheet, with Overview ([F18](features/feature-F18-Admin%20overview%20dashboard.md)) first and then Accounts; a learner who opens an admin address directly gets 403, and a guest is sent to sign in and returned.
 - **Accessibility:** mobile-first, dark mode, keyboard-reachable dialogs with visible focus, and announced confirmations and errors.
 
 **Full specification:** [Admin account management](features/feature-Admin%20account%20management.md).
@@ -578,10 +579,62 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 
 ---
 
+## F18. Admin overview dashboard 🟢
+
+**Status:** planned. [The Admin overview dashboard specification](features/feature-F18-Admin%20overview%20dashboard.md) records the agreed behaviour and decisions; the dashboard is not built yet.
+
+The landing page at `/admin` where an operator sees how the installation is doing and what needs attention: a finance pulse, an attention queue, recent change activity, the newest accounts and shortcuts to every admin screen. The Accounts list moves to `/admin/accounts`. It summarises existing admin screens and reads identity, billing and audit metadata only — never a learner's study content.
+
+**What the admin can do**
+
+- See MRR, active subscribers, trials running, income and net profit for the last 30 days from the nightly statement.
+- Work through a needs-attention queue — past-due subscribers, cancelled-in-grace subscribers, net-negative subscribers (30 days), negative-margin accounts (30 days) and the live outstanding credit balance — with each alert opening the matching filtered screen and showing the same count.
+- Review recent change events (read-only report views excluded) alongside the newest accounts.
+- Jump straight to Finance, Subscribers, Accounts, Plan management, AI settings, Audit log or the Backup screen.
+
+**User flow**
+
+1. An admin signs in and lands on **Admin · Overview** at `/admin`.
+2. At a glance they read the five finance tiles and the 30-day window label.
+3. The attention queue shows two subscribers past due, one in grace, three net-negative in the last 30 days, no negative-margin accounts, and the live outstanding credit balance.
+4. They open the past-due alert and the Subscribers directory lists the same two people, filtered to past due.
+5. Back on the overview they scan the latest change events and newest accounts, then use a shortcut to continue to Finance or Accounts.
+
+**UI overview**
+
+- **Finance pulse:** five stat tiles — MRR, active subscribers, trials running, income (30 days) and net profit (30 days) — with net profit styled as negative below zero, the window dates, and a link to Finance.
+- **Needs attention:** one row per alert with its count, a short explanation and a link; the outstanding-credit balance is always visible; an all-clear state when the four alerts are zero.
+- **Recent activity:** up to eight change events (description, actor or "System", timestamp) and up to five newest accounts (name, email, joined date, and status when not active), each with an empty state.
+- **Shortcuts:** seven cards to the other admin screens, each with a one-line description.
+- **Navigation:** an **Admin** heading in the sidebar and mobile More sheet, with Overview first and only the most specific matching link active.
+- **Access and privacy:** admin-only like the other admin screens — a learner gets 403, a guest is sent to sign in and returned. Metadata only; no study-content counts or rows.
+
+```
++-------------------------------------------------------------------+
+| Overview                            Last 30 days · <date range>   |
+|                                                                   |
+| [ MRR ] [ Active ] [ Trials ] [ Income 30d ] [ Net profit 30d ]   |
+|                                                                   |
+| Needs attention                      Recent activity              |
+| > 2 past due                 ->      - <event> · <actor>         |
+| > 1 in grace                 ->      - <event> · <actor>         |
+| > 3 net-negative (30d)       ->      Newest accounts              |
+| > 0 negative margin (30d)            - <name> · <joined>          |
+| i <balance> outstanding credits                                   |
+|                                                                   |
+| Shortcuts: Finance · Subscribers · Accounts · Plans · AI ·        |
+|            Audit log · Backup                                     |
++-------------------------------------------------------------------+
+```
+
+**Full specification:** [Admin overview dashboard](features/feature-F18-Admin%20overview%20dashboard.md).
+
+---
+
 ## Not Included in the First Version
 
 - Any built-in AI in the **free** core. The free app stays manual; practice conversations happen elsewhere. AI exists only inside **Premium** ([F17](features/feature-F17-Premium.md)), metered through the AI gateway.
-- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), and the Premium finance/audit area — including the subscribers directory, which is billing-only — never a learner's sessions, notebooks or reviews.
+- Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), the Premium finance/audit area — including the subscribers directory, which is billing-only — and the metadata-only overview dashboard in [F18](features/feature-F18-Admin%20overview%20dashboard.md); never a learner's sessions, notebooks or reviews.
 - Sharing one learner's material with another person.
 - Tax/VAT handling, multiple currencies, annual plans, coupons, and refunds from the UI (Stripe handles refunds).
 - Notification to subscribers when a plan changes; the plan-change notice is deferred to a separate Notifications feature ([F17](features/feature-F17-Premium.md)).

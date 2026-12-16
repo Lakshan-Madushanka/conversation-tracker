@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\Money;
 use Database\Factories\SubscriptionPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -137,12 +138,7 @@ final class SubscriptionPlan extends Model
     /** The monthly price as it is shown to the learner, e.g. "$12.00". */
     public function formattedPrice(): string
     {
-        return '$'.intdiv($this->price_cents, 100).'.'.str_pad(
-            (string) ($this->price_cents % 100),
-            2,
-            '0',
-            STR_PAD_LEFT,
-        );
+        return Money::price($this->price_cents);
     }
 
     /** The Stripe price this plan maps to, or null until it is configured. */

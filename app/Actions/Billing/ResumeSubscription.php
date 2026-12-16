@@ -7,7 +7,9 @@ namespace App\Actions\Billing;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Models\User;
+use App\Notifications\BillingNotice;
 use App\Support\StripeBilling;
 use App\Support\StripeCatalogue;
 use Illuminate\Validation\ValidationException;
@@ -57,5 +59,10 @@ final readonly class ResumeSubscription
             subject: $user,
             newValues: ['plan' => $user->currentPlan()?->slug],
         );
+
+        $user->notify(new BillingNotice(
+            event: BillingEvent::SubscriptionResumed,
+            planName: $plan?->name,
+        ));
     }
 }

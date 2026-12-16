@@ -7,7 +7,9 @@ namespace App\Actions\Billing;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Models\User;
+use App\Notifications\BillingNotice;
 use App\Queries\PlanCatalogue;
 use App\Support\EmailPolicy;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +67,12 @@ final readonly class StartTrial
         });
 
         $user->refresh();
+
+        $user->notify(new BillingNotice(
+            event: BillingEvent::TrialStarted,
+            endsAt: $user->trial_ends_at,
+            credits: (int) config('billing.trial.credits'),
+        ));
     }
 
     /**

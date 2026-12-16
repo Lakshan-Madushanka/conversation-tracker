@@ -10,6 +10,7 @@ use App\Enums\AuditActorType;
 use App\Enums\CreditGrantType;
 use App\Models\CreditGrant;
 use App\Models\User;
+use App\Support\BillingPeriod;
 use App\Support\CreditValuation;
 use Carbon\CarbonImmutable;
 
@@ -79,22 +80,9 @@ final readonly class GrantTopupCredits
      */
     private function periodEnd(User $user): CarbonImmutable
     {
-        $allowanceEnd = CreditGrant::query()
-            ->ownedBy($user->getKey())
-            ->spendable()
-            ->where(fn ($query) => $query
-                ->where('type', CreditGrantType::Trial)
-                ->orWhere('type', CreditGrantType::Plan))
-            ->max('expires_at');
-
-        if (is_string($allowanceEnd)) {
-            return CarbonImmutable::parse($allowanceEnd);
-        }
-
-        if ($user->trial_ends_at !== null) {
-            return CarbonImmutable::instance($user->trial_ends_at);
-        }
-
-        return CarbonImmutable::now()->addMonth();
+        return BillingPeriod::endsAt($user)
+            ?? ($user->trial_ends_at !== null
+                ? CarbonImmutable::instance($user->trial_ends_at)
+                : CarbonImmutable::now()->addMonth());
     }
 }

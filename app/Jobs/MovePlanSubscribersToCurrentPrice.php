@@ -7,11 +7,12 @@ namespace App\Jobs;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Enums\UserRole;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanPrice;
 use App\Models\User;
-use App\Notifications\PlanPriceSyncFailed;
+use App\Notifications\BillingNotice;
 use App\Queries\PlanPriceMoves;
 use App\Support\StripeCatalogue;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,6 +22,7 @@ use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Cashier\Subscription;
 use RuntimeException;
 use Throwable;
@@ -169,17 +171,21 @@ final class MovePlanSubscribersToCurrentPrice implements ShouldQueue
             ],
         );
 
-        $notification = new PlanPriceSyncFailed(
+        $notice = new BillingNotice(
+            event: BillingEvent::PlanPriceSyncFailed,
             planName: $plan->name,
-            remaining: $remaining,
+            planId: (int) $plan->getKey(),
+            remainingSubscribers: $remaining,
             failure: $exception->getMessage(),
         );
 
+        // The queue is the suspect when retries run out, so the alert telling an
+        // admin about it cannot be left to depend on the queue delivering it.
         User::query()
             ->where('role', UserRole::Admin->value)
             ->get()
-            ->each(function (User $admin) use ($notification): void {
-                $admin->notify($notification);
+            ->each(function (User $admin) use ($notice): void {
+                Notification::sendNow($admin, $notice);
             });
     }
 

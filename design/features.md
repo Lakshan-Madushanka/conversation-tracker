@@ -562,7 +562,7 @@ A small area only an admin can open, for the ordinary jobs that used to need dat
 
 ## F17. Premium mode 🟢
 
-**Status:** shipped through Phase 9, with the automated evidence in [the Premium quality report](quality-reports/quality-report-premium-mode.md). Live Stripe credentials and the physical-device billing/AI-Mode sign-offs remain open and are named there. [The Premium mode specification](features/feature-F17-Premium.md) records the agreed behaviour.
+**Status:** shipped through Phase 10, with the automated evidence in [the Premium quality report](quality-reports/quality-report-premium-mode.md). Live Stripe credentials, the phone-width notification pass and the physical-device billing/AI-Mode sign-offs remain open and are named there. [The Premium mode specification](features/feature-F17-Premium.md) records the agreed behaviour.
 
 Premium mode is an optional paid tier. The free app stays manual and AI-free: recording sessions by copy/paste, notebooks, Library and Collections remain free.
 
@@ -573,6 +573,7 @@ Premium mode is an optional paid tier. The free app stays manual and AI-free: re
 - **AI Mode (premium only):** suggest a topic, then run an AI role-play that generates questions, speaks them with an avatar and word highlighting, accepts typed or spoken answers, and auto-fills structured feedback. Audio stays in the browser; only text is saved.
 - **Credits and limits:** a credit ledger (no rollover; top-ups expire at period end), an `AiGateway` that checks balance, calls the AI, records true usage and deducts credits. At 0 credits, only AI locks and a top-up is offered.
 - **Billing and credit history:** learners see invoices, top-ups, plan changes, grants, usage and balance in credits (never the platform-charge split).
+- **Billing notifications:** every billing event — trial start and the day-5 trial warning, first payment, renewals and renewal reminders, failed payments, top-ups, upgrades, scheduled downgrades, cancellation, resume, subscription ended, an admin changing a plan they subscribe to, and an exhausted price sync — is emailed **and** kept in an in-app inbox at `/notifications`, classified as success, warning or error and filterable by that severity. A bell previews the newest notices; a failed payment, a plan change or a failed price sync also pins a dismissible alert above every screen until acknowledged.
 - **Admin finance and audit:** income/outcome/profit, margin, credit health, risk list, audit log, AI settings/pricing, reconciliation, plan management (create, edit, activate/deactivate, delete), a read-only **subscribers directory** (who is subscribed, their plan, tenure and net income — billing data only, never study content) and CSV export. Admin-only, policy-protected.
 
 **Full details:** [Premium mode](features/feature-F17-Premium.md).
@@ -637,4 +638,4 @@ The landing page at `/admin` where an operator sees how the installation is doin
 - Admin tools that reach a learner's work: browsing another learner's study data, generating their export, or impersonating them. Admins get the whole-database backup, the account tools in [F16](features/feature-Admin%20account%20management.md), the Premium finance/audit area — including the subscribers directory, which is billing-only — and the metadata-only overview dashboard in [F18](features/feature-F18-Admin%20overview%20dashboard.md); never a learner's sessions, notebooks or reviews.
 - Sharing one learner's material with another person.
 - Tax/VAT handling, multiple currencies, annual plans, coupons, and refunds from the UI (Stripe handles refunds).
-- Notification to subscribers when a plan changes; the plan-change notice is deferred to a separate Notifications feature ([F17](features/feature-F17-Premium.md)).
+- Notification preferences: billing notices are always emailed and always recorded in the inbox ([F17](features/feature-F17-Premium.md)), with no per-event opt-out, do-not-email setting, or push/SMS delivery.

@@ -26,6 +26,7 @@ function mountSidebar(collapsedState: boolean, url = '/admin') {
         global: {
             stubs: {
                 AppLogo: true,
+                NotificationBell: true,
                 ThemeToggle: true,
                 UserMenu: true,
             },

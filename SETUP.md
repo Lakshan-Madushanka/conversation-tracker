@@ -211,6 +211,10 @@ stripe trigger invoice.payment_succeeded
 - Use `4000 0025 0000 3155` when you need a payment that requires 3-D Secure. Cashier's `/stripe/payment/{id}` route is there for the incomplete-payment flow.
 - See [Stripe's test cards](https://docs.stripe.com/testing#cards) for more cases.
 
+### 6. Billing notifications
+
+Every billing event is emailed and recorded as an in-app notice (see the notification section of [F17](design/features/feature-F17-Premium.md)), so the mailer in `.env` is part of the Stripe setup: `MAIL_MAILER=log` is enough locally, where each notice lands in `storage/logs/laravel.log`, and a real transport with a verified sending domain is needed in production. Notifications are queued **after** the database transaction commits, which means they need the same `php artisan queue:work` worker as the subscriber price moves — except the day-5 trial notice and the administrator plan-price-sync failure alert, which are sent during the run that produces them so a stalled queue cannot lose them. A learner who never sees an email still sees the same notice in `/notifications`.
+
 ### Behaviour when configuration is missing
 
 - **A plan has no Stripe price**: the plan is shown as unavailable and checkout is refused. Saving it on `/admin/plans` provisions its Stripe product and price.
@@ -227,6 +231,7 @@ stripe trigger invoice.payment_succeeded
 - [ ] Create the live webhook endpoint with all events listed above and set its signing secret.
 - [ ] Set `APP_URL` to the real HTTPS address.
 - [ ] Set the real Turnstile keys and restrict the widget to the production hostname.
+- [ ] Point `MAIL_*` at a real transport with a verified sending domain so billing notifications leave the server, and keep a queue worker running (see [OPERATIONS.md](OPERATIONS.md)).
 - [ ] Run `php artisan config:cache` (or the project's deploy command) after the production environment is set.
 
 ## AI providers

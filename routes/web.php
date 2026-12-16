@@ -43,6 +43,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryBulkController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NotebooksController;
+use App\Http\Controllers\NotificationApiController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlansController;
 use App\Http\Controllers\PracticeSessionController;
 use App\Http\Controllers\ProgressController;
@@ -383,6 +385,20 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/billing/resume', [SubscriptionController::class, 'resume'])
         ->middleware('throttle:billing-writes')
         ->name('billing.resume');
+
+    // The notification inbox. The page carries the filter in its address; the
+    // JSON reads serve the bell, which asks for its own summary instead of every
+    // screen paying for unread counts. read-all is declared before {notification}
+    // so it is never mistaken for a notification id.
+    Route::get('/notifications', NotificationController::class)->name('notifications.index');
+    Route::get('/notifications/summary', [NotificationApiController::class, 'summary'])
+        ->name('notifications.summary');
+    Route::get('/notifications/recent', [NotificationApiController::class, 'recent'])
+        ->name('notifications.recent');
+    Route::post('/notifications/read-all', [NotificationApiController::class, 'readAll'])
+        ->name('notifications.readAll');
+    Route::post('/notifications/{notification}/read', [NotificationApiController::class, 'read'])
+        ->name('notifications.read');
 
     Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])

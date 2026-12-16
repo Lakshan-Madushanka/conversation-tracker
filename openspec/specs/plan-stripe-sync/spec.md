@@ -127,12 +127,12 @@ After a price change is saved, moving subscribers SHALL run as a background job 
 
 ### Requirement: Exhausted sync failures are visible and recoverable
 
-When automatic retries are exhausted, the plan SHALL be marked failed with the number of subscribers still unmoved, admins SHALL be notified, and automatic attempts SHALL stop. The plan card SHALL offer a manual Retry sync control whenever subscribers remain on an old price, whether the move is pending or failed; choosing it SHALL re-queue the move even while the seven-day edit lock is active. A periodic sweep SHALL re-queue pending moves that have not failed, recovering lost dispatches.
+When automatic retries are exhausted, the plan SHALL be marked failed with the remaining subscriber count, admins SHALL be notified by email and as a dismissible in-app error alert, and automatic attempts SHALL stop. The plan card SHALL offer a manual Retry sync control whenever subscribers remain on an old price; choosing it SHALL re-queue the move even while the seven-day edit lock is active. A periodic sweep SHALL re-queue pending moves that have not failed.
 
 #### Scenario: Retries exhausted marks the plan failed
 
 - **WHEN** a subscriber cannot be moved after all automatic attempts
-- **THEN** the plan is marked failed with the remaining count, admins receive a notification and the plan card shows the failure with a Retry sync button
+- **THEN** the plan is marked failed with the remaining count, admins receive the failure email and an unread error alert in the app, and the plan card shows the failure with a Retry sync button
 
 #### Scenario: Admin re-queues a failed move
 

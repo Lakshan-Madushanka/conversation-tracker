@@ -10,6 +10,8 @@ The scheduled tasks below are registered in `routes/console.php`. They only run 
 
 Queued work also needs a queue worker. Plan price changes move subscribers through the database queue, so keep `php artisan queue:work` running alongside the scheduler; without both the move stays pending and the Plans screen shows the remaining subscribers. Locally, run the worker in its own terminal. Failed moves retry with backoff and then wait for an admin's **Retry sync** on the Plans screen.
 
+Billing notifications join that queued work: each one is pushed after the transaction it describes commits, so a stalled worker delays the email and the inbox row together and never shows a change that did not happen. The two notices that must not wait — the day-5 trial warning from `billing:notify-trials-ending` and the admin plan-price-sync failure alert — are sent during the run that produces them.
+
 On a server, add one cron entry that runs every minute:
 
 ```bash
@@ -96,7 +98,7 @@ This command is the app's scheduled wrapper around the Spatie backup package. Th
 
 ### `billing:notify-trials-ending`
 
-Sends the day-5 "trial ending soon" notice. Scheduled daily at 09:00.
+Sends the day-5 "trial ending soon" notice — by email and as an inbox notice — during the run rather than on the queue. Scheduled daily at 09:00.
 
 ```bash
 php artisan billing:notify-trials-ending

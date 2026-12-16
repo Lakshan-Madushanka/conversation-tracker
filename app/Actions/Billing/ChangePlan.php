@@ -7,8 +7,11 @@ namespace App\Actions\Billing;
 use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
+use App\Enums\BillingEvent;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Notifications\BillingNotice;
+use App\Support\BillingPeriod;
 use App\Support\StripeBilling;
 use Illuminate\Validation\ValidationException;
 use Laravel\Cashier\Subscription;
@@ -80,6 +83,12 @@ final readonly class ChangePlan
                 newValues: ['plan' => $plan->slug, 'prorated' => true],
             );
 
+            $user->notify(new BillingNotice(
+                event: BillingEvent::PlanUpgraded,
+                planName: $plan->name,
+                previousPlanName: $current->name,
+            ));
+
             return;
         }
 
@@ -93,5 +102,12 @@ final readonly class ChangePlan
             oldValues: ['plan' => $current->slug],
             newValues: ['pending_plan' => $plan->slug],
         );
+
+        $user->notify(new BillingNotice(
+            event: BillingEvent::PlanDowngradeScheduled,
+            renewsAt: BillingPeriod::endsAt($user),
+            planName: $plan->name,
+            previousPlanName: $current->name,
+        ));
     }
 }

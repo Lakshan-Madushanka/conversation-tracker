@@ -3,6 +3,8 @@ import { provide, ref } from 'vue';
 import AppBottomNav from '@/components/AppBottomNav.vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
+import NotificationAlerts from '@/components/NotificationAlerts.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { Toaster } from '@/components/ui/sonner';
@@ -50,6 +52,7 @@ const { collapsed: sidebarCollapsed } = useSidebar();
                 >
                     <AppLogo compact />
                     <div class="flex min-w-0 items-center gap-1">
+                        <NotificationBell />
                         <UserMenu />
                         <ThemeToggle />
                     </div>
@@ -66,6 +69,8 @@ const { collapsed: sidebarCollapsed } = useSidebar();
                         'max-w-5xl px-4 md:px-8': !sidebarCollapsed,
                     }"
                 >
+                    <NotificationAlerts />
+
                     <slot />
                 </main>
 

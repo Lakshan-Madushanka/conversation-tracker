@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import {
+    mobilePrimaryNav,
     useActiveHref,
     useMobileMoreNav,
     useMobileMoreNavSections,
@@ -43,6 +44,21 @@ function labelsFor(
 
 function navFor(user: { role: string } | null): string[] {
     return labelsFor(useSettingsNav, user);
+}
+
+/** Same reach as labelsFor, returning the resolved hrefs instead of the labels. */
+function hrefsFor(
+    useNav: () => { value: NavItem[] },
+    user: { role: string } | null,
+): string[] {
+    inertia.user = user;
+
+    const wrapper = mount({
+        setup: () => ({ items: useNav() }),
+        template: '<div />',
+    });
+
+    return (wrapper.vm.items as NavItem[]).map((item) => item.href);
 }
 
 /** Runs a sectioned nav composable inside a mounted setup and returns sections. */
@@ -258,5 +274,47 @@ describe('the Plans link while nothing is on sale', () => {
         expect(labelsFor(useSidebarNav, { role: 'learner' })).toContain(
             'Plans',
         );
+    });
+});
+
+describe('the Notifications link', () => {
+    it('reaches the inbox from the sidebar just before Settings', () => {
+        const labels = labelsFor(useSidebarNav, { role: 'learner' });
+        const hrefs = hrefsFor(useSidebarNav, { role: 'learner' });
+
+        expect(labels.indexOf('Notifications')).toBe(
+            labels.indexOf('Settings') - 1,
+        );
+        expect(hrefs[labels.indexOf('Notifications')]).toBe('/notifications');
+    });
+
+    it('reaches the inbox from the mobile More sheet as well', () => {
+        const labels = labelsFor(useMobileMoreNav, { role: 'learner' });
+        const hrefs = hrefsFor(useMobileMoreNav, { role: 'learner' });
+
+        expect(labels.indexOf('Notifications')).toBe(
+            labels.indexOf('Settings') - 1,
+        );
+        expect(hrefs[labels.indexOf('Notifications')]).toBe('/notifications');
+    });
+
+    it('stays off the mobile bottom bar, which keeps its four destinations', () => {
+        expect(mobilePrimaryNav.map((item) => item.label)).toEqual([
+            'Home',
+            'New session',
+            'Review',
+            'Library',
+        ]);
+    });
+
+    it('is the highlighted destination while the inbox is open, filtered or not', () => {
+        const hrefs = hrefsFor(useSidebarNav, { role: 'learner' });
+
+        expect(activeFor(hrefs, '/notifications')).toBe('/notifications');
+        expect(activeFor(hrefs, '/notifications?variant=error')).toBe(
+            '/notifications',
+        );
+        // The neighbouring entries keep their own highlight.
+        expect(activeFor(hrefs, '/settings')).toBe('/settings');
     });
 });

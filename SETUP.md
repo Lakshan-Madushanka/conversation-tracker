@@ -4,6 +4,8 @@ This file documents the external services the app needs credentials for. It curr
 
 `.env.example` lists every variable with a short note; this file explains how to obtain the values. Google sign-in, outgoing mail and S3 backups also read credentials from `.env`; they are optional for local work and are described inline there.
 
+For the app's custom Artisan commands and scheduled tasks (what runs when, and how to run it by hand), see [OPERATIONS.md](OPERATIONS.md).
+
 ## Services at a glance
 
 | Service              | Used for                                        | Environment variables                                                                                                   |

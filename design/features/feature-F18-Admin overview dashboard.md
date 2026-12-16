@@ -8,13 +8,14 @@ The dashboard **only summarises and links**. Every figure comes from a query an 
 
 The line this feature never crosses is the same one [F16](feature-Admin%20account%20management.md) draws. The dashboard reads identity, status, billing, subscription and audit metadata only. It never reads, counts or renders another learner's sessions, notebooks, collections, reviews or progress, and it does not use the usage-spike list.
 
-**Status:** planned — the design is agreed; implementation follows once this specification is reviewed. No behaviour described here is built yet.
+**Status:** shipped — implemented and verified by the backend and frontend test suites, static analysis and the production build. A live browser sign-off on phone and desktop remains a visual check; no behaviour described here is pending.
 
 **Relationship to other features:** it builds on the admin gate and account list from [F16](feature-Admin%20account%20management.md) and the finance, subscribers and audit screens from [F17](feature-F17-Premium.md). It moves the account list from `/admin` to `/admin/accounts` without changing its route name or behaviour, and groups the admin links in navigation. It adds no tables, roles or packages.
 
 ### Decisions
 
 - **The overview is the `/admin` landing page.** The account list moves to `/admin/accounts` and keeps its route name (`admin.accounts.index`), so existing links and actions are unaffected. There is no redirect alias for old `/admin?page=…` bookmarks: `/admin` still exists and now opens the overview, ignoring the old list query.
+- **Admins land on `/admin`.** After any sign-in, an admin lands on the overview, and opening Home or a guest screen as an admin also sends them to `/admin`. A safe remembered address still wins, so a guest sent to sign in from a deeper screen returns there. Learners keep Home as their landing page.
 - **One window everywhere: Last 30 days.** Finance pulse, subscriber counts and every attention link use the directory's own Last 30 days window (`SubscriberPeriod::Last30`), so the dashboard and the filtered screens it opens always agree. Finance totals come from the nightly statement, exactly as on the Finance screen; the dashboard does not invent live figures or add up raw ledgers separately.
 - **Gated and audited like the money screens.** Opening the overview asks the same finance-view policy as the other finance reports, not only the admin middleware, and writes one `finance.report.viewed` audit row with report `admin_dashboard` and window `last30`. No new audit action case is added. A refused request writes nothing, and nothing else on the read path writes.
 - **Recent activity shows changes, not views.** The activity feed excludes read-only report-view events (`FinanceReportViewed`, `FinanceSubscribersViewed`), so the dashboard's own view rows — and those from opening Finance or Subscribers — cannot crowd out real changes. The full trail in the Audit log still contains every view.
@@ -36,7 +37,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
 
 - The `admin` middleware alias, account-list route, `AdminAccounts` query and `AdminAccountResource` from [F16](feature-Admin%20account%20management.md).
 - Finance figures and subscription measures from `FinanceOverview`, and the negative-margin computation from `FinanceRisk`, as used by the finance screens in [F17](feature-F17-Premium.md).
-- Subscriber headcounts and net-negative counting from `SubscribersOverview` and the directory's own status predicates in `AdminSubscribers`.
+- Subscriber headcounts and net-negative counting from the directory's own status predicates and filter query in `AdminSubscribers`.
 - The live credit balance from `CreditHealth`, and the audit trail listing plus resource from the audit viewer.
 - The `FinanceReportViewed` audit action and the transaction policy that guards finance reports.
 - `SubscriberPeriod::Last30` for the shared window.
@@ -77,7 +78,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
     - **Outstanding credits** → Credit health `?days=30`.
 11. An alert row appears only when its count is above zero and shows that count. When all four counts are zero the card shows an all-clear state instead of empty rows; the outstanding-credits row stays visible.
 12. Each alert's count equals the number of matching rows on the screen its link opens, for the same window and filters.
-13. The net-negative count covers every account with subscription or trial history for the last 30 days, not only current subscribers, and its link carries the filters that reproduce that population.
+13. The net-negative count covers every eligible account (active or ended) the directory's `status=all&period=last30&net_negative=1` filters list: a subscription or trial that started in the last 30 days whose linked income minus refunds and disputes is below zero in that window. The overview counts it through the same directory query so the alert and its rows cannot drift apart.
 14. The negative-margin count matches the risk list for 30 days: accounts that paid something and whose attributed AI cost exceeds that revenue, excluding trial acquisition cost as [F17](feature-F17-Premium.md) defines.
 15. The outstanding credit balance is the live sum of spendable, unexpired grants across all accounts, formatted in credits, and is presented as information rather than an alarm.
 
@@ -179,11 +180,11 @@ These are ordered, reviewable stages. Tests are acceptance requirements and are 
 
 ## Related document updates
 
-| Document | Required coordination |
-| --- | --- |
-| [spec.md](../spec.md) | Add **Admin · Overview** to Key Screens and record the overview, route move, navigation group and metadata boundary under Decisions Made. |
-| [features.md](../features.md) | Add F18 to the summary and an F18 section; point F16's navigation wording at the Admin group. |
+| Document                                                            | Required coordination                                                                                                                           |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [spec.md](../spec.md)                                               | Add **Admin · Overview** to Key Screens and record the overview, route move, navigation group and metadata boundary under Decisions Made.       |
+| [features.md](../features.md)                                       | Add F18 to the summary and an F18 section; point F16's navigation wording at the Admin group.                                                   |
 | [Admin account management](feature-Admin%20account%20management.md) | Note that `/admin` now lands on the overview and the account list lives at `/admin/accounts`; keep the gate, actions and audit rules unchanged. |
-| [Premium mode](feature-F17-Premium.md) | Name the existing finance screen **Finance dashboard** so it is not confused with the overview, and cross-link this specification. |
+| [Premium mode](feature-F17-Premium.md)                              | Name the existing finance screen **Finance dashboard** so it is not confused with the overview, and cross-link this specification.              |
 
 Existing quality reports remain historical evidence and are not rewritten.

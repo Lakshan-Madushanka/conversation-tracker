@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import {
     CheckIcon,
@@ -9,6 +9,16 @@ import {
 } from '@lucide/vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,9 +71,14 @@ const changeForm = useForm({ plan: '' });
 
 const cancelForm = useForm({});
 const resumeForm = useForm({});
+const pendingSubscriptionAction = ref<'cancel' | 'resume' | null>(null);
+const pendingPlanChange = ref<BillingPlan | null>(null);
 
 const currentPlanIndex = computed(() =>
     props.plans.findIndex((plan) => plan.current),
+);
+const currentPlan = computed(
+    () => props.plans.find((plan) => plan.current) ?? null,
 );
 
 const subscribed = computed(() => props.subscription.subscribed);
@@ -72,9 +87,7 @@ const onGracePeriod = computed(() => props.subscription.on_grace_period);
 
 const currentPlanLabel = computed(
     () =>
-        props.plans.find((plan) => plan.current)?.name ??
-        props.subscription.current_plan ??
-        'Premium',
+        currentPlan.value?.name ?? props.subscription.current_plan ?? 'Premium',
 );
 
 const scheduledPlanLabel = computed(
@@ -107,9 +120,49 @@ function subscribe(plan: BillingPlan): void {
     checkoutForm.post(startCheckout.url(), { preserveScroll: true });
 }
 
-function moveTo(plan: BillingPlan): void {
+function requestPlanChange(plan: BillingPlan): void {
+    pendingPlanChange.value = plan;
+}
+
+function confirmPlanChange(): void {
+    const plan = pendingPlanChange.value;
+
+    if (plan === null) {
+        return;
+    }
+
+    pendingPlanChange.value = null;
     changeForm.plan = plan.value;
     changeForm.post(changePlan.url(), { preserveScroll: true });
+}
+
+function confirmSubscriptionAction(): void {
+    const action = pendingSubscriptionAction.value;
+
+    if (action === null) {
+        return;
+    }
+
+    pendingSubscriptionAction.value = null;
+
+    if (action === 'cancel') {
+        cancel();
+        return;
+    }
+
+    resume();
+}
+
+function closeSubscriptionConfirmation(open: boolean): void {
+    if (!open) {
+        pendingSubscriptionAction.value = null;
+    }
+}
+
+function closePlanChangeConfirmation(open: boolean): void {
+    if (!open) {
+        pendingPlanChange.value = null;
+    }
 }
 
 function cancel(): void {
@@ -165,7 +218,12 @@ const anyError = computed(() => {
             description="Practice more than notes. Review what you learn, track your progress, and get ready for guided conversation practice."
         />
 
-        <Alert v-if="checkoutStatus === 'success'" role="status" class="mb-4">
+        <Alert
+            v-if="checkoutStatus === 'success'"
+            variant="success"
+            role="status"
+            class="mb-4"
+        >
             <CheckIcon aria-hidden="true" />
             <AlertTitle>Checkout completed</AlertTitle>
             <AlertDescription>
@@ -188,13 +246,16 @@ const anyError = computed(() => {
             </AlertDescription>
         </Alert>
 
-        <p
+        <Alert
             v-if="flash.success"
+            variant="success"
             role="status"
-            class="mb-4 rounded-lg bg-muted px-3 py-2 text-sm break-words"
+            class="mb-4"
         >
-            {{ flash.success }}
-        </p>
+            <CheckIcon aria-hidden="true" />
+            <AlertTitle>Success</AlertTitle>
+            <AlertDescription>{{ flash.success }}</AlertDescription>
+        </Alert>
 
         <Alert v-if="flash.locked" class="mb-4">
             <TriangleAlertIcon aria-hidden="true" />
@@ -234,7 +295,9 @@ const anyError = computed(() => {
         </Card>
 
         <!-- Where the learner stands today -->
-        <Card class="mb-4">
+        <Card
+            class="mb-4 border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card"
+        >
             <CardHeader>
                 <CardTitle class="flex flex-wrap items-center gap-2 text-base">
                     <SparklesIcon class="size-4" aria-hidden="true" />
@@ -243,7 +306,7 @@ const anyError = computed(() => {
                     <Badge v-else variant="outline">Free</Badge>
                 </CardTitle>
                 <CardDescription v-if="subscribed && !onTrial">
-                    You are on {{ currentPlanLabel }}.
+                    Your Premium subscription is active.
                     <template v-if="scheduledPlanLabel">
                         At renewal your plan changes to
                         {{ scheduledPlanLabel }}.
@@ -265,32 +328,76 @@ const anyError = computed(() => {
 
             <CardContent
                 v-if="subscribed && !onTrial"
-                class="flex items-start flex-col flex-wrap gap-2"
+                class="flex flex-col items-start gap-3"
             >
-                <Button
-                    v-if="onGracePeriod"
-                    :disabled="resumeForm.processing"
-                    @click="resume"
+                <div
+                    role="group"
+                    aria-label="Current plan details"
+                    class="flex w-full flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-4 sm:flex-row sm:items-center dark:bg-emerald-950/30"
                 >
-                    Keep my subscription
-                </Button>
-                <Button
-                    v-else
-                    variant="outline"
-                    :disabled="cancelForm.processing"
-                    @click="cancel"
-                >
-                    Cancel at period end
-                </Button>
+                    <div class="space-y-1">
+                        <p
+                            class="text-xs font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300"
+                        >
+                            Current plan
+                        </p>
+                        <p class="text-xl font-semibold text-foreground">
+                            {{ currentPlanLabel }}
+                        </p>
+                        <p
+                            v-if="scheduledPlanLabel"
+                            class="text-sm text-muted-foreground"
+                        >
+                            Changes to {{ scheduledPlanLabel }} at renewal
+                        </p>
+                    </div>
+                    <div v-if="currentPlan" class="sm:text-right">
+                        <p class="text-lg font-semibold text-foreground">
+                            {{ currentPlan.price }}
+                            <span
+                                class="text-sm font-normal text-muted-foreground"
+                            >
+                                / month
+                            </span>
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ currentPlan.credits.toLocaleString() }} credits
+                            per month
+                        </p>
+                    </div>
+                </div>
 
-                <p v-if="onGracePeriod" class="text-sm text-muted-foreground">
-                    Access continues until {{ longDate(subscription.ends_at) }}
-                    and then ends, with no refund.
-                </p>
-                <p v-else class="text-sm text-muted-foreground">
-                    Cancelling keeps access until the period ends, with no
-                    refund.
-                </p>
+                <div class="flex flex-col items-start gap-2">
+                    <Button
+                        v-if="onGracePeriod"
+                        class="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+                        :disabled="resumeForm.processing"
+                        @click="pendingSubscriptionAction = 'resume'"
+                    >
+                        Keep my subscription
+                    </Button>
+                    <Button
+                        v-else
+                        variant="destructive"
+                        :disabled="cancelForm.processing"
+                        @click="pendingSubscriptionAction = 'cancel'"
+                    >
+                        Cancel at period end
+                    </Button>
+
+                    <p
+                        v-if="onGracePeriod"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Access continues until
+                        {{ longDate(subscription.ends_at) }} and then ends, with
+                        no refund.
+                    </p>
+                    <p v-else class="text-sm text-muted-foreground">
+                        Cancelling keeps access until the period ends, with no
+                        refund.
+                    </p>
+                </div>
             </CardContent>
         </Card>
 
@@ -334,7 +441,11 @@ const anyError = computed(() => {
                         {{ trialForm.errors.accepted }}
                     </p>
 
-                    <Button type="submit" :disabled="trialForm.processing">
+                    <Button
+                        type="submit"
+                        class="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+                        :disabled="trialForm.processing"
+                    >
                         Start the free trial
                     </Button>
                 </form>
@@ -465,10 +576,15 @@ const anyError = computed(() => {
                                 :variant="
                                     isUpgrade(plan) ? 'default' : 'outline'
                                 "
+                                :class="
+                                    !isUpgrade(plan)
+                                        ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
+                                        : undefined
+                                "
                                 :disabled="
                                     !plan.configured || changeForm.processing
                                 "
-                                @click="moveTo(plan)"
+                                @click="requestPlanChange(plan)"
                             >
                                 {{
                                     isUpgrade(plan)
@@ -555,5 +671,116 @@ const anyError = computed(() => {
                 Read the Premium agreement </Link
             >.
         </p>
+
+        <AlertDialog
+            :open="pendingSubscriptionAction !== null"
+            @update:open="closeSubscriptionConfirmation"
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {{
+                            pendingSubscriptionAction === 'cancel'
+                                ? 'Cancel your subscription?'
+                                : 'Resume your subscription?'
+                        }}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        <template v-if="pendingSubscriptionAction === 'cancel'">
+                            Premium access continues through the paid period,
+                            but there is no refund. Any scheduled plan change
+                            will also be removed.
+                        </template>
+                        <template v-else>
+                            Your subscription will renew when the current paid
+                            period ends. This removes the cancellation.
+                        </template>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>
+                        {{
+                            pendingSubscriptionAction === 'cancel'
+                                ? 'Keep my subscription'
+                                : 'Leave it cancelled'
+                        }}
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        :variant="
+                            pendingSubscriptionAction === 'cancel'
+                                ? 'destructive'
+                                : 'default'
+                        "
+                        :class="
+                            pendingSubscriptionAction === 'resume'
+                                ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600'
+                                : undefined
+                        "
+                        @click="confirmSubscriptionAction"
+                    >
+                        {{
+                            pendingSubscriptionAction === 'cancel'
+                                ? 'Cancel subscription'
+                                : 'Resume subscription'
+                        }}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog
+            :open="pendingPlanChange !== null"
+            @update:open="closePlanChangeConfirmation"
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {{
+                            pendingPlanChange && isUpgrade(pendingPlanChange)
+                                ? `Upgrade to ${pendingPlanChange.name}?`
+                                : `Change to ${pendingPlanChange?.name ?? 'this plan'}?`
+                        }}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        <template
+                            v-if="
+                                pendingPlanChange &&
+                                isUpgrade(pendingPlanChange)
+                            "
+                        >
+                            Your plan changes immediately. Stripe will apply a
+                            prorated charge for the remaining billing period.
+                        </template>
+                        <template v-else-if="pendingPlanChange">
+                            Your current plan stays active until renewal, then
+                            changes to {{ pendingPlanChange.name }} at
+                            {{ pendingPlanChange.price }} per month.
+                        </template>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Keep current plan</AlertDialogCancel>
+                    <AlertDialogAction
+                        :variant="
+                            pendingPlanChange && isUpgrade(pendingPlanChange)
+                                ? 'default'
+                                : 'outline'
+                        "
+                        :class="
+                            pendingPlanChange && !isUpgrade(pendingPlanChange)
+                                ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
+                                : undefined
+                        "
+                        @click="confirmPlanChange"
+                    >
+                        {{
+                            pendingPlanChange && isUpgrade(pendingPlanChange)
+                                ? 'Upgrade now'
+                                : 'Schedule change'
+                        }}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
 </template>

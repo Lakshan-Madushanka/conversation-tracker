@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { MoonIcon, SunIcon } from '@lucide/vue';
+import { toast } from 'vue-sonner';
 import SpeechUnavailableNote from '@/components/SpeechUnavailableNote.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,7 +28,9 @@ import { useVoicePreference } from '@/composables/useVoicePreference';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { avatarAssetFor, avatarStyles } from '@/lib/avatar/asset';
+import { browserTimezone } from '@/lib/library-filters';
 import { SPEECH_RATES, speechRateLabel } from '@/lib/speech/rates';
+import { update as updateReminder } from '@/routes/settings/reminders';
 
 defineOptions({ layout: [AppLayout, SettingsLayout] });
 
@@ -68,9 +71,163 @@ const chosenVoiceId = computed({
     set: (value: string) => setVoice(value === '' ? null : value),
 });
 
-const reminderEnabled = ref(false);
-const reminderTime = ref('08:00');
 const level = ref('b1');
+
+interface ReminderPreferencePayload {
+    enabled: boolean;
+    time: string;
+    days: number[];
+}
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const reminderWeekdays = [
+    { value: 1, short: 'Mon', name: 'Monday' },
+    { value: 2, short: 'Tue', name: 'Tuesday' },
+    { value: 3, short: 'Wed', name: 'Wednesday' },
+    { value: 4, short: 'Thu', name: 'Thursday' },
+    { value: 5, short: 'Fri', name: 'Friday' },
+    { value: 6, short: 'Sat', name: 'Saturday' },
+    { value: 7, short: 'Sun', name: 'Sunday' },
+] as const;
+
+function cloneReminder(
+    value: ReminderPreferencePayload,
+): ReminderPreferencePayload {
+    return {
+        enabled: value.enabled,
+        time: value.time,
+        days: [...value.days],
+    };
+}
+
+function normaliseReminder(payload: unknown): ReminderPreferencePayload | null {
+    if (!payload || typeof payload !== 'object') {
+        return null;
+    }
+
+    const candidate = payload as Partial<ReminderPreferencePayload>;
+    const time =
+        typeof candidate.time === 'string' && TIME_PATTERN.test(candidate.time)
+            ? candidate.time
+            : '08:00';
+    const days = Array.isArray(candidate.days)
+        ? [
+              ...new Set(
+                  candidate.days.filter(
+                      (day): day is number =>
+                          Number.isInteger(day) && day >= 1 && day <= 7,
+                  ),
+              ),
+          ].sort((a, b) => a - b)
+        : [...ALL_WEEKDAYS];
+
+    return {
+        enabled: candidate.enabled === true,
+        time,
+        days,
+    };
+}
+
+const reminder = ref<ReminderPreferencePayload>({
+    enabled: false,
+    time: '08:00',
+    days: [...ALL_WEEKDAYS],
+});
+const reminderSaving = ref(false);
+const reminderFeedback = ref<'saving' | 'saved' | null>(null);
+const page = usePage();
+
+watch(
+    () => (page.props as { reminder?: unknown } | undefined)?.reminder,
+    (payload) => {
+        const next = normaliseReminder(payload);
+
+        if (next) {
+            reminder.value = next;
+            reminderFeedback.value = null;
+        }
+    },
+    { immediate: true, deep: true },
+);
+
+function persistReminder(next: ReminderPreferencePayload): void {
+    const previous = cloneReminder(reminder.value);
+
+    reminder.value = cloneReminder(next);
+    reminderSaving.value = true;
+    reminderFeedback.value = 'saving';
+
+    router.patch(
+        updateReminder.url(),
+        {
+            enabled: next.enabled,
+            time: next.time,
+            days: [...next.days].sort((a, b) => a - b),
+            timezone: browserTimezone(),
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                reminderFeedback.value = 'saved';
+            },
+            onError: (errors) => {
+                reminder.value = previous;
+                reminderFeedback.value = null;
+                const detail =
+                    errors.days ??
+                    errors.time ??
+                    errors.timezone ??
+                    errors.enabled;
+
+                toast.error('We could not save your reminder settings', {
+                    description:
+                        typeof detail === 'string'
+                            ? detail
+                            : 'Try again, and your previous reminder settings still apply.',
+                });
+            },
+            onFinish: () => {
+                reminderSaving.value = false;
+            },
+        },
+    );
+}
+
+const reminderEnabledModel = computed({
+    get: () => reminder.value.enabled,
+    set: (enabled: boolean) => {
+        if (enabled === reminder.value.enabled) {
+            return;
+        }
+
+        persistReminder({ ...cloneReminder(reminder.value), enabled });
+    },
+});
+
+function setReminderTime(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+
+    if (!TIME_PATTERN.test(value) || value === reminder.value.time) {
+        return;
+    }
+
+    persistReminder({ ...cloneReminder(reminder.value), time: value });
+}
+
+function toggleReminderDay(day: number): void {
+    if (!reminder.value.enabled || reminderSaving.value) {
+        return;
+    }
+
+    const selected = reminder.value.days.includes(day);
+    const days = selected
+        ? reminder.value.days.filter((value) => value !== day)
+        : [...reminder.value.days, day].sort((a, b) => a - b);
+
+    persistReminder({ ...cloneReminder(reminder.value), days });
+}
 </script>
 
 <template>
@@ -251,7 +408,7 @@ const level = ref('b1');
             </CardContent>
         </Card>
 
-        <!-- Daily reminder (placeholder) -->
+        <!-- Daily reminder -->
         <Card>
             <CardHeader>
                 <CardTitle class="text-base">Daily reminder</CardTitle>
@@ -262,26 +419,77 @@ const level = ref('b1');
             <CardContent class="space-y-4">
                 <div class="flex items-center justify-between gap-4">
                     <span class="text-sm">Remind me to review</span>
-                    <Switch
-                        v-model:model-value="reminderEnabled"
-                        aria-label="Remind me to review"
-                    />
+                    <div class="flex items-center gap-3">
+                        <span
+                            v-if="reminderFeedback"
+                            role="status"
+                            aria-live="polite"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{
+                                reminderFeedback === 'saving'
+                                    ? 'Saving…'
+                                    : 'Saved'
+                            }}
+                        </span>
+                        <Switch
+                            v-model:model-value="reminderEnabledModel"
+                            aria-label="Remind me to review"
+                            :disabled="reminderSaving"
+                        />
+                    </div>
                 </div>
 
+                <p class="text-xs text-muted-foreground">
+                    Reminders pause while Review is locked and resume when your
+                    Premium access is active.
+                </p>
+
                 <div
-                    class="flex items-center justify-between gap-4"
-                    :class="
-                        !reminderEnabled && 'pointer-events-none opacity-60'
-                    "
+                    class="space-y-4"
+                    :class="!reminder.enabled && 'opacity-60'"
                 >
-                    <label for="reminder-time" class="text-sm">Time</label>
-                    <input
-                        id="reminder-time"
-                        v-model="reminderTime"
-                        type="time"
-                        :disabled="!reminderEnabled"
-                        class="h-8 rounded-lg border border-input bg-transparent px-2.5 text-base md:text-sm"
-                    />
+                    <div class="flex items-center justify-between gap-4">
+                        <label for="reminder-time" class="text-sm">Time</label>
+                        <input
+                            id="reminder-time"
+                            :value="reminder.time"
+                            type="time"
+                            :disabled="!reminder.enabled || reminderSaving"
+                            aria-label="Reminder time"
+                            class="h-8 rounded-lg border border-input bg-transparent px-2.5 text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed md:text-sm dark:bg-input/30"
+                            @change="setReminderTime"
+                        />
+                    </div>
+
+                    <div class="space-y-2">
+                        <p id="reminder-days-label" class="text-sm">Days</p>
+                        <div
+                            role="group"
+                            aria-labelledby="reminder-days-label"
+                            class="flex flex-wrap gap-2"
+                        >
+                            <Button
+                                v-for="day in reminderWeekdays"
+                                :key="day.value"
+                                type="button"
+                                size="sm"
+                                :variant="
+                                    reminder.days.includes(day.value)
+                                        ? 'default'
+                                        : 'outline'
+                                "
+                                :aria-label="day.name"
+                                :aria-pressed="
+                                    reminder.days.includes(day.value)
+                                "
+                                :disabled="!reminder.enabled || reminderSaving"
+                                @click="toggleReminderDay(day.value)"
+                            >
+                                {{ day.short }}
+                            </Button>
+                        </div>
+                    </div>
                 </div>
             </CardContent>
         </Card>

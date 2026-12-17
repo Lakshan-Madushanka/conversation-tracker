@@ -49,6 +49,7 @@ use App\Http\Controllers\PlansController;
 use App\Http\Controllers\PracticeSessionController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReadAloudPreferenceController;
+use App\Http\Controllers\ReminderPreferenceController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
 use App\Http\Controllers\SecurityController;
@@ -405,6 +406,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('settings.readAloud.update');
     Route::patch('/settings/avatar', [AvatarPreferenceController::class, 'update'])
         ->name('settings.avatar.update');
+    Route::patch('/settings/reminders', [ReminderPreferenceController::class, 'update'])
+        ->name('settings.reminders.update');
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
     // The learner's own billing and credit history: the balance they hold,

@@ -140,7 +140,7 @@ onBeforeUnmount(clearTimer);
                 autocomplete="off"
                 spellcheck="false"
                 :placeholder="label"
-                class="h-11 pr-10 pl-9"
+                class="h-11 pr-10 pl-9 [&::-ms-clear]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                 :aria-describedby="
                     hint === '' ? undefined : 'collection-search-hint'
                 "

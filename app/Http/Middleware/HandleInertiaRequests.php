@@ -88,6 +88,7 @@ class HandleInertiaRequests extends Middleware
             // catalogue stays reachable. A guest never sees either query.
             'premium' => [
                 'offered' => $user === null ? true : $this->plans->offered(),
+                'active' => $user === null ? false : $user->hasPremiumAccess(),
             ],
             // The retry window a 429 flashed before sending the learner back
             // to the screen they were using. Null outside a throttled answer.

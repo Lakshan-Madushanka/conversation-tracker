@@ -66,8 +66,8 @@ export function editorEntryId(
 }
 
 /**
- * Scroll an element into view, focus it and mark it briefly. A retry gives a
- * card that has just been expanded time to reach the page. The callback says
+ * Scroll an element into view, focus it and keep it highlighted. A retry gives
+ * a card that has just been expanded time to reach the page. The callback says
  * whether the item was found, so the page can explain a calm change instead.
  */
 export function revealSearchTarget(
@@ -109,8 +109,6 @@ function highlight(element: HTMLElement): void {
     }
 
     element.focus({ preventScroll: true });
-
-    window.setTimeout(() => element.classList.remove('search-target'), 2400);
 }
 
 function fieldFrom(value: string | null): SearchTarget['field'] {

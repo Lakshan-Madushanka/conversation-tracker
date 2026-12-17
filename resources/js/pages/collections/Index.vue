@@ -7,7 +7,7 @@ import {
     ref,
     watch,
 } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { InfoIcon, TriangleAlertIcon } from '@lucide/vue';
 import CollectionFilterBar from '@/components/CollectionFilterBar.vue';
 import CollectionItemPanel from '@/components/CollectionItemPanel.vue';
@@ -64,6 +64,7 @@ import {
     index as collectionsIndex,
     selection as collectionsSelection,
 } from '@/routes/collections';
+import { index as plansIndex } from '@/routes/plans';
 import type {
     AddReviewOutcome,
     AddedReviewAnswer,
@@ -79,6 +80,8 @@ import type {
 defineOptions({ layout: AppLayout });
 
 const props = defineProps<CollectionPage>();
+const page = usePage();
+const isPremium = computed(() => page.props.premium?.active !== false);
 
 const {
     tab,
@@ -605,6 +608,12 @@ function finishAdd(outcome: AddReviewOutcome): boolean {
 
 /** One item put into a review without leaving the list. */
 async function addItem(item: CollectionOpenedItem): Promise<void> {
+    if (!isPremium.value) {
+        router.visit(plansIndex.url());
+
+        return;
+    }
+
     if (addingKey.value !== null || bulkBusy.value) {
         return;
     }
@@ -628,6 +637,12 @@ async function addItem(item: CollectionOpenedItem): Promise<void> {
 
 /** Every chosen item of this collection, in one request. */
 async function addSelection(): Promise<void> {
+    if (!isPremium.value) {
+        router.visit(plansIndex.url());
+
+        return;
+    }
+
     if (bulkBusy.value || selectedCount.value === 0) {
         return;
     }
@@ -962,6 +977,7 @@ onBeforeUnmount(() => {
                     :selection-mode="selectionActive"
                     :selected-keys="selectedKeys"
                     :busy-key="addingKey"
+                    :review-locked="!isPremium"
                     @open="openItemPanel"
                     @load-more="loadMore"
                     @star="changeStar"
@@ -980,6 +996,7 @@ onBeforeUnmount(() => {
             :item="openItem as CollectionMistakeItem | null"
             tab="mistakes"
             :review-busy="addingKey === openItem?.key"
+            :review-locked="!isPremium"
             @close="closePanel"
             @see-session="rememberForReturn"
             @mark-saved="onMarkSaved"
@@ -991,6 +1008,7 @@ onBeforeUnmount(() => {
             :item="openItem"
             :tab="tab"
             :review-busy="addingKey === openItem?.key"
+            :review-locked="!isPremium"
             @close="closePanel"
             @see-session="rememberForReturn"
             @mark-saved="onMarkSaved"
@@ -1003,6 +1021,7 @@ onBeforeUnmount(() => {
             :busy="bulkBusy"
             :selecting-all="selectingAll"
             :notice="selectionNotice"
+            :review-locked="!isPremium"
             @cancel="endSelection"
             @select-all="selectAllMatching"
             @add="addSelection"

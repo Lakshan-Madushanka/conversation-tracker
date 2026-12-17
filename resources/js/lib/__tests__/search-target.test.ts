@@ -104,7 +104,7 @@ describe('showing a search target', () => {
 
         vi.advanceTimersByTime(2500);
 
-        expect(element.classList.contains('search-target')).toBe(false);
+        expect(element.classList.contains('search-target')).toBe(true);
     });
 
     it('says calmly when the item is no longer there', async () => {

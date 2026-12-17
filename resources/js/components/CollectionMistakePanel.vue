@@ -39,8 +39,10 @@ const props = withDefaults(
         tab?: CollectionTabKey;
         /** True while this mistake's add request is on its way. */
         reviewBusy?: boolean;
+        /** True when adding to custom reviews requires Premium. */
+        reviewLocked?: boolean;
     }>(),
-    { tab: 'mistakes', reviewBusy: false },
+    { tab: 'mistakes', reviewBusy: false, reviewLocked: false },
 );
 
 const emit = defineEmits<{
@@ -432,6 +434,7 @@ function seeOriginal(event: MouseEvent): void {
                             :name="markItemName(props.item)"
                             :added="props.item.in_review === true"
                             :busy="props.reviewBusy"
+                            :locked="props.reviewLocked"
                             @add="emit('add', props.item)"
                         />
                     </div>

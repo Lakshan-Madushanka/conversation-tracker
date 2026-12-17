@@ -33,6 +33,7 @@ declare module '@inertiajs/core' {
             /** Whether any subscription plan is on sale. */
             premium: {
                 offered: boolean;
+                active: boolean;
             };
             read_aloud: {
                 voice_id: string | null;

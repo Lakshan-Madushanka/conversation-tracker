@@ -5,7 +5,6 @@ import {
     clearCollectionSearch,
     collectionFiltersToQuery,
     copyCollectionFilters,
-    defaultCollectionFilters,
     normalizeCollectionFilters,
     withCollectionSearch,
     withCollectionSort,
@@ -308,9 +307,10 @@ export function useCollection(initial: CollectionPage) {
     }
 
     /**
-     * Ask for another tab. A new tab starts with its own quiet defaults: no
-     * search and no filters. The address changes with a push, so the Back
-     * button returns to the previous tab.
+     * Ask for another tab while keeping the applied search and filters.
+     * Incompatible choices (such as attention on grammar notes) are normalized
+     * for the new tab. The address changes with a push, so the Back button
+     * returns to the previous tab.
      */
     function setTab(next: CollectionTabKey): void {
         if (next === tab.value) {
@@ -318,10 +318,10 @@ export function useCollection(initial: CollectionPage) {
         }
 
         const run = ++generation;
-        const defaults = defaultCollectionFilters(next);
+        const nextFilters = normalizeCollectionFilters(filters.value, next);
 
         tab.value = next;
-        filters.value = defaults;
+        filters.value = nextFilters;
         topicOptions.value = [];
         notebookOptions.value = [];
         items.value = [];
@@ -338,7 +338,7 @@ export function useCollection(initial: CollectionPage) {
         filterError.value = false;
 
         router.get(
-            collectionUrl(next, null, defaults, currentReview()),
+            collectionUrl(next, null, nextFilters, currentReview()),
             {},
             {
                 preserveState: true,

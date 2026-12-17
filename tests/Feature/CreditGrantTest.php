@@ -120,6 +120,45 @@ it('grants the period credits and expires the old allowance when an invoice is p
         ->and($old->refresh()->expires_at->lessThanOrEqualTo(now()))->toBeTrue();
 });
 
+it('grants the plan allowance when the configured invoice payment succeeds webhook arrives', function (): void {
+    $this->freezeTime();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_payment_succeeded']);
+
+    $body = json_encode(stripeEvent('evt_payment_succeeded', 'invoice.payment_succeeded', [
+        'id' => 'in_payment_succeeded',
+        'customer' => 'cus_payment_succeeded',
+        'amount_paid' => 500,
+        'currency' => 'usd',
+        'billing_reason' => 'subscription_create',
+        'lines' => ['data' => [[
+            'pricing' => [
+                'type' => 'price_details',
+                'price_details' => [
+                    'price' => 'price_starter',
+                    'product' => 'prod_starter',
+                ],
+            ],
+            'parent' => [
+                'type' => 'subscription_item_details',
+                'subscription_item_details' => ['proration' => false],
+            ],
+            'period' => [
+                'start' => now()->getTimestamp(),
+                'end' => now()->addMonth()->getTimestamp(),
+            ],
+        ]]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $grant = CreditGrant::query()->ownedBy($user->id)->sole();
+
+    expect($grant->type)->toBe(CreditGrantType::Plan)
+        ->and($grant->credits)->toBe('500.00000000')
+        ->and($grant->stripe_ref)->toBe('in_payment_succeeded');
+});
+
 it('grants the plan\'s current credits for an invoice on a superseded price', function (): void {
     $this->freezeTime();
 
@@ -206,26 +245,45 @@ it('grants a prorated upgrade difference without expiring the paid period', func
         'expires_at' => now()->addDays(20),
     ]);
 
-    $body = json_encode(stripeEvent('evt_upgrade', 'invoice.paid', [
+    $body = json_encode(stripeEvent('evt_upgrade', 'invoice.payment_succeeded', [
         'id' => 'in_upgrade',
         'customer' => 'cus_upgrade',
-        'billing_reason' => 'upgrade',
+        'billing_reason' => 'subscription_update',
         'lines' => ['data' => [
             [
-                'price' => ['id' => 'price_starter'],
-                'proration' => true,
+                'pricing' => [
+                    'type' => 'price_details',
+                    'price_details' => [
+                        'price' => 'price_starter',
+                        'product' => 'prod_starter',
+                    ],
+                ],
+                'parent' => [
+                    'type' => 'subscription_item_details',
+                    'subscription_item_details' => ['proration' => true],
+                ],
                 'period' => [
                     'start' => now()->subDays(10)->getTimestamp(),
                     'end' => now()->getTimestamp(),
                 ],
             ],
-            invoiceLine([
-                'price' => ['id' => 'price_plus'],
+            [
+                'pricing' => [
+                    'type' => 'price_details',
+                    'price_details' => [
+                        'price' => 'price_plus',
+                        'product' => 'prod_plus',
+                    ],
+                ],
+                'parent' => [
+                    'type' => 'subscription_item_details',
+                    'subscription_item_details' => ['proration' => false],
+                ],
                 'period' => [
                     'start' => now()->getTimestamp(),
                     'end' => now()->addDays(20)->getTimestamp(),
                 ],
-            ]),
+            ],
         ]],
     ]));
 

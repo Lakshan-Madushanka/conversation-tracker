@@ -11,6 +11,7 @@ use App\Enums\CreditGrantType;
 use App\Models\CreditGrant;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Support\StripeInvoiceLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +29,9 @@ use Illuminate\Support\Facades\DB;
  * fund a period twice.
  *
  * @phpstan-type InvoiceLine array{
- *     price?: array{id?: string},
+ *     price?: array{id?: string}|null,
+ *     pricing?: array{price_details?: array{price?: string}|null}|null,
+ *     parent?: array{subscription_item_details?: array{proration?: bool}|null}|null,
  *     proration?: bool,
  *     period?: array{start?: int, end?: int},
  * }
@@ -73,7 +76,7 @@ final readonly class GrantInvoiceCredits
             ? $invoice['billing_reason']
             : '';
 
-        if ($reason === 'upgrade') {
+        if (in_array($reason, ['upgrade', 'subscription_update'], true)) {
             $this->grantUpgradeDifference($user, $plan, $lines, $invoiceId, $periodEnd);
 
             return;
@@ -186,11 +189,11 @@ final readonly class GrantInvoiceCredits
     private function subscriptionPriceId(array $lines): ?string
     {
         foreach ($lines as $line) {
-            if (($line['proration'] ?? false) === true) {
+            if (StripeInvoiceLine::isProration($line)) {
                 continue;
             }
 
-            $priceId = $line['price']['id'] ?? null;
+            $priceId = StripeInvoiceLine::priceId($line);
 
             if (is_string($priceId) && $priceId !== '') {
                 return $priceId;
@@ -208,11 +211,11 @@ final readonly class GrantInvoiceCredits
     private function proratedPriceId(array $lines): ?string
     {
         foreach ($lines as $line) {
-            if (($line['proration'] ?? false) !== true) {
+            if (! StripeInvoiceLine::isProration($line)) {
                 continue;
             }
 
-            $priceId = $line['price']['id'] ?? null;
+            $priceId = StripeInvoiceLine::priceId($line);
 
             if (is_string($priceId) && $priceId !== '') {
                 return $priceId;
@@ -239,7 +242,7 @@ final readonly class GrantInvoiceCredits
             $start = (int) ($line['period']['start'] ?? 0);
             $end = (int) ($line['period']['end'] ?? 0);
 
-            if (($line['proration'] ?? false) === true) {
+            if (StripeInvoiceLine::isProration($line)) {
                 if ($start > 0 && ($prorationStart === null || $start < $prorationStart)) {
                     $prorationStart = $start;
                 }
@@ -271,7 +274,7 @@ final readonly class GrantInvoiceCredits
     private function periodEnd(User $user, array $lines): CarbonImmutable
     {
         foreach ($lines as $line) {
-            if (($line['proration'] ?? false) === true) {
+            if (StripeInvoiceLine::isProration($line)) {
                 continue;
             }
 

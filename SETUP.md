@@ -166,6 +166,8 @@ invoice.payment_failed
 invoice.upcoming
 ```
 
+`invoice.payment_succeeded` records subscription payments and grants the credits for the paid plan period. Keep it enabled for subscriber credit balances to stay current.
+
 `invoice.payment_failed` sends the payment-failure notification. `invoice.upcoming` applies a scheduled downgrade before the next invoice is finalised. Those two are handled by this app rather than by Cashier's defaults, so they must be added explicitly.
 
 Copy the endpoint's **Signing secret** (`whsec_...`) into `.env`:

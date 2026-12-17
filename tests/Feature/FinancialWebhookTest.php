@@ -56,6 +56,43 @@ it('records a subscription payment with its plan and period', function (): void 
         ->and($row->meta['period_end'])->toBe(now()->addMonth()->toDateString());
 });
 
+it('records the plan from the current Stripe invoice line price shape', function (): void {
+    $this->freezeTime();
+
+    $user = User::factory()->create(['stripe_id' => 'cus_current_line_price']);
+
+    $body = json_encode(stripeEvent('evt_current_line_price', 'invoice.payment_succeeded', [
+        'id' => 'in_current_line_price',
+        'customer' => 'cus_current_line_price',
+        'amount_paid' => 1200,
+        'currency' => 'usd',
+        'billing_reason' => 'subscription_create',
+        'lines' => ['data' => [[
+            'pricing' => [
+                'type' => 'price_details',
+                'price_details' => [
+                    'price' => 'price_plus',
+                    'product' => 'prod_plus',
+                ],
+            ],
+            'parent' => [
+                'type' => 'subscription_item_details',
+                'subscription_item_details' => ['proration' => false],
+            ],
+            'period' => [
+                'start' => now()->getTimestamp(),
+                'end' => now()->addMonth()->getTimestamp(),
+            ],
+        ]]],
+    ]));
+
+    postStripeWebhook($body, stripeSignature($body))->assertOk();
+
+    $payment = FinancialTransaction::query()->where('stripe_ref', 'in_current_line_price')->sole();
+
+    expect($payment->plan)->toBe('plus');
+});
+
 it('records the plan slug for a payment on a superseded price', function (): void {
     $this->freezeTime();
 

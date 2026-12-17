@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\AiFeature;
+use App\Models\AiModel;
+use App\Models\CreditGrant;
+use App\Models\FeatureAiSetting;
 use App\Models\PracticeQuestion;
 use App\Models\PracticeSession;
 use App\Models\Topic;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 
 describe('starting a session', function (): void {
@@ -18,6 +24,30 @@ describe('starting a session', function (): void {
                 ->where('session', null)
                 ->has('topics', 1)
                 ->where('topics.0.name', 'Travel'));
+    });
+
+    it('rebuilds the feature settings cache when it contains an obsolete value', function (): void {
+        Cache::forget('feature-ai-settings');
+
+        $user = User::factory()->premium()->create();
+        CreditGrant::factory()->for($user)->trial()->create();
+        $model = AiModel::factory()->create();
+        FeatureAiSetting::factory()
+            ->feature(AiFeature::TopicSuggestion)
+            ->forModel($model)
+            ->create();
+
+        Cache::put('feature-ai-settings', [
+            AiFeature::TopicSuggestion->value => new stdClass,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('sessions.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('ai.features.'.AiFeature::TopicSuggestion->value.'.ready', true));
+
+        Cache::forget('feature-ai-settings');
     });
 });
 

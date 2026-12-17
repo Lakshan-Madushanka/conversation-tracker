@@ -194,7 +194,7 @@ Install the [Stripe CLI](https://docs.stripe.com/stripe-cli), then run:
 
 ```bash
 stripe login
-stripe listen --forward-to http://localhost:8000/stripe/webhook
+stripe listen --all-snapshot --forward-to http://127.0.0.1:8000/stripe/webhook
 ```
 
 The listener prints a session signing secret (`whsec_...`). Put it in `.env` as `STRIPE_WEBHOOK_SECRET` and run `php artisan config:clear`. Keep the listener running while you test. The CLI forwards all events, regardless of which events the production endpoint subscribes to.

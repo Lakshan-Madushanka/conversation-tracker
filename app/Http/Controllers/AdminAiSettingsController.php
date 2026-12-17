@@ -19,9 +19,13 @@ use App\Models\AiModel;
 use App\Models\FeatureAiSetting;
 use App\Models\User;
 use App\Queries\AiModelCatalog;
+use App\Queries\AiProviderModels;
 use App\Queries\AvatarStyleStatus;
 use App\Queries\FeatureAiSettings;
 use App\Support\NumericString;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -153,24 +157,65 @@ final class AdminAiSettingsController extends Controller
         return back()->with('status', 'The '.$aiFeature->label().' model is saved.');
     }
 
+    public function providerModels(string $provider, AiProviderModels $providerModels): JsonResponse
+    {
+        try {
+            $models = $providerModels->all($provider);
+        } catch (ConnectionException|RequestException) {
+            return response()->json([
+                'message' => 'The provider model catalog could not be reached. Try again.',
+            ], 503);
+        }
+
+        if ($models === null) {
+            return response()->json([
+                'message' => 'No model catalog is available for this provider.',
+            ], 422);
+        }
+
+        return response()->json(['models' => $models]);
+    }
+
     public function storeModel(
         StoreAiModelRequest $request,
         InsertAiModelRate $insertAiModelRate,
+        AiProviderModels $providerModels,
     ): RedirectResponse {
+        $provider = $request->string('provider')->toString();
+        $model = $request->string('model')->trim()->toString();
+
+        try {
+            $catalogModel = $providerModels->find($provider, $model);
+        } catch (ConnectionException|RequestException) {
+            return back()->withErrors([
+                'model' => 'The provider model catalog could not be reached. Try again.',
+            ]);
+        }
+
+        if ($catalogModel === null) {
+            return back()->withErrors([
+                'model' => 'Choose a text model from the selected provider.',
+            ]);
+        }
+
+        if ($catalogModel['input_rate'] === null || $catalogModel['output_rate'] === null) {
+            return back()->withErrors([
+                'model' => 'This model does not have published input and output rates.',
+            ]);
+        }
+
         /** @var User $actor */
         $actor = $request->user();
 
         $insertAiModelRate->handle(
-            provider: $request->string('provider')->toString(),
-            model: $request->string('model')->trim()->toString(),
-            inputRate: NumericString::of($request->string('input_rate')->toString()),
-            outputRate: NumericString::of($request->string('output_rate')->toString()),
-            cachedInputRate: $request->filled('cached_input_rate')
-                ? NumericString::of($request->string('cached_input_rate')->toString())
-                : null,
-            displayName: $request->filled('display_name')
-                ? $request->string('display_name')->trim()->toString()
-                : null,
+            provider: $provider,
+            model: $model,
+            inputRate: NumericString::of($catalogModel['input_rate']),
+            outputRate: NumericString::of($catalogModel['output_rate']),
+            cachedInputRate: $catalogModel['cached_input_rate'] === null
+                ? null
+                : NumericString::of($catalogModel['cached_input_rate']),
+            displayName: $catalogModel['name'],
             actor: $actor,
         );
 

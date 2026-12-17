@@ -13,60 +13,73 @@ use App\Enums\UserRole;
 use App\Models\AiModel;
 use App\Models\User;
 use App\Notifications\PricingSyncAlert;
+use App\Queries\AiProviderModels;
 use App\Support\NumericString;
 use App\Support\PricingSyncDiff;
 use App\Support\PricingSyncOutcome;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
+use UnexpectedValueException;
 
 /**
  * The daily pricing reconciliation behind ai:sync-pricing.
  *
- * Neither provider publishes an official pricing API, so the trusted source
- * is the versioned JSON file in the repository. The run inserts a new rate
- * row only when a rate actually changed, never edits an old row, never
- * resurrects a pair an admin retired, and holds back any jump over the
- * configured guard for an admin to apply by hand. A failed or blocked run
- * logs, notifies the admins, and leaves every current rate untouched.
+ * The run reads published model rates from models.dev, inserts a new rate row
+ * only when a rate actually changed, never edits an old row, never resurrects
+ * a pair an admin retired, and holds back any jump over the configured guard
+ * for an admin to apply by hand. A failed or blocked run logs, notifies the
+ * admins, and leaves every current rate untouched.
  *
  * @phpstan-type PriceEntry array{provider: string, model: string, display_name: string|null, input_rate: numeric-string, output_rate: numeric-string, cached_input_rate: numeric-string|null}
  */
 final readonly class SyncAiPricing
 {
+    private const string SOURCE_VERSION = 'models.dev/experimental/v2.0';
+
     public function __construct(
         private InsertAiModelRate $insertAiModelRate,
         private RecordAudit $recordAudit,
+        private AiProviderModels $providerModels,
     ) {}
 
     public function handle(): PricingSyncOutcome
     {
-        $source = (string) config('billing.pricing_sync.source');
         $threshold = (string) config('billing.pricing_sync.jump_threshold');
-
-        $contents = @file_get_contents($source);
-
-        if ($contents === false) {
-            return $this->fail('The pricing file at '.$source.' could not be read.');
-        }
-
-        $decoded = json_decode($contents, true);
-
-        if (! is_array($decoded)
-            || ! isset($decoded['version']) || ! is_string($decoded['version'])
-            || ! isset($decoded['models']) || ! is_array($decoded['models'])) {
-            return $this->fail('The pricing file is not valid versioned JSON (a version string and a models list are required).');
-        }
-
-        $version = $decoded['version'];
+        $version = self::SOURCE_VERSION;
         $entries = [];
 
-        foreach ($decoded['models'] as $raw) {
-            $entry = $this->normalise($raw);
-
-            if ($entry === null) {
-                return $this->fail('The pricing file holds an entry with a missing or invalid field, so nothing was applied.');
+        foreach (AiProvider::cases() as $provider) {
+            try {
+                $models = $this->providerModels->all($provider->value);
+            } catch (ConnectionException|RequestException|UnexpectedValueException) {
+                return $this->fail('The models.dev catalog for '.$provider->value.' could not be read.');
             }
 
-            $entries[] = $entry;
+            if ($models === null) {
+                return $this->fail('The models.dev catalog for '.$provider->value.' was not found.');
+            }
+
+            foreach ($models as $model) {
+                if ($model['input_rate'] === null || $model['output_rate'] === null) {
+                    continue;
+                }
+
+                $entry = $this->normalise([
+                    'provider' => $provider->value,
+                    'model' => $model['id'],
+                    'display_name' => $model['name'],
+                    'input_rate' => $model['input_rate'],
+                    'output_rate' => $model['output_rate'],
+                    'cached_input_rate' => $model['cached_input_rate'],
+                ]);
+
+                if ($entry === null) {
+                    return $this->fail('The models.dev catalog contains invalid model pricing, so nothing was applied.');
+                }
+
+                $entries[] = $entry;
+            }
         }
 
         // The newest row per pair speaks for that pair. A retired pair stays
@@ -89,6 +102,9 @@ final readonly class SyncAiPricing
                 $current[$key] = [
                     'input_rate' => NumericString::of($row->input_rate),
                     'output_rate' => NumericString::of($row->output_rate),
+                    'cached_input_rate' => $row->cached_input_rate === null
+                        ? null
+                        : NumericString::of($row->cached_input_rate),
                 ];
             } else {
                 $retired[] = $key;
@@ -150,30 +166,28 @@ final readonly class SyncAiPricing
     }
 
     /**
-     * @param  mixed  $raw
+     * @param  array{
+     *     provider: string,
+     *     model: string,
+     *     display_name: string,
+     *     input_rate: string,
+     *     output_rate: string,
+     *     cached_input_rate: string|null
+     * }  $raw
      * @return PriceEntry|null
      */
-    private function normalise($raw): ?array
+    private function normalise(array $raw): ?array
     {
-        if (! is_array($raw)
-            || ! isset($raw['provider'], $raw['model'], $raw['input_rate'], $raw['output_rate'])
-            || ! is_string($raw['provider']) || ! is_string($raw['model'])
-            || ! in_array($raw['provider'], AiProvider::values(), true)) {
+        if (! in_array($raw['provider'], AiProvider::values(), true)) {
             return null;
         }
 
         foreach (['input_rate', 'output_rate', 'cached_input_rate'] as $field) {
-            $value = $raw[$field] ?? null;
+            $value = $raw[$field];
 
             if ($value === null) {
                 continue;
             }
-
-            if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
-                return null;
-            }
-
-            $value = is_string($value) ? $value : (string) $value;
 
             if (! is_numeric($value) || bccomp(NumericString::of($value), '0', 8) < 0) {
                 return null;
@@ -183,13 +197,11 @@ final readonly class SyncAiPricing
         return [
             'provider' => $raw['provider'],
             'model' => $raw['model'],
-            'display_name' => isset($raw['display_name']) && is_string($raw['display_name'])
-                ? $raw['display_name']
-                : null,
-            'input_rate' => NumericString::of((string) $raw['input_rate']),
-            'output_rate' => NumericString::of((string) $raw['output_rate']),
-            'cached_input_rate' => isset($raw['cached_input_rate'])
-                ? NumericString::of((string) $raw['cached_input_rate'])
+            'display_name' => $raw['display_name'],
+            'input_rate' => NumericString::of($raw['input_rate']),
+            'output_rate' => NumericString::of($raw['output_rate']),
+            'cached_input_rate' => $raw['cached_input_rate'] !== null
+                ? NumericString::of($raw['cached_input_rate'])
                 : null,
         ];
     }

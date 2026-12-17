@@ -10,13 +10,13 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Reconciles AI model rates from the versioned price file.
+ * Reconciles AI model rates from the provider catalogs.
  *
  * A new rate row is inserted only when a rate actually changed. A jump over
- * the configured guard, or an unreadable file, is logged and reported to the
- * admins while every current rate stays in place.
+ * the configured guard, or an unavailable catalog, is logged and reported to
+ * the admins while every current rate stays in place.
  */
-#[Description('Sync AI model pricing from the versioned price file.')]
+#[Description('Sync AI model pricing from provider catalogs.')]
 #[Signature('ai:sync-pricing')]
 final class SyncAiPricingCommand extends Command
 {
@@ -31,7 +31,7 @@ final class SyncAiPricingCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('Price file version '.$outcome->version.'.');
+        $this->info('Catalog source '.$outcome->version.'.');
 
         foreach ($outcome->applied as $change) {
             $this->line('Applied: '.$change);

@@ -10,10 +10,7 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * A brand-new priced model. Rates are dollars per one million tokens, held
- * as decimal strings so a sub-cent price is never rounded away.
- */
+/** A new model selected from a configured provider's text model catalog. */
 final class StoreAiModelRequest extends FormRequest
 {
     /**
@@ -24,10 +21,6 @@ final class StoreAiModelRequest extends FormRequest
         return [
             'provider' => ['required', 'string', 'in:'.implode(',', AiProvider::values())],
             'model' => ['required', 'string', 'max:191'],
-            'display_name' => ['nullable', 'string', 'max:191'],
-            'input_rate' => ['required', 'numeric', 'min:0', 'max:9999'],
-            'output_rate' => ['required', 'numeric', 'max:9999', 'min:0'],
-            'cached_input_rate' => ['nullable', 'numeric', 'min:0', 'max:9999'],
         ];
     }
 
@@ -64,7 +57,6 @@ final class StoreAiModelRequest extends FormRequest
     {
         return [
             'provider.in' => 'Choose one of the supported providers.',
-            'input_rate.required' => 'A model without a price cannot be charged from.',
         ];
     }
 }

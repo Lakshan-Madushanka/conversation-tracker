@@ -7,28 +7,38 @@ use App\Support\PricingSyncDiff;
 /**
  * @param  numeric-string  $input
  * @param  numeric-string  $output
+ * @param  numeric-string|null  $cachedInput
  * @return array<string, mixed>
  */
-function diffEntry(string $input, string $output, string $model = 'gpt-5-mini'): array
-{
+function diffEntry(
+    string $input,
+    string $output,
+    string $model = 'gpt-5-mini',
+    ?string $cachedInput = null,
+): array {
     return [
         'provider' => 'openai',
         'model' => $model,
         'display_name' => null,
         'input_rate' => $input,
         'output_rate' => $output,
-        'cached_input_rate' => null,
+        'cached_input_rate' => $cachedInput,
     ];
 }
 
 /**
  * @param  numeric-string  $input
  * @param  numeric-string  $output
- * @return array{input_rate: numeric-string, output_rate: numeric-string}
+ * @param  numeric-string|null  $cachedInput
+ * @return array{input_rate: numeric-string, output_rate: numeric-string, cached_input_rate: numeric-string|null}
  */
-function pricedPair(string $input, string $output): array
+function pricedPair(string $input, string $output, ?string $cachedInput = null): array
 {
-    return ['input_rate' => $input, 'output_rate' => $output];
+    return [
+        'input_rate' => $input,
+        'output_rate' => $output,
+        'cached_input_rate' => $cachedInput,
+    ];
 }
 
 it('sorts entries into inserts, quiet updates and blocked jumps', function (): void {
@@ -75,4 +85,28 @@ it('lets a matching zero rate pass as unchanged', function (): void {
     expect($plan['inserts'])->toBeEmpty()
         ->and($plan['updates'])->toBeEmpty()
         ->and($plan['blocked'])->toBeEmpty();
+});
+
+it('plans an update when only the cached input rate changes', function (): void {
+    $plan = (new PricingSyncDiff)->plan(
+        ['openai:cached' => pricedPair('0.25', '2.00', '0.20')],
+        [diffEntry('0.25', '2.00', 'cached', '0.18')],
+        '0.5',
+    );
+
+    expect($plan['updates'])->toHaveCount(1)
+        ->and($plan['updates'][0]['cached_input_rate'])->toBe('0.18')
+        ->and($plan['inserts'])->toBeEmpty()
+        ->and($plan['blocked'])->toBeEmpty();
+});
+
+it('holds a cached input rate jump over the guard', function (): void {
+    $plan = (new PricingSyncDiff)->plan(
+        ['openai:cached' => pricedPair('0.25', '2.00', '0.10')],
+        [diffEntry('0.25', '2.00', 'cached', '0.30')],
+        '0.5',
+    );
+
+    expect($plan['blocked'])->toHaveCount(1)
+        ->and($plan['blocked'][0]['reason'])->toContain('cached_input_rate');
 });

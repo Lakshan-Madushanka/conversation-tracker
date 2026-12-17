@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { CpuIcon, PlusIcon } from '@lucide/vue';
+import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
+import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '@/components/ui/command';
 import {
     Dialog,
     DialogClose,
@@ -16,6 +24,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import {
     NativeSelect,
     NativeSelectOption,
@@ -33,6 +46,7 @@ import { shortDate } from '@/lib/format';
 import { index as aiSettingsIndex } from '@/routes/admin/aiSettings';
 import { update as updateFeatureSetting } from '@/routes/admin/aiSettings/features';
 import { store as storeModel } from '@/routes/admin/aiSettings/models';
+import { index as providerModelsIndex } from '@/routes/admin/aiSettings/providers/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
 import { update as updateModelStatus } from '@/routes/admin/aiSettings/models/status';
 import { update as updateAvatarDefault } from '@/routes/admin/avatar/default';
@@ -83,6 +97,19 @@ interface SelectableModel {
     provider: string;
     model: string;
     label: string;
+}
+
+interface ProviderModel {
+    id: string;
+    name: string;
+    input_rate: string | null;
+    output_rate: string | null;
+    cached_input_rate: string | null;
+    max_tokens: number | null;
+}
+
+interface ProviderModelsResponse {
+    models: ProviderModel[];
 }
 
 /** An avatar style the installation can default new learners to. */
@@ -151,26 +178,79 @@ const addModelOpen = ref(false);
 const addModelForm = useForm({
     provider: props.providers[0] ?? 'openai',
     model: '',
-    display_name: '',
-    input_rate: '',
-    output_rate: '',
-    cached_input_rate: '',
 });
+const providerModelList = ref<ProviderModel[]>([]);
+const selectedProviderModel = ref<ProviderModel | null>(null);
+const modelPickerOpen = ref(false);
+const providerCatalogError = ref<string | null>(null);
+const providerModelsRequest = useHttp<
+    { provider: string },
+    ProviderModelsResponse
+>({ provider: '' });
+
+function loadProviderModels(): void {
+    if (!addModelOpen.value) {
+        return;
+    }
+
+    providerModelsRequest.cancel();
+    providerModelList.value = [];
+    selectedProviderModel.value = null;
+    addModelForm.model = '';
+    addModelForm.clearErrors('model');
+    providerCatalogError.value = null;
+    providerModelsRequest.provider = addModelForm.provider;
+
+    void providerModelsRequest.get(
+        providerModelsIndex.url({ provider: addModelForm.provider }),
+        {
+            onSuccess: (response) => {
+                providerModelList.value = response.models;
+            },
+            onHttpException: (response) => {
+                providerCatalogError.value =
+                    response.status === 422
+                        ? 'No model catalog is available for this provider.'
+                        : 'The provider model catalog could not be reached. Try again.';
+            },
+            onNetworkError: () => {
+                providerCatalogError.value =
+                    'The provider model catalog could not be reached. Try again.';
+            },
+        },
+    );
+}
+
+function selectProviderModel(model: ProviderModel): void {
+    selectedProviderModel.value = model;
+    addModelForm.model = model.id;
+    addModelForm.clearErrors('model');
+    modelPickerOpen.value = false;
+}
 
 watch(addModelOpen, (open) => {
-    if (!open) {
-        addModelForm.reset();
-        addModelForm.clearErrors();
+    if (open) {
+        loadProviderModels();
+
+        return;
     }
+
+    providerModelsRequest.cancel();
+    providerModelList.value = [];
+    selectedProviderModel.value = null;
+    providerCatalogError.value = null;
+    addModelForm.reset();
+    addModelForm.clearErrors();
 });
 
+watch(
+    () => addModelForm.provider,
+    () => {
+        loadProviderModels();
+    },
+);
+
 function submitAddModel(): void {
-    addModelForm.transform((data) => ({
-        ...data,
-        display_name: data.display_name === '' ? null : data.display_name,
-        cached_input_rate:
-            data.cached_input_rate === '' ? null : data.cached_input_rate,
-    }));
     addModelForm.post(storeModel.url(), {
         preserveScroll: true,
         onSuccess: () => {
@@ -540,8 +620,9 @@ function saveAvatarDefault(): void {
                 <DialogHeader>
                     <DialogTitle>Add a priced model</DialogTitle>
                     <DialogDescription>
-                        Rates are dollars per one million tokens. The model
-                        becomes selectable for features straight away.
+                        Choose a provider and a text model. Pricing and context
+                        details come from the provider catalog; rates are in
+                        dollars per one million tokens.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -562,81 +643,153 @@ function saveAvatarDefault(): void {
                         </NativeSelect>
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="add-model">Model name</Label>
-                        <Input
-                            v-model="addModelForm.model"
-                            id="add-model"
-                            autocomplete="off"
-                        />
+                        <Label for="add-model-picker">Model</Label>
+                        <Popover v-model:open="modelPickerOpen">
+                            <PopoverTrigger as-child>
+                                <Button
+                                    id="add-model-picker"
+                                    type="button"
+                                    variant="outline"
+                                    role="combobox"
+                                    :aria-expanded="modelPickerOpen"
+                                    class="w-full justify-between"
+                                    :disabled="
+                                        providerModelsRequest.processing ||
+                                        providerCatalogError !== null
+                                    "
+                                >
+                                    <span class="truncate">
+                                        {{
+                                            selectedProviderModel?.name ??
+                                            (providerModelsRequest.processing
+                                                ? 'Loading models…'
+                                                : 'Choose a model')
+                                        }}
+                                    </span>
+                                    <ChevronDownIcon
+                                        aria-hidden="true"
+                                        class="shrink-0 opacity-50"
+                                    />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                                class="w-[var(--reka-popper-anchor-width)] p-0"
+                                align="start"
+                            >
+                                <Command>
+                                    <CommandInput
+                                        placeholder="Search models…"
+                                    />
+                                    <CommandList>
+                                        <CommandEmpty>
+                                            No text models found.
+                                        </CommandEmpty>
+                                        <CommandGroup>
+                                            <CommandItem
+                                                v-for="model in providerModelList"
+                                                :key="model.id"
+                                                :value="`${model.name} ${model.id}`"
+                                                class="min-h-11 md:min-h-8"
+                                                @select="
+                                                    selectProviderModel(model)
+                                                "
+                                            >
+                                                <CheckIcon
+                                                    aria-hidden="true"
+                                                    :class="
+                                                        selectedProviderModel?.id ===
+                                                        model.id
+                                                            ? 'opacity-100'
+                                                            : 'opacity-0'
+                                                    "
+                                                />
+                                                <span class="truncate">
+                                                    {{ model.name }}
+                                                </span>
+                                                <span
+                                                    class="ml-auto truncate text-xs text-muted-foreground"
+                                                >
+                                                    {{ model.id }}
+                                                </span>
+                                            </CommandItem>
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
+                        <p
+                            v-if="providerCatalogError"
+                            role="alert"
+                            class="text-sm text-destructive"
+                        >
+                            {{ providerCatalogError }}
+                        </p>
                         <p
                             v-if="addModelForm.errors.model"
+                            role="alert"
                             class="text-sm text-destructive"
                         >
                             {{ addModelForm.errors.model }}
                         </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="add-display-name">
-                            Display name
-                            <span class="text-muted-foreground"
-                                >(optional)</span
-                            >
-                        </Label>
-                        <Input
-                            v-model="addModelForm.display_name"
-                            id="add-display-name"
-                            autocomplete="off"
-                        />
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="grid gap-3 sm:grid-cols-2">
                         <div class="grid gap-1.5">
                             <Label for="add-input-rate">Input rate</Label>
                             <Input
-                                v-model="addModelForm.input_rate"
+                                :model-value="
+                                    selectedProviderModel?.input_rate ?? ''
+                                "
                                 id="add-input-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                disabled
                             />
-                            <p
-                                v-if="addModelForm.errors.input_rate"
-                                class="text-sm text-destructive"
-                            >
-                                {{ addModelForm.errors.input_rate }}
-                            </p>
                         </div>
                         <div class="grid gap-1.5">
                             <Label for="add-output-rate">Output rate</Label>
                             <Input
-                                v-model="addModelForm.output_rate"
+                                :model-value="
+                                    selectedProviderModel?.output_rate ?? ''
+                                "
                                 id="add-output-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                disabled
                             />
-                            <p
-                                v-if="addModelForm.errors.output_rate"
-                                class="text-sm text-destructive"
-                            >
-                                {{ addModelForm.errors.output_rate }}
-                            </p>
                         </div>
                         <div class="grid gap-1.5">
-                            <Label for="add-cached-rate">
-                                Cached input
-                                <span class="text-muted-foreground"
-                                    >(optional)</span
-                                >
+                            <Label for="add-cached-rate"> Cached input </Label>
+                            <Input
+                                :model-value="
+                                    selectedProviderModel?.cached_input_rate ??
+                                    ''
+                                "
+                                id="add-cached-rate"
+                                disabled
+                            />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="add-context-limit">
+                                Context limit (tokens)
                             </Label>
                             <Input
-                                v-model="addModelForm.cached_input_rate"
-                                id="add-cached-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                :model-value="
+                                    selectedProviderModel?.max_tokens?.toLocaleString() ??
+                                    ''
+                                "
+                                id="add-context-limit"
+                                disabled
                             />
                         </div>
                     </div>
+                    <p
+                        v-if="
+                            selectedProviderModel &&
+                            (selectedProviderModel.input_rate === null ||
+                                selectedProviderModel.output_rate === null)
+                        "
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        This model does not have published input and output
+                        rates, so it cannot be added.
+                    </p>
                 </div>
 
                 <DialogFooter>
@@ -645,7 +798,12 @@ function saveAvatarDefault(): void {
                     </DialogClose>
                     <Button
                         type="button"
-                        :disabled="addModelForm.processing"
+                        :disabled="
+                            addModelForm.processing ||
+                            !selectedProviderModel ||
+                            selectedProviderModel.input_rate === null ||
+                            selectedProviderModel.output_rate === null
+                        "
                         @click="submitAddModel"
                     >
                         Add model

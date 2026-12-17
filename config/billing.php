@@ -55,14 +55,11 @@ return [
     'platform_charge_rate' => '0.60',
 
     /*
-     * The daily ai:sync-pricing run. Neither OpenAI nor Google publishes an
-     * official pricing API, so the trusted source is the versioned JSON file
-     * committed to the repository. A rate change larger than the jump
+     * The daily ai:sync-pricing run. A rate change larger than the jump
      * threshold (a fraction: 0.5 means 50%) is never applied automatically;
      * it is reported to admins, who apply it by hand after review.
      */
     'pricing_sync' => [
-        'source' => base_path('pricing/ai-models.json'),
         'jump_threshold' => '0.5',
     ],
 

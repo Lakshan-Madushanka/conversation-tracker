@@ -260,32 +260,23 @@ Run `php artisan config:clear` after changing them.
 
 ### 3. Keep prices current with the pricing sync
 
-`php artisan ai:sync-pricing` runs daily (04:10, see `routes/console.php`) and compares the priced rows against the versioned file `pricing/ai-models.json`:
+`php artisan ai:sync-pricing` runs daily at 04:10 (see `routes/console.php`) and reads the OpenAI and Google provider catalogs from <https://models.dev/experimental/v2.0/providers/>. The Gemini SDK provider maps to models.dev's `google` catalog. Only models with text input/output and published input/output prices are considered. No models.dev account, credential or environment variable is needed.
 
-```json
-{
-    "version": "2026-12-13.1",
-    "models": [
-        {
-            "provider": "openai",
-            "model": "gpt-5-mini",
-            "display_name": "GPT-5 mini",
-            "input_rate": "0.25",
-            "output_rate": "2.00",
-            "cached_input_rate": null
-        }
-    ]
-}
-```
-
-- Rates are USD per million tokens as decimal strings. The sync inserts a new `ai_models` row only when a rate actually changed; identical prices are a no-op.
+- Rates are USD per million tokens. Input and output use `cost.text.input.price` and `cost.text.output.price`; cached input uses `cost.text.input.cache.read` when published.
+- The sync inserts a new `ai_models` row only when an input, output or cached-input rate actually changed; identical prices are a no-op.
 - A change larger than the jump guard (`config('billing.pricing_sync.jump_threshold')`, default 50%) or a rise from zero is **blocked**: nothing is written, the run logs a warning and mails a `PricingSyncAlert` to every admin-role user. An admin reviews it on the AI settings screen and, if the new price is correct, applies it there with **New rate**.
-- An unreadable or invalid file fails the whole run (logged, audited, admins mailed); no rates change. Pairs an admin retired are never resurrected by the sync.
-- To update prices deliberately, edit `pricing/ai-models.json`, bump `version`, and run the command — or insert the rate directly on the admin screen.
+- If either provider catalog is missing, malformed or unreachable, the whole run fails (logged, audited, admins mailed) without changing rates. Pairs an admin retired are never resurrected by the sync.
+- To apply a price deliberately, insert the rate directly on the admin screen.
 
 ### 4. Test locally
 
-Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs a key. In `local`, the database seeder creates a priced `ai_models` row and one `feature_ai_settings` row per AI feature, so the gateway works out of the box. For a real smoke test, set a provider key and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+Feature tests fake the agent (`MeteredAgent::fake()`) and the models.dev HTTP responses, so the suite needs neither provider keys nor network access. In `local`, the database seeder creates a priced `ai_models` row and one `feature_ai_settings` row per AI feature, so the gateway works out of the box. For a real smoke test, set a provider key and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+
+### Add a model from the provider catalog
+
+The **Add model** dialog loads searchable text models and their published token prices from <https://models.dev/experimental/v2.0/providers/>. The server fetches the catalog for the selected provider; this service needs no account, credential or environment variable. Feature tests fake the catalog request, so local test runs do not need network access.
+
+If a provider catalog is missing or unreachable, the dialog displays an error and does not add a model. No separate local setup is required.
 
 ### Behaviour when configuration is missing
 

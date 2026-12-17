@@ -47,6 +47,7 @@ use App\Http\Controllers\NotificationApiController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlansController;
 use App\Http\Controllers\PracticeSessionController;
+use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReadAloudPreferenceController;
 use App\Http\Controllers\ReminderPreferenceController;
@@ -401,7 +402,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/notifications/{notification}/read', [NotificationApiController::class, 'read'])
         ->name('notifications.read');
 
-    Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
+    Route::get('/settings', PreferencesController::class)->name('settings.index');
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
         ->name('settings.readAloud.update');
     Route::patch('/settings/avatar', [AvatarPreferenceController::class, 'update'])

@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Queries\AvatarStyleStatus;
 use App\Queries\PlanCatalogue;
 use App\Queries\ReadAloudPreferenceStatus;
-use App\Queries\ReminderPreferenceStatus;
 use App\Support\SocialProviders;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -15,7 +14,6 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly ReadAloudPreferenceStatus $readAloudPreference,
         private readonly AvatarStyleStatus $avatarStyle,
-        private readonly ReminderPreferenceStatus $reminderPreference,
         private readonly PlanCatalogue $plans,
     ) {}
 
@@ -85,11 +83,6 @@ class HandleInertiaRequests extends Middleware
             'avatar' => $user === null
                 ? null
                 : $this->avatarStyle->current(...),
-            // The learner's own reminder choices. A guest has none and the
-            // welcome and auth pages do not ask.
-            'reminder' => $user === null
-                ? null
-                : $this->reminderPreference->current(...),
             // Whether Premium is on sale at all. The sidebar hides the Plans
             // link for learners while no plan is active; admins keep it so the
             // catalogue stays reachable. A guest never sees either query.

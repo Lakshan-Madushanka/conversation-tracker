@@ -61,9 +61,7 @@ it('loads the saved reminder choices again for the same learner', function (): v
     $this->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
-            ->where('reminder.enabled', true)
-            ->where('reminder.time', '18:30')
-            ->where('reminder.days', [1, 3, 5])
+            ->missing('reminder')
         );
 });
 

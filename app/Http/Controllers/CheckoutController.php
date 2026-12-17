@@ -8,7 +8,8 @@ use App\Actions\Billing\StartCheckout;
 use App\Http\Requests\Billing\StartCheckoutRequest;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
-use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Hands the chosen plan to Stripe Checkout.
@@ -21,7 +22,7 @@ final class CheckoutController extends Controller
     public function __invoke(
         StartCheckoutRequest $request,
         StartCheckout $startCheckout,
-    ): RedirectResponse {
+    ): Response {
         /** @var User $user */
         $user = $request->user();
 
@@ -30,12 +31,14 @@ final class CheckoutController extends Controller
             ->where('slug', (string) $request->validated('plan'))
             ->sole();
 
-        return $startCheckout->handle(
+        $redirect = $startCheckout->handle(
             $user,
             $plan,
             $request->ip(),
             route('plans.index', ['checkout' => 'success']),
             route('plans.index', ['checkout' => 'cancelled']),
         );
+
+        return Inertia::location($redirect);
     }
 }

@@ -42,6 +42,26 @@ it('records the agreement and sends the learner to Stripe checkout', function ()
     expect(UserAgreement::query()->count())->toBe(1);
 });
 
+it('uses an Inertia location response for Stripe checkout', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $this->mock(StripeBilling::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('checkout')
+            ->once()
+            ->andReturn(new RedirectResponse('https://checkout.stripe.com/c/test'));
+    });
+
+    $this->withHeaders(['X-Inertia' => 'true'])
+        ->post(route('billing.checkout'), [
+            'plan' => 'starter',
+            'accepted' => true,
+        ])
+        ->assertConflict()
+        ->assertHeader('X-Inertia-Location', 'https://checkout.stripe.com/c/test');
+});
+
 it('creates nothing without the agreement checkbox', function (): void {
     $user = User::factory()->create();
 

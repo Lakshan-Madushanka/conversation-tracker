@@ -40,6 +40,13 @@ const props = defineProps<BillingOverview>();
 const page = usePage();
 const flash = computed(() => (page.props.flash ?? {}) as FlashMessages);
 const isAdmin = computed(() => page.props.auth?.user?.role === 'admin');
+const checkoutStatus = computed(() => {
+    const status = new URL(page.url, 'http://localhost').searchParams.get(
+        'checkout',
+    );
+
+    return status === 'success' || status === 'cancelled' ? status : null;
+});
 
 const agreementUrl = agreementShow.url();
 
@@ -157,6 +164,29 @@ const anyError = computed(() => {
             title="Plans & Premium"
             description="Practice more than notes. Review what you learn, track your progress, and get ready for guided conversation practice."
         />
+
+        <Alert v-if="checkoutStatus === 'success'" role="status" class="mb-4">
+            <CheckIcon aria-hidden="true" />
+            <AlertTitle>Checkout completed</AlertTitle>
+            <AlertDescription>
+                Stripe is confirming your subscription now. It may take a moment
+                to appear below.
+            </AlertDescription>
+        </Alert>
+
+        <Alert
+            v-else-if="checkoutStatus === 'cancelled'"
+            variant="destructive"
+            class="mb-4"
+        >
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertTitle>Checkout cancelled</AlertTitle>
+            <AlertDescription>
+                No subscription was created. You can choose a plan and try again
+                when you are ready. Stripe does not provide a reason for this
+                cancellation.
+            </AlertDescription>
+        </Alert>
 
         <p
             v-if="flash.success"

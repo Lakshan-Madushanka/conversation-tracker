@@ -265,7 +265,7 @@ const anyError = computed(() => {
 
             <CardContent
                 v-if="subscribed && !onTrial"
-                class="flex flex-wrap gap-2"
+                class="flex items-start flex-col flex-wrap gap-2"
             >
                 <Button
                     v-if="onGracePeriod"

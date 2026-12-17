@@ -345,24 +345,25 @@ The append-only audit trail is built on `spatie/laravel-activitylog`. It needs n
 
 ## Developer sign-in
 
-A local shortcut past the sign-in form. The login page shows a **Developer sign in** dropdown with one entry per role in `App\Enums\UserRole`. Choosing a role signs in the first account that holds it; when no account does, one is created through the user factory, already email-verified, with that role.
+A local shortcut past the sign-in form. The login page shows a **Developer sign in** dropdown with five verified learner accounts and five verified admin accounts. Choose a specific account; the first seeded learner account is preselected by default. Existing local accounts are also listed, and choosing one signs in that exact account.
 
 - Built on `spatie/laravel-login-link`, installed as a development dependency. Production installs (`composer install --no-dev`) leave it out.
 - `config/login-link.php` allows the endpoint only when `APP_ENV=local`, and only from the hosts `localhost`, `127.0.0.1` or a `*.test` Laragon host. Any other environment or host answers 404.
-- `App\Http\Controllers\Auth\DevLoginLinkController` narrows the package further: a role outside the enum is refused with 422, and the session is regenerated once the sign-in succeeds.
+- `Database\Seeders\DeveloperAccountsSeeder` creates five verified accounts for each role when the local database is seeded. Running it again does not duplicate those accounts.
+- `App\Http\Controllers\Auth\DevLoginLinkController` narrows the package further: unsupported roles and account/role mismatches are refused with 422, and the session is regenerated once the sign-in succeeds.
 - The panel appears only when `AuthenticatedSessionController@create` passes the `dev_login` prop, which it does only in the local environment.
 
 ### Test locally
 
 1. Install development dependencies with `composer install`.
 2. Serve the app with `APP_ENV=local` (`php artisan serve` or your Laragon `.test` address).
-3. Open `/login` and pick a role under **Developer sign in**. You land on the home page, signed in.
+3. Open `/login` and choose an account under **Developer sign in**. The first learner is selected by default; choosing any entry signs in as that account.
 
 ### Behaviour when configuration is missing
 
 - **Not local, or not an allowed host**: the endpoint answers 404 and the login page shows no panel.
 - **Package missing** (`composer install --no-dev`): the endpoint does not exist. Run a normal `composer install` to develop.
-- **No account with the chosen role**: one is created and signed in. Remove throwaway accounts when they get in the way.
+- **Local developer accounts are missing**: run `php artisan db:seed` while `APP_ENV=local`; the seeder adds five verified accounts for each role and is safe to rerun.
 - **No environment variables**: the feature reads `APP_ENV` and the shared `APP_URL` only, so `.env.example` and the table above are unchanged.
 
 ## Keeping this file current

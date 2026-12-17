@@ -1,6 +1,14 @@
 /** What an account may do, as `App\Enums\UserRole` serialises it. */
 export type UserRole = 'learner' | 'admin';
 
+export type DevLoginAccount = {
+    id: number;
+    name: string;
+    email: string;
+    role: UserRole;
+    role_label: string;
+};
+
 export type User = {
     id: number;
     name: string;

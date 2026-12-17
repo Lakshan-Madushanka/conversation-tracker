@@ -26,7 +26,12 @@ final class DevLoginLinkController extends LoginLinkController
     {
         abort_unless(app()->environment('local'), 404);
 
-        abort_unless($this->role($request) instanceof UserRole, 422);
+        $role = $this->role($request);
+
+        abort_unless(
+            $role instanceof UserRole && $this->selectedAccountIsValid($request, $role),
+            422,
+        );
 
         try {
             $response = parent::__invoke($request);
@@ -61,5 +66,25 @@ final class DevLoginLinkController extends LoginLinkController
         $role = is_array($attributes) ? ($attributes['role'] ?? null) : null;
 
         return is_string($role) ? UserRole::tryFrom($role) : null;
+    }
+
+    /** A selected account must exist and hold the role sent alongside its key. */
+    private function selectedAccountIsValid(LoginLinkRequest $request, UserRole $role): bool
+    {
+        $key = $request->input('key');
+
+        if ($key === null) {
+            return true;
+        }
+
+        $accountId = filter_var($key, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        return is_int($accountId)
+            && User::query()
+                ->whereKey($accountId)
+                ->where('role', $role->value)
+                ->exists();
     }
 }

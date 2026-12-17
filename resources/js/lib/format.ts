@@ -110,6 +110,23 @@ export function formatCredits(credits: string | number): string {
     }).format(value);
 }
 
+/** Removes insignificant trailing zeroes from a decimal rate string. */
+export function formatAiRate(rate: string | null): string {
+    if (rate === null || rate === '') {
+        return '';
+    }
+
+    const [integer, fraction] = rate.split('.');
+
+    if (fraction === undefined) {
+        return rate;
+    }
+
+    const trimmedFraction = fraction.replace(/0+$/, '');
+
+    return trimmedFraction === '' ? integer : `${integer}.${trimmedFraction}`;
+}
+
 /** A fraction such as 0.62 shown as a percentage, or 0 when it is not one. */
 export function formatPercent(fraction: number): string {
     if (!Number.isFinite(fraction)) {

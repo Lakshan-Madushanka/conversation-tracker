@@ -15,6 +15,7 @@ use App\Support\AiCallResult;
 use App\Support\AiGateway;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\TextResponse;
@@ -38,6 +39,16 @@ it('refuses a guest and a learner, and opens for an admin', function (): void {
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.aiSettings.index'))
         ->assertOk();
+});
+
+it('provides the latest model id for the status action', function (): void {
+    $model = AiModel::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.aiSettings.index'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->component('admin/AiSettings')
+            ->where('models.0.latest.id', $model->id));
 });
 
 it('rebuilds the active model cache when it contains an unexpected value', function (): void {
@@ -74,17 +85,6 @@ it('saves a feature setting, invalidates the cache and audits the change', funct
         ->and($audit->attribute_changes['attributes']['max_tokens'])->toBe(640);
 });
 
-it('stores the topic count on the feature that counts, and leaves it off the others', function (): void {
-    $admin = User::factory()->admin()->create();
-    AiModel::factory()->create();
-
-    $this->actingAs($admin)->put(
-        route('admin.aiSettings.features.update', AiFeature::TopicSuggestion->value),
-        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 512, 'topic_count' => '8'],
-    )->assertSessionHasNoErrors();
-
-    $this->actingAs($admin)->put(
-        route('admin.aiSettings.features.update', AiFeature::FeedbackAutofill->value),
 it('applies a feature model and token limit to every feature while keeping feature-specific settings', function (): void {
     $admin = User::factory()->admin()->create();
     AiModel::factory()->gemini()->create();
@@ -149,6 +149,17 @@ it('does not partially apply defaults when the model has no active price', funct
         ->and(AuditLog::query()->where('event', 'ai.feature_setting.updated')->count())->toBe(0);
 });
 
+it('stores the topic count on the feature that counts, and leaves it off the others', function (): void {
+    $admin = User::factory()->admin()->create();
+    AiModel::factory()->create();
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::TopicSuggestion->value),
+        ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 512, 'topic_count' => '8'],
+    )->assertSessionHasNoErrors();
+
+    $this->actingAs($admin)->put(
+        route('admin.aiSettings.features.update', AiFeature::FeedbackAutofill->value),
         ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 1024, 'topic_count' => '9'],
     )->assertSessionHasNoErrors();
 

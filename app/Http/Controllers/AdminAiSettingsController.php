@@ -95,7 +95,7 @@ final class AdminAiSettingsController extends Controller
                     'display_name' => $latest->display_name,
                     'active' => $group['active'],
                     'used_by' => $usedBy,
-                    'latest' => new AiModelResource($latest),
+                    'latest' => (new AiModelResource($latest))->resolve(),
                     'history' => AiModelResource::collection($group['history'])->resolve(),
                 ];
             },

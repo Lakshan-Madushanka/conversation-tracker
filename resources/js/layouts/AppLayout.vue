@@ -78,6 +78,6 @@ const { collapsed: sidebarCollapsed } = useSidebar();
             </div>
         </div>
 
-        <Toaster position="top-center" />
+        <Toaster position="top-center" rich-colors />
     </div>
 </template>

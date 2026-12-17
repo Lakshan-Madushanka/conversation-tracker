@@ -3,9 +3,10 @@ import { ref, watch } from 'vue';
 import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
+import { toast } from 'vue-sonner';
 import PageHeader from '@/components/PageHeader.vue';
-import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Command,
@@ -44,7 +45,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { shortDate } from '@/lib/format';
+import { formatAiRate, shortDate } from '@/lib/format';
 import { index as aiSettingsIndex } from '@/routes/admin/aiSettings';
 import {
     applyDefault as applyFeatureDefaults,
@@ -166,7 +167,6 @@ const featureForms = props.features.map((feature) => ({
             feature.topic_count !== null ? String(feature.topic_count) : '',
     }),
 }));
-
 const configuredFeatures = ref(
     new Set(
         props.features
@@ -174,6 +174,7 @@ const configuredFeatures = ref(
             .map((feature) => feature.feature),
     ),
 );
+
 function saveFeature(entry: (typeof featureForms)[number]): void {
     entry.form.transform((data) => ({
         ...data,
@@ -186,7 +187,6 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
     });
 }
 
-const addModelOpen = ref(false);
 function setFeatureModel(
     entry: (typeof featureForms)[number],
     selectedModel: AcceptableValue,
@@ -244,6 +244,7 @@ function applyFeatureDefaultsToAll(): void {
     });
 }
 
+const addModelOpen = ref(false);
 const addModelForm = useForm({
     provider: props.providers[0] ?? 'openai',
     model: '',
@@ -373,6 +374,11 @@ function toggleStatus(pair: AiModelPair): void {
     statusForm.transform(() => ({ is_active: !pair.active }));
     statusForm.put(updateModelStatus.url({ model: pair.latest.id }), {
         preserveScroll: true,
+        onError: (errors) => {
+            toast.error(
+                errors.is_active ?? 'Could not change this model’s status.',
+            );
+        },
     });
 }
 
@@ -399,7 +405,7 @@ function saveAvatarDefault(): void {
         <Alert v-if="statusFlash" variant="success" class="mb-4" role="status">
             <CheckIcon aria-hidden="true" />
             {{ statusFlash }}
-        </p>
+        </Alert>
 
         <section class="mb-8" aria-labelledby="features-heading">
             <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
@@ -431,6 +437,11 @@ function saveAvatarDefault(): void {
                     v-for="entry in featureForms"
                     :key="entry.feature"
                     class="rounded-lg border p-4"
+                    :class="
+                        configuredFeatures.has(entry.feature)
+                            ? ''
+                            : 'border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20'
+                    "
                 >
                     <div class="mb-3 flex flex-wrap items-center gap-2">
                         <div class="font-medium">{{ entry.label }}</div>
@@ -446,23 +457,18 @@ function saveAvatarDefault(): void {
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="grid gap-1.5 lg:col-span-2">
                             <Label :for="`model-${entry.feature}`">Model</Label>
-                    :class="
-                        configuredFeatures.has(entry.feature)
-                            ? ''
-                            : 'border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20'
-                    "
                             <NativeSelect
                                 :model-value="`${entry.form.provider}:${entry.form.model}`"
                                 :id="`model-${entry.feature}`"
+                                @update:model-value="
+                                    setFeatureModel(entry, $event)
+                                "
                             >
                                 <NativeSelectOption
                                     v-for="option in selectable"
                                     :key="`${option.provider}:${option.model}`"
                                     :value="`${option.provider}:${option.model}`"
                                 >
-                                @update:model-value="
-                                    setFeatureModel(entry, $event)
-                                "
                                     {{ option.label }}
                                 </NativeSelectOption>
                             </NativeSelect>
@@ -603,9 +609,15 @@ function saveAvatarDefault(): void {
                                     {{ pair.provider }} · {{ pair.model }}
                                 </div>
                             </TableCell>
-                            <TableCell>${{ pair.latest.input_rate }}</TableCell>
                             <TableCell
-                                >${{ pair.latest.output_rate }}</TableCell
+                                >${{
+                                    formatAiRate(pair.latest.input_rate)
+                                }}</TableCell
+                            >
+                            <TableCell
+                                >${{
+                                    formatAiRate(pair.latest.output_rate)
+                                }}</TableCell
                             >
                             <TableCell>
                                 {{ shortDate(pair.latest.effective_from) }}
@@ -648,12 +660,6 @@ function saveAvatarDefault(): void {
                                         }}
                                     </Button>
                                 </div>
-                                <p
-                                    v-if="statusForm.errors.is_active"
-                                    class="mt-1 text-xs text-destructive"
-                                >
-                                    {{ statusForm.errors.is_active }}
-                                </p>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="models.length === 0">
@@ -836,7 +842,10 @@ function saveAvatarDefault(): void {
                             <Label for="add-input-rate">Input rate</Label>
                             <Input
                                 :model-value="
-                                    selectedProviderModel?.input_rate ?? ''
+                                    formatAiRate(
+                                        selectedProviderModel?.input_rate ??
+                                            null,
+                                    )
                                 "
                                 id="add-input-rate"
                                 disabled
@@ -846,7 +855,10 @@ function saveAvatarDefault(): void {
                             <Label for="add-output-rate">Output rate</Label>
                             <Input
                                 :model-value="
-                                    selectedProviderModel?.output_rate ?? ''
+                                    formatAiRate(
+                                        selectedProviderModel?.output_rate ??
+                                            null,
+                                    )
                                 "
                                 id="add-output-rate"
                                 disabled
@@ -856,8 +868,10 @@ function saveAvatarDefault(): void {
                             <Label for="add-cached-rate"> Cached input </Label>
                             <Input
                                 :model-value="
-                                    selectedProviderModel?.cached_input_rate ??
-                                    ''
+                                    formatAiRate(
+                                        selectedProviderModel?.cached_input_rate ??
+                                            null,
+                                    )
                                 "
                                 id="add-cached-rate"
                                 disabled
@@ -920,12 +934,18 @@ function saveAvatarDefault(): void {
                     </DialogTitle>
                     <DialogDescription>
                         This inserts a new row effective now. Current rates: ${{
-                            ratePair?.latest.input_rate
+                            ratePair
+                                ? formatAiRate(ratePair.latest.input_rate)
+                                : ''
                         }}
-                        in / ${{ ratePair?.latest.output_rate }} out. Older
-                        usage keeps the rate it was charged at. This is also how
-                        a change the daily sync held back is applied after
-                        review.
+                        in / ${{
+                            ratePair
+                                ? formatAiRate(ratePair.latest.output_rate)
+                                : ''
+                        }}
+                        out. Older usage keeps the rate it was charged at. This
+                        is also how a change the daily sync held back is applied
+                        after review.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -993,8 +1013,6 @@ function saveAvatarDefault(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    </div>
-</template>
 
         <Dialog v-model:open="applyDefaultsConfirmOpen">
             <DialogContent>
@@ -1042,3 +1060,5 @@ function saveAvatarDefault(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    </div>
+</template>

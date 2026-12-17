@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Queries\FeatureAiSettings;
 use App\Support\AiCallResult;
 use App\Support\AiGateway;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\TextResponse;
@@ -32,6 +33,15 @@ it('refuses a guest and a learner, and opens for an admin', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('admin.aiSettings.index'))
         ->assertForbidden();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.aiSettings.index'))
+        ->assertOk();
+});
+
+it('rebuilds the active model cache when it contains an unexpected value', function (): void {
+    AiModel::factory()->create();
+    Cache::put('ai-models.active', new stdClass);
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.aiSettings.index'))

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\BillingEvent;
 use App\Models\User;
 use App\Notifications\BillingNotice;
+use Illuminate\Support\Carbon;
 
 /*
  * The notice is delivered on the real mail and database channels. What matters
@@ -40,7 +41,7 @@ it('writes the inbox row the email describes', function (): void {
 });
 
 it('stores a notice on the real database channel', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     /** @var User $user */
     $user = User::factory()->create();

@@ -44,7 +44,7 @@ function noticeTestRow(User $user): array
 }
 
 it('tells the learner the trial started with its end date and credits', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = User::factory()->create();
 
@@ -65,7 +65,7 @@ it('tells the learner the trial started with its end date and credits', function
 });
 
 it('stays silent when the trial is refused', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = User::factory()->create();
 
@@ -121,7 +121,7 @@ it('tells the learner a scheduled downgrade waits for the renewal', function ():
 });
 
 it('names the renewal date the paid period ends on', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = noticeTestSubscriber(billingPlan('pro'));
 
@@ -150,7 +150,7 @@ it('notifies nobody when a plan change is refused', function (): void {
 });
 
 it('tells the learner a cancellation runs to the end of the paid period', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = noticeTestSubscriber(billingPlan('pro'));
 

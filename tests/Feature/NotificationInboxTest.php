@@ -35,7 +35,7 @@ function inboxDeliver(User $user, array $events, string $invoiceId = 'in_1'): vo
 }
 
 it('lists the inbox newest first with unread ones marked', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
     $user = User::factory()->create();
     inboxDeliver($user, [
         BillingEvent::TrialStarted,
@@ -63,7 +63,7 @@ it('lists the inbox newest first with unread ones marked', function (): void {
 });
 
 it('pages through older notices', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
     $user = User::factory()->create();
     inboxDeliver($user, array_fill(0, 25, BillingEvent::PaymentReceived));
 

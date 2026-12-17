@@ -37,6 +37,15 @@ Schedule::command('billing:notify-trials-ending')
     ->withoutOverlapping();
 
 /*
+ * The practice reminders. Each learner chooses their own local time, so the
+ * evaluator runs every minute; a learner's local day is reserved before
+ * sending, making a repeated or overlapping run harmless.
+ */
+Schedule::command('reminders:send')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+/*
  * The daily AI pricing sync. It writes only when a published rate actually
  * changed and holds a large jump for admin review, so a repeated run is a
  * no-op rather than a second row.

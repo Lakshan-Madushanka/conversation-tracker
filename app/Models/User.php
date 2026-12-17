@@ -177,6 +177,21 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Whether this learner may receive a practice reminder right now.
+     *
+     * A reminder leads to Review, which needs active Premium access, and
+     * suspended or deletion-pending accounts get nothing. The saved reminder
+     * choices stay in place, so reminders resume when access and the account
+     * are active again.
+     */
+    public function canReceivePracticeReminders(): bool
+    {
+        return $this->hasPremiumAccess()
+            && ! $this->isSuspended()
+            && ! $this->isPendingDeletion();
+    }
+
+    /**
      * Whether this account has ever used the card-free trial.
      *
      * trial_ends_at is cleared when a subscription starts, so trial_used_at is

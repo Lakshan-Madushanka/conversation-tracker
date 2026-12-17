@@ -7,6 +7,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { toast } from 'vue-sonner';
 import { Select } from '@/components/ui/select';
 import {
     resetVoicePreference,
@@ -16,15 +17,33 @@ import { setSpeech } from '@/lib/speech';
 import type { SpeechProvider, SpeechVoice } from '@/lib/speech';
 import Preferences from '@/pages/settings/Preferences.vue';
 
+interface PatchOptions {
+    onSuccess?: () => void;
+    onError?: (errors: Record<string, string>) => void;
+    onFinish?: () => void;
+}
+
 /** Every preference save the screen sends. */
-const patches: { url: string; data: unknown }[] = [];
+const patches: { url: string; data: unknown; options?: PatchOptions }[] = [];
+const inertiaState = vi.hoisted(() => ({
+    pageProps: {} as Record<string, unknown>,
+}));
+
+vi.mock('vue-sonner', () => ({
+    toast: {
+        error: vi.fn(),
+        success: vi.fn(),
+    },
+}));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
     Head: { name: 'Head', render: () => null },
+    usePage: () => ({ props: inertiaState.pageProps }),
     router: {
-        patch: (url: string, data: unknown): void => {
-            patches.push({ url, data });
+        patch: (url: string, data: unknown, options?: PatchOptions): void => {
+            patches.push({ url, data, options });
+            options?.onFinish?.();
         },
     },
 }));
@@ -77,7 +96,9 @@ function mountPreferences(
 
 beforeEach(() => {
     patches.length = 0;
+    inertiaState.pageProps = {};
     resetVoicePreference();
+    vi.mocked(toast.error).mockClear();
 });
 
 afterEach(() => {
@@ -156,5 +177,174 @@ describe('the reading speed preference', () => {
         await flushPromises();
 
         expect(wrapper.get('button[aria-pressed="true"]').text()).toBe('1.25×');
+    });
+});
+
+describe('the daily reminder preference', () => {
+    function withReminder(
+        reminder: Partial<{
+            enabled: boolean;
+            time: string;
+            days: number[];
+            timezone: string;
+        }> = {},
+    ): void {
+        inertiaState.pageProps = {
+            reminder: {
+                enabled: true,
+                time: '18:30',
+                days: [1, 3, 5],
+                timezone: 'Asia/Colombo',
+                ...reminder,
+            },
+        };
+    }
+
+    it('shows the saved switch, time and days', () => {
+        withReminder();
+
+        const wrapper = mountPreferences();
+        const time = wrapper.get('#reminder-time');
+        const dayButtons = wrapper.findAll(
+            '[role="group"][aria-labelledby="reminder-days-label"] button',
+        );
+
+        expect(
+            wrapper
+                .get('button[aria-label="Remind me to review"]')
+                .attributes('data-state'),
+        ).toBe('checked');
+        expect((time.element as HTMLInputElement).value).toBe('18:30');
+        expect(time.attributes('disabled')).toBeUndefined();
+        expect(dayButtons).toHaveLength(7);
+        expect(
+            dayButtons.map((button) => button.attributes('aria-label')),
+        ).toEqual([
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+            'Sunday',
+        ]);
+        expect(
+            dayButtons.map((button) => button.attributes('aria-pressed')),
+        ).toEqual(['true', 'false', 'true', 'false', 'true', 'false', 'false']);
+    });
+
+    it('disables the time and day controls while reminders are off', () => {
+        withReminder({ enabled: false });
+
+        const wrapper = mountPreferences();
+
+        expect(
+            wrapper
+                .get('button[aria-label="Remind me to review"]')
+                .attributes('data-state'),
+        ).toBe('unchecked');
+        expect(
+            wrapper.get('#reminder-time').attributes('disabled'),
+        ).toBeDefined();
+
+        for (const button of wrapper.findAll(
+            '[role="group"][aria-labelledby="reminder-days-label"] button',
+        )) {
+            expect(button.attributes('disabled')).toBeDefined();
+        }
+    });
+
+    it('turns reminders on and saves the current choices', async () => {
+        withReminder({ enabled: false });
+
+        const wrapper = mountPreferences();
+
+        await wrapper
+            .get('button[aria-label="Remind me to review"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(patches).toHaveLength(1);
+        expect(patches[0]?.url).toBe('/settings/reminders');
+        expect(patches[0]?.data).toMatchObject({
+            enabled: true,
+            time: '18:30',
+            days: [1, 3, 5],
+        });
+        const payload = patches[0]?.data as { timezone?: unknown } | undefined;
+        expect(typeof payload?.timezone).toBe('string');
+
+        patches[0]?.options?.onSuccess?.();
+        await flushPromises();
+
+        expect(wrapper.get('[role="status"]').text()).toBe('Saved');
+    });
+
+    it('saves a changed reminder time', async () => {
+        withReminder();
+
+        const wrapper = mountPreferences();
+        const time = wrapper.get('#reminder-time');
+
+        await time.setValue('19:45');
+        await flushPromises();
+
+        expect(patches).toHaveLength(1);
+        expect(patches[0]?.data).toMatchObject({
+            enabled: true,
+            time: '19:45',
+            days: [1, 3, 5],
+        });
+    });
+
+    it('adds and removes a selected weekday', async () => {
+        withReminder();
+
+        const wrapper = mountPreferences();
+
+        await wrapper.get('button[aria-label="Tuesday"]').trigger('click');
+        await flushPromises();
+
+        expect(patches[0]?.data).toMatchObject({
+            days: [1, 2, 3, 5],
+        });
+        expect(
+            wrapper
+                .get('button[aria-label="Tuesday"]')
+                .attributes('aria-pressed'),
+        ).toBe('true');
+
+        await wrapper.get('button[aria-label="Monday"]').trigger('click');
+        await flushPromises();
+
+        expect(patches[1]?.data).toMatchObject({
+            days: [2, 3, 5],
+        });
+    });
+
+    it('puts the previous choice back when saving fails', async () => {
+        withReminder();
+
+        const wrapper = mountPreferences();
+
+        await wrapper.get('button[aria-label="Tuesday"]').trigger('click');
+        await flushPromises();
+
+        patches[0]?.options?.onError?.({
+            days: 'Choose at least one day for your reminder.',
+        });
+        await flushPromises();
+
+        expect(
+            wrapper
+                .get('button[aria-label="Tuesday"]')
+                .attributes('aria-pressed'),
+        ).toBe('false');
+        expect(toast.error).toHaveBeenCalledWith(
+            'We could not save your reminder settings',
+            {
+                description: 'Choose at least one day for your reminder.',
+            },
+        );
     });
 });

@@ -271,7 +271,7 @@ it('announces the plan a first payment opened', function (): void {
 });
 
 it('announces a renewal with the date it renews on', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = User::factory()->create(['stripe_id' => 'cus_cycle']);
 
@@ -329,7 +329,7 @@ it('says nothing about an invoice that paid no plan', function (): void {
 });
 
 it('warns about a renewal once per paid period', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $user = User::factory()->create(['stripe_id' => 'cus_warn']);
 
@@ -370,7 +370,7 @@ it('warns about a renewal once per paid period', function (): void {
 });
 
 it('skips the renewal warning for a trial, a cancelling subscription and a free invoice', function (): void {
-    $this->freezeTime();
+    Carbon::setTestNow('2026-12-16 10:00:00');
 
     $trialing = User::factory()->create(['stripe_id' => 'cus_warn_trial']);
     $trialing->subscriptions()->create([

@@ -47,8 +47,10 @@ use App\Http\Controllers\NotificationApiController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlansController;
 use App\Http\Controllers\PracticeSessionController;
+use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReadAloudPreferenceController;
+use App\Http\Controllers\ReminderPreferenceController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewSuggestionController;
 use App\Http\Controllers\SecurityController;
@@ -400,11 +402,13 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/notifications/{notification}/read', [NotificationApiController::class, 'read'])
         ->name('notifications.read');
 
-    Route::inertia('/settings', 'settings/Preferences')->name('settings.index');
+    Route::get('/settings', PreferencesController::class)->name('settings.index');
     Route::patch('/settings/read-aloud', [ReadAloudPreferenceController::class, 'update'])
         ->name('settings.readAloud.update');
     Route::patch('/settings/avatar', [AvatarPreferenceController::class, 'update'])
         ->name('settings.avatar.update');
+    Route::patch('/settings/reminders', [ReminderPreferenceController::class, 'update'])
+        ->name('settings.reminders.update');
     Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
 
     // The learner's own billing and credit history: the balance they hold,

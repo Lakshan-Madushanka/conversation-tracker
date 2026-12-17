@@ -85,6 +85,11 @@ class DatabaseSeeder extends Seeder
             CurrentLearner::runAs($demo, fn () => $this->call(LibrarySeeder::class));
         }
 
+        // Named reminder fixtures cover every F9 path by hand: due slots,
+        // missed-day follow-ups, rotation, suppression, eligibility and
+        // delivery states. The seeder refuses to run outside local.
+        $this->call(ReminderSeeder::class);
+
         // The second learner exists only to prove isolation locally: both
         // accounts hold a topic, board, word, mistake and daily review with
         // the very same names, keys and identities.

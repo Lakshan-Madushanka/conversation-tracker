@@ -2,8 +2,10 @@
 import { ref, watch } from 'vue';
 import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
+import type { AcceptableValue } from 'reka-ui';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Command,
@@ -44,7 +46,10 @@ import {
 import AppLayout from '@/layouts/AppLayout.vue';
 import { shortDate } from '@/lib/format';
 import { index as aiSettingsIndex } from '@/routes/admin/aiSettings';
-import { update as updateFeatureSetting } from '@/routes/admin/aiSettings/features';
+import {
+    applyDefault as applyFeatureDefaults,
+    update as updateFeatureSetting,
+} from '@/routes/admin/aiSettings/features';
 import { store as storeModel } from '@/routes/admin/aiSettings/models';
 import { index as providerModelsIndex } from '@/routes/admin/aiSettings/providers/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
@@ -162,6 +167,13 @@ const featureForms = props.features.map((feature) => ({
     }),
 }));
 
+const configuredFeatures = ref(
+    new Set(
+        props.features
+            .filter((feature) => feature.setting !== null)
+            .map((feature) => feature.feature),
+    ),
+);
 function saveFeature(entry: (typeof featureForms)[number]): void {
     entry.form.transform((data) => ({
         ...data,
@@ -175,6 +187,63 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
 }
 
 const addModelOpen = ref(false);
+function setFeatureModel(
+    entry: (typeof featureForms)[number],
+    selectedModel: AcceptableValue,
+): void {
+    if (typeof selectedModel !== 'string') {
+        return;
+    }
+
+    const option = props.selectable.find(
+        (candidate) =>
+            `${candidate.provider}:${candidate.model}` === selectedModel,
+    );
+
+    if (option) {
+        entry.form.provider = option.provider;
+        entry.form.model = option.model;
+    }
+}
+
+const applyDefaultsForm = useForm({
+    provider: '',
+    model: '',
+    max_tokens: 1024,
+});
+const applyDefaultsConfirmOpen = ref(false);
+
+function applyFeatureDefaultsToAll(): void {
+    const entry =
+        featureForms.find((feature) =>
+            configuredFeatures.value.has(feature.feature),
+        ) ?? featureForms[0];
+
+    if (!entry) {
+        return;
+    }
+
+    applyDefaultsForm.provider = entry.form.provider;
+    applyDefaultsForm.model = entry.form.model;
+    applyDefaultsForm.max_tokens = entry.form.max_tokens;
+
+    applyDefaultsForm.put(applyFeatureDefaults.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            for (const feature of featureForms) {
+                feature.form.provider = entry.form.provider;
+                feature.form.model = entry.form.model;
+                feature.form.max_tokens = entry.form.max_tokens;
+            }
+
+            configuredFeatures.value = new Set(
+                featureForms.map((feature) => feature.feature),
+            );
+            applyDefaultsConfirmOpen.value = false;
+        },
+    });
+}
+
 const addModelForm = useForm({
     provider: props.providers[0] ?? 'openai',
     model: '',
@@ -327,21 +396,34 @@ function saveAvatarDefault(): void {
             description="Choose the model each AI feature calls, bound its tokens, and keep the rate history every call charges from. Rates are never edited in place: a change adds a new row."
         />
 
-        <p
-            v-if="statusFlash"
-            class="mb-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
-            role="status"
-        >
+        <Alert v-if="statusFlash" variant="success" class="mb-4" role="status">
+            <CheckIcon aria-hidden="true" />
             {{ statusFlash }}
         </p>
 
         <section class="mb-8" aria-labelledby="features-heading">
-            <h2 id="features-heading" class="mb-1 text-base font-semibold">
-                Model per feature
-            </h2>
+            <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="features-heading" class="text-base font-semibold">
+                    Model per feature
+                </h2>
+                <Button
+                    type="button"
+                    :disabled="
+                        applyDefaultsForm.processing ||
+                        selectable.length === 0 ||
+                        featureForms.length === 0
+                    "
+                    @click="applyDefaultsConfirmOpen = true"
+                >
+                    Apply default to all features
+                </Button>
+            </div>
             <p class="mb-4 text-sm text-muted-foreground">
                 Only models with an active price are selectable. Every paid call
-                is bounded by its feature's max tokens.
+                is bounded by its feature's max tokens. Applying the default
+                copies the first configured feature's model and token limit (or
+                the first feature's current selection if none is configured)
+                while keeping other feature-specific settings.
             </p>
 
             <div class="grid gap-4">
@@ -350,20 +432,37 @@ function saveAvatarDefault(): void {
                     :key="entry.feature"
                     class="rounded-lg border p-4"
                 >
-                    <div class="mb-3 font-medium">{{ entry.label }}</div>
+                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                        <div class="font-medium">{{ entry.label }}</div>
+                        <Badge
+                            v-if="!configuredFeatures.has(entry.feature)"
+                            variant="outline"
+                            class="border-amber-600 text-amber-800 dark:border-amber-400 dark:text-amber-300"
+                        >
+                            Not configured
+                        </Badge>
+                    </div>
 
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="grid gap-1.5 lg:col-span-2">
                             <Label :for="`model-${entry.feature}`">Model</Label>
+                    :class="
+                        configuredFeatures.has(entry.feature)
+                            ? ''
+                            : 'border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20'
+                    "
                             <NativeSelect
-                                v-model="entry.form.model"
+                                :model-value="`${entry.form.provider}:${entry.form.model}`"
                                 :id="`model-${entry.feature}`"
                             >
                                 <NativeSelectOption
                                     v-for="option in selectable"
                                     :key="`${option.provider}:${option.model}`"
-                                    :value="option.model"
+                                    :value="`${option.provider}:${option.model}`"
                                 >
+                                @update:model-value="
+                                    setFeatureModel(entry, $event)
+                                "
                                     {{ option.label }}
                                 </NativeSelectOption>
                             </NativeSelect>
@@ -896,3 +995,50 @@ function saveAvatarDefault(): void {
         </Dialog>
     </div>
 </template>
+
+        <Dialog v-model:open="applyDefaultsConfirmOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Apply defaults to every AI feature?</DialogTitle
+                    >
+                    <DialogDescription>
+                        This will apply the model and max token limit from the
+                        first configured feature (or the first feature if none
+                        are configured) to all features. Existing temperatures
+                        and feature-specific options will be kept.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <p
+                    v-if="
+                        applyDefaultsForm.errors.provider ||
+                        applyDefaultsForm.errors.model ||
+                        applyDefaultsForm.errors.max_tokens
+                    "
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{
+                        applyDefaultsForm.errors.provider ??
+                        applyDefaultsForm.errors.model ??
+                        applyDefaultsForm.errors.max_tokens
+                    }}
+                </p>
+
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline">
+                            Cancel
+                        </Button>
+                    </DialogClose>
+                    <Button
+                        type="button"
+                        :disabled="applyDefaultsForm.processing"
+                        @click="applyFeatureDefaultsToAll"
+                    >
+                        Apply to all features
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>

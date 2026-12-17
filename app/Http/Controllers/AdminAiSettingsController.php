@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\Admin\ApplyAiFeatureDefaults;
 use App\Actions\Admin\ChangeAiModelStatus;
 use App\Actions\Admin\InsertAiModelRate;
 use App\Actions\Admin\UpdateFeatureAiSetting;
 use App\Enums\AiFeature;
 use App\Enums\AiProvider;
 use App\Enums\AvatarStyle;
+use App\Http\Requests\Admin\ApplyAiFeatureDefaultsRequest;
 use App\Http\Requests\Admin\ChangeAiModelStatusRequest;
 use App\Http\Requests\Admin\InsertAiModelRateRequest;
 use App\Http\Requests\Admin\StoreAiModelRequest;
@@ -155,6 +157,23 @@ final class AdminAiSettingsController extends Controller
         );
 
         return back()->with('status', 'The '.$aiFeature->label().' model is saved.');
+    }
+
+    public function applyFeatureDefaults(
+        ApplyAiFeatureDefaultsRequest $request,
+        ApplyAiFeatureDefaults $applyAiFeatureDefaults,
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $applyAiFeatureDefaults->handle(
+            actor: $actor,
+            provider: AiProvider::from($request->string('provider')->toString()),
+            model: $request->string('model')->trim()->toString(),
+            maxTokens: $request->integer('max_tokens'),
+        );
+
+        return back()->with('status', 'The selected model and token limit are applied to every AI feature.');
     }
 
     public function providerModels(string $provider, AiProviderModels $providerModels): JsonResponse

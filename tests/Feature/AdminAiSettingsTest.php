@@ -85,6 +85,70 @@ it('stores the topic count on the feature that counts, and leaves it off the oth
 
     $this->actingAs($admin)->put(
         route('admin.aiSettings.features.update', AiFeature::FeedbackAutofill->value),
+it('applies a feature model and token limit to every feature while keeping feature-specific settings', function (): void {
+    $admin = User::factory()->admin()->create();
+    AiModel::factory()->gemini()->create();
+    FeatureAiSetting::factory()
+        ->feature(AiFeature::TopicSuggestion)
+        ->create(['temperature' => 0.4, 'options' => ['topic_count' => 6]]);
+    FeatureAiSetting::factory()
+        ->feature(AiFeature::RolePlayQuestion)
+        ->create(['temperature' => 0.8]);
+
+    app(FeatureAiSettings::class)->all();
+
+    $this->actingAs($admin)->put(route('admin.aiSettings.features.applyDefault'), [
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
+        'max_tokens' => 768,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $topics = FeatureAiSetting::query()
+        ->where('feature', AiFeature::TopicSuggestion->value)
+        ->sole();
+    $rolePlay = FeatureAiSetting::query()
+        ->where('feature', AiFeature::RolePlayQuestion->value)
+        ->sole();
+
+    expect(FeatureAiSetting::query()->count())->toBe(3)
+        ->and($topics->provider->value)->toBe('gemini')
+        ->and($topics->model)->toBe('gemini-2.5-flash')
+        ->and($topics->max_tokens)->toBe(768)
+        ->and($topics->temperature)->toBe(0.4)
+        ->and($topics->topicCount())->toBe(6)
+        ->and($rolePlay->max_tokens)->toBe(768)
+        ->and($rolePlay->temperature)->toBe(0.8)
+        ->and(app(FeatureAiSettings::class)->for(AiFeature::FeedbackAutofill)?->model)->toBe('gemini-2.5-flash')
+        ->and(AuditLog::query()->where('event', 'ai.feature_setting.updated')->count())->toBe(3);
+});
+
+it('refuses to apply feature defaults to learners', function (): void {
+    AiModel::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('admin.aiSettings.features.applyDefault'), [
+            'provider' => 'openai',
+            'model' => 'gpt-5-mini',
+            'max_tokens' => 1024,
+        ])
+        ->assertForbidden();
+
+    expect(FeatureAiSetting::query()->count())->toBe(0);
+});
+
+it('does not partially apply defaults when the model has no active price', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->put(route('admin.aiSettings.features.applyDefault'), [
+        'provider' => 'openai',
+        'model' => 'unpriced-model',
+        'max_tokens' => 1024,
+    ])->assertSessionHasErrors('model');
+
+    expect(FeatureAiSetting::query()->count())->toBe(0)
+        ->and(AuditLog::query()->where('event', 'ai.feature_setting.updated')->count())->toBe(0);
+});
+
         ['provider' => 'openai', 'model' => 'gpt-5-mini', 'max_tokens' => 1024, 'topic_count' => '9'],
     )->assertSessionHasNoErrors();
 

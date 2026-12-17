@@ -475,6 +475,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             ->name('aiSettings.providers.models.index');
 
         Route::middleware('throttle:admin-writes')->group(function (): void {
+            Route::put('/ai-settings/features/apply-default', [AdminAiSettingsController::class, 'applyFeatureDefaults'])
+                ->name('aiSettings.features.applyDefault');
             Route::put('/ai-settings/features/{feature}', [AdminAiSettingsController::class, 'updateFeatureSetting'])
                 ->name('aiSettings.features.update');
             Route::post('/ai-settings/models', [AdminAiSettingsController::class, 'storeModel'])

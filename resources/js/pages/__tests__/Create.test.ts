@@ -4,7 +4,11 @@ import { router } from '@inertiajs/vue3';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import Create from '@/pages/sessions/Create.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
-import type { PracticeQuestionData, PracticeSessionData } from '@/types';
+import type {
+    AiModeConfig,
+    PracticeQuestionData,
+    PracticeSessionData,
+} from '@/types';
 
 function question(
     overrides: Partial<PracticeQuestionData> = {},
@@ -40,7 +44,11 @@ function savedSession(
 let mounted: VueWrapper | undefined;
 
 async function mountCreate(
-    props: Partial<{ topics: []; session: PracticeSessionData | null }> = {},
+    props: Partial<{
+        topics: [];
+        session: PracticeSessionData | null;
+        ai: AiModeConfig;
+    }> = {},
 ): Promise<VueWrapper> {
     mounted = mount(Create, {
         attachTo: document.body,
@@ -101,6 +109,85 @@ afterEach(() => {
 });
 
 describe('the plain editor', () => {
+    it('explains why AI options are hidden when Premium is required', async () => {
+        const wrapper = await mountCreate({
+            ai: {
+                blocker: 'premium_required',
+                features: {},
+                plans_url: '/plans',
+            },
+        });
+
+        expect(wrapper.text()).toContain('AI options require Premium');
+        expect(
+            wrapper
+                .get('[data-slot="alert"] a[href="/plans"]')
+                .attributes('href'),
+        ).toBe('/plans');
+    });
+
+    it('explains when no AI features have been configured', async () => {
+        const wrapper = await mountCreate({
+            ai: {
+                blocker: null,
+                features: {
+                    topic_suggestion: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                    role_play_question: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                    feedback_autofill: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                },
+                plans_url: '/plans',
+            },
+        });
+
+        expect(wrapper.text()).toContain('AI options are not configured');
+        expect(wrapper.text()).toContain('ask an administrator');
+        expect(
+            wrapper.findAll('[data-slot="alert"] a[href="/plans"]'),
+        ).toHaveLength(0);
+    });
+
+    it('shows Premium AI options disabled until their features are configured', async () => {
+        const wrapper = await mountCreate({
+            ai: {
+                blocker: null,
+                features: {
+                    topic_suggestion: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                    role_play_question: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                    feedback_autofill: {
+                        ready: false,
+                        reason: 'not_configured',
+                    },
+                },
+                plans_url: '/plans',
+            },
+        });
+
+        expect(button(wrapper, 'Suggest a topic').element.disabled).toBe(true);
+        expect(
+            document.querySelector<HTMLButtonElement>('[data-role-play-ask]')
+                ?.disabled,
+        ).toBe(true);
+        expect(
+            document.querySelector<HTMLButtonElement>('[data-ai-autofill]')
+                ?.disabled,
+        ).toBe(true);
+    });
+
     it('offers the guided order beside the finish', async () => {
         const wrapper = await mountCreate();
 
@@ -132,6 +219,28 @@ describe('the plain editor', () => {
 });
 
 describe('walking through the steps', () => {
+    it('explains why AI options are hidden in guided mode too', async () => {
+        window.history.replaceState(
+            null,
+            '',
+            '/sessions/create?guided=1&question=1&step=topic',
+        );
+        const wrapper = await mountCreate({
+            ai: {
+                blocker: 'premium_required',
+                features: {},
+                plans_url: '/plans',
+            },
+        });
+
+        expect(wrapper.text()).toContain('AI options require Premium');
+        expect(
+            wrapper
+                .get('[data-slot="alert"] a[href="/plans"]')
+                .attributes('href'),
+        ).toBe('/plans');
+    });
+
     it('moves one step at a time, keeping the address with it', async () => {
         const wrapper = await mountCreate({ session: savedSession() });
 

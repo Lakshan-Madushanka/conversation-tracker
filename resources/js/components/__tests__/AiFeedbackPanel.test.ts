@@ -123,7 +123,7 @@ describe('who is offered the marking', () => {
         expect(document.body.textContent).not.toContain('AI feedback');
     });
 
-    it('hides the surface for a feature the admin has not switched on', () => {
+    it('shows a disabled option until the admin configures the feature', async () => {
         mountPanel({
             ai: config({
                 features: {
@@ -135,7 +135,14 @@ describe('who is offered the marking', () => {
             }),
         });
 
-        expect(askButton()).toBeNull();
+        expect(askButton()?.disabled).toBe(true);
+        expect(document.body.textContent).toContain(
+            'Ask an administrator to configure this AI feature.',
+        );
+
+        await pressAsk();
+
+        expect(autofill).not.toHaveBeenCalled();
     });
 
     it('shows the way to buy credits rather than a button that cannot spend them', async () => {

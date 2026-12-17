@@ -121,7 +121,7 @@ describe('what the panel offers', () => {
         expect(document.body.textContent ?? '').toBe('');
     });
 
-    it('shows nothing for a feature the admin has not switched on', () => {
+    it('shows a disabled option until the admin configures the feature', async () => {
         render(
             config({
                 features: {
@@ -133,7 +133,14 @@ describe('what the panel offers', () => {
             }),
         );
 
-        expect(askButton()).toBeUndefined();
+        expect(askButton()?.disabled).toBe(true);
+        expect(document.body.textContent).toContain(
+            'Ask an administrator to configure this AI feature.',
+        );
+
+        await pressAsk();
+
+        expect(asked).not.toHaveBeenCalled();
     });
 
     it('sends a learner out of credits to the plans instead of a dead button', () => {

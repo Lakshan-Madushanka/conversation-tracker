@@ -69,7 +69,7 @@ describe('what the editor is allowed to offer', () => {
         expect(aiOffer(lapsed, 'role_play_question')).toBe('hidden');
     });
 
-    it('hides a feature the admin has not configured or priced', () => {
+    it('marks a feature the admin has not configured or priced unavailable', () => {
         const notReady = config({
             features: {
                 topic_suggestion: { ready: false, reason: 'not_configured' },
@@ -77,8 +77,8 @@ describe('what the editor is allowed to offer', () => {
             },
         });
 
-        expect(aiOffer(notReady, 'topic_suggestion')).toBe('hidden');
-        expect(aiOffer(notReady, 'feedback_autofill')).toBe('hidden');
+        expect(aiOffer(notReady, 'topic_suggestion')).toBe('unavailable');
+        expect(aiOffer(notReady, 'feedback_autofill')).toBe('unavailable');
     });
 
     it('shows an exhausted balance as its own answer, not as a missing feature', () => {

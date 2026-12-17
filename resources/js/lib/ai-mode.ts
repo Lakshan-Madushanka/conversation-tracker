@@ -51,6 +51,8 @@ const UNAVAILABLE_MESSAGE =
 export type AiOffer =
     /** Offer it: the feature is configured and the learner can pay for it. */
     | 'available'
+    /** Show the option disabled until an admin configures a priced model. */
+    | 'unavailable'
     /** Show it disabled with the plans address: the credits, not the feature, ran out. */
     | 'out_of_credits'
     /** Offer nothing at all. */
@@ -62,9 +64,9 @@ export type AiOffer =
  * The server already decided this; the page is only repeating it so no screen
  * offers a button the gateway would refuse. A learner without Premium is offered
  * nothing at all, which is also what keeps the avatar and speech models from being
- * downloaded. A feature the admin has not configured or priced is hidden for the
- * same reason: there is nothing the learner can do about it. Out of credits is the
- * one refusal worth showing, because buying more is the learner's to decide.
+ * downloaded. A Premium learner sees a disabled option when its feature is not
+ * configured, so its availability is clear without offering a call the gateway
+ * would refuse. Out of credits is shown as a plans link instead.
  */
 export function aiOffer(
     config: AiModeConfig | undefined,
@@ -80,7 +82,11 @@ export function aiOffer(
         return 'available';
     }
 
-    return config.blocker === 'credits_exhausted' ? 'out_of_credits' : 'hidden';
+    if (config.blocker === 'credits_exhausted') {
+        return 'out_of_credits';
+    }
+
+    return 'unavailable';
 }
 
 /**

@@ -162,6 +162,34 @@ const topic = ref(props.session?.topic.name ?? '');
 const questions = ref<PracticeQuestionForm[]>(initialQuestions());
 
 const rolePlayOffer = computed(() => aiOffer(props.ai, 'role_play_question'));
+const aiAvailabilityNotice = computed(() => {
+    if (props.ai === undefined) {
+        return null;
+    }
+
+    if (props.ai.blocker === 'premium_required') {
+        return {
+            title: 'AI options require Premium',
+            description:
+                'Upgrade to Premium to use AI topic suggestions, role-play, and feedback.',
+            plansUrl: props.ai.plans_url,
+        };
+    }
+
+    if (
+        props.ai.blocker !== null ||
+        Object.values(props.ai.features).some((feature) => feature?.ready)
+    ) {
+        return null;
+    }
+
+    return {
+        title: 'AI options are not configured',
+        description:
+            'AI tools have not been set up yet. Please ask an administrator to configure them.',
+        plansUrl: null,
+    };
+});
 
 /**
  * Whether a recording may be turned into words on this device. Speech costs no
@@ -1304,6 +1332,24 @@ onBeforeUnmount(() => {
                 @restore="restoreArchivedSession"
             />
 
+            <Alert
+                v-if="aiAvailabilityNotice !== null"
+                class="mb-4"
+                role="status"
+            >
+                <InfoIcon aria-hidden="true" />
+                <AlertTitle>{{ aiAvailabilityNotice.title }}</AlertTitle>
+                <AlertDescription>
+                    {{ aiAvailabilityNotice.description }}
+                    <Link
+                        v-if="aiAvailabilityNotice.plansUrl !== null"
+                        :href="aiAvailabilityNotice.plansUrl"
+                    >
+                        View plans
+                    </Link>
+                </AlertDescription>
+            </Alert>
+
             <GuidedStep
                 :label="guidedMeta.label"
                 :step-number="guidedMeta.stepNumber"
@@ -1511,6 +1557,24 @@ onBeforeUnmount(() => {
                 @retry="retry"
                 @restore="restoreArchivedSession"
             />
+
+            <Alert
+                v-if="aiAvailabilityNotice !== null"
+                class="mb-4"
+                role="status"
+            >
+                <InfoIcon aria-hidden="true" />
+                <AlertTitle>{{ aiAvailabilityNotice.title }}</AlertTitle>
+                <AlertDescription>
+                    {{ aiAvailabilityNotice.description }}
+                    <Link
+                        v-if="aiAvailabilityNotice.plansUrl !== null"
+                        :href="aiAvailabilityNotice.plansUrl"
+                    >
+                        View plans
+                    </Link>
+                </AlertDescription>
+            </Alert>
 
             <Alert v-if="targetNotice !== ''" class="mb-4" role="status">
                 <InfoIcon aria-hidden="true" />

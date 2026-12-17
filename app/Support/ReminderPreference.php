@@ -93,4 +93,27 @@ final class ReminderPreference
 
         return $value;
     }
+
+    /**
+     * The readable reminder preference from a learner's stored key/value rows.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array{enabled: bool, time: string, days: list<int>, timezone: string}
+     */
+    public static function fromValues(array $values): array
+    {
+        $storedDays = $values[self::DAYS_KEY] ?? null;
+
+        return [
+            'enabled' => ($values[self::ENABLED_KEY] ?? null) === '1',
+            'time' => self::validTime($values[self::TIME_KEY] ?? null)
+                ?? self::DEFAULT_TIME,
+            'days' => is_string($storedDays)
+                ? self::decodeDays($storedDays)
+                : self::defaultDays(),
+            'timezone' => LearnerTimezone::normalise(
+                $values[self::TIMEZONE_KEY] ?? null,
+            ),
+        ];
+    }
 }

@@ -6,7 +6,6 @@ namespace App\Queries;
 
 use App\Models\Setting;
 use App\Support\CurrentLearner;
-use App\Support\LearnerTimezone;
 use App\Support\ReminderPreference;
 
 /**
@@ -38,12 +37,11 @@ final readonly class ReminderPreferenceStatus
 
         $days = $values->get(ReminderPreference::DAYS_KEY);
 
-        return [
-            'enabled' => $values->get(ReminderPreference::ENABLED_KEY) === '1',
-            'time' => ReminderPreference::validTime($values->get(ReminderPreference::TIME_KEY))
-                ?? ReminderPreference::DEFAULT_TIME,
-            'days' => ReminderPreference::decodeDays(is_string($days) ? $days : null),
-            'timezone' => LearnerTimezone::normalise($values->get(ReminderPreference::TIMEZONE_KEY)),
-        ];
+        return ReminderPreference::fromValues([
+            ReminderPreference::ENABLED_KEY => $values->get(ReminderPreference::ENABLED_KEY),
+            ReminderPreference::TIME_KEY => $values->get(ReminderPreference::TIME_KEY),
+            ReminderPreference::DAYS_KEY => is_string($days) ? $days : null,
+            ReminderPreference::TIMEZONE_KEY => $values->get(ReminderPreference::TIMEZONE_KEY),
+        ]);
     }
 }

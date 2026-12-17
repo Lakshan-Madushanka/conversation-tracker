@@ -45,6 +45,19 @@ it('signs in an existing account that holds the chosen role', function (): void 
     expect(User::count())->toBe($accounts);
 });
 
+it('returns an admin to the requested page after developer sign-in', function (): void {
+    $this->app['env'] = 'local';
+
+    $admin = User::factory()->admin()->create();
+
+    $this->get(route('admin.plans.index'))->assertRedirect(route('login'));
+
+    $this->post(route('loginLinkLogin'), devSignInPayload(UserRole::Admin->value))
+        ->assertRedirect(route('admin.plans.index'));
+
+    $this->assertAuthenticatedAs($admin);
+});
+
 it('creates a verified account with the role when none holds it', function (): void {
     $this->app['env'] = 'local';
 

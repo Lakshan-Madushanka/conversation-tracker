@@ -39,10 +39,7 @@ final class DevLoginLinkController extends LoginLinkController
         return $response;
     }
 
-    /**
-     * An explicit redirect still wins; otherwise the role's landing page opens
-     * instead of a page the developer happened to ask for last.
-     */
+    /** An explicit redirect wins; otherwise a safe intended address is preferred. */
     protected function getRedirectUrl(LoginLinkRequest $request): string
     {
         if ($request->redirect_url) {
@@ -52,7 +49,7 @@ final class DevLoginLinkController extends LoginLinkController
         $user = auth()->user();
 
         return $user instanceof User
-            ? LandingPage::defaultFor($user)
+            ? LandingPage::for($request, $user)
             : parent::getRedirectUrl($request);
     }
 

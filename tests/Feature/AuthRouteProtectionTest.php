@@ -72,6 +72,23 @@ it('returns a guest to the page they asked for after signing in', function (): v
     $this->assertAuthenticatedAs($learner);
 });
 
+it('returns an admin to the admin page they asked for after signing in', function (): void {
+    $admin = User::factory()->admin()->create([
+        'email' => 'returning-admin@example.com',
+    ]);
+
+    asGuest();
+
+    $this->get(route('admin.plans.index'))->assertRedirect(route('login'));
+
+    $this->post(route('login.store'), [
+        'email' => 'returning-admin@example.com',
+        'password' => 'password',
+    ])->assertRedirect(route('admin.plans.index'));
+
+    $this->assertAuthenticatedAs($admin);
+});
+
 it('lets a signed-in verified learner reach the learning screens', function (): void {
     $this->get(route('sessions.index'))->assertOk();
     $this->get(route('progress.index'))->assertOk();

@@ -32,7 +32,13 @@ final readonly class DeliverPracticeReminder
         string $localDate,
         string $slotKey,
         ReminderDeliveryKind $kind = ReminderDeliveryKind::Reminder,
+        ?string $missedDate = null,
+        ?string $messageKey = null,
     ): ReminderDeliveryResult {
+        if (! $user->canReceivePracticeReminders()) {
+            return ReminderDeliveryResult::Skipped;
+        }
+
         $delivery = ReminderDelivery::query()
             ->where('user_id', (int) $user->getKey())
             ->where('local_date', $localDate)
@@ -58,6 +64,8 @@ final readonly class DeliverPracticeReminder
                 'slot_key' => $slotKey,
                 'kind' => $kind,
                 'status' => ReminderDeliveryStatus::Pending,
+                'missed_date' => $missedDate,
+                'message_key' => $messageKey,
             ])->save();
         } else {
             try {
@@ -67,6 +75,8 @@ final readonly class DeliverPracticeReminder
                     'slot_key' => $slotKey,
                     'kind' => $kind,
                     'status' => ReminderDeliveryStatus::Pending,
+                    'missed_date' => $missedDate,
+                    'message_key' => $messageKey,
                     'attempts' => 0,
                 ]);
             } catch (UniqueConstraintViolationException) {
@@ -75,7 +85,10 @@ final readonly class DeliverPracticeReminder
         }
 
         try {
-            Notification::sendNow($user, new PracticeReminder(kind: $kind));
+            Notification::sendNow($user, new PracticeReminder(
+                kind: $kind,
+                messageKey: $messageKey,
+            ));
         } catch (Throwable $exception) {
             $attempts = $delivery->attempts + 1;
 
@@ -88,6 +101,8 @@ final readonly class DeliverPracticeReminder
             Log::warning('Practice reminder delivery failed.', [
                 'user_id' => (int) $user->getKey(),
                 'local_date' => $localDate,
+                'kind' => $kind->value,
+                'missed_date' => $missedDate,
                 'attempts' => $attempts,
                 'error' => $exception->getMessage(),
             ]);

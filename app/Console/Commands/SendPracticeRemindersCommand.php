@@ -37,6 +37,9 @@ final class SendPracticeRemindersCommand extends Command
                     $candidate['user'],
                     $candidate['local_date'],
                     $candidate['slot_key'],
+                    $candidate['kind'],
+                    $candidate['missed_date'],
+                    $candidate['message_key'],
                 );
             } catch (Throwable $exception) {
                 $failed++;

@@ -170,10 +170,19 @@ class User extends Authenticatable implements MustVerifyEmail
      * the generic card-free trial, nothing else. An expired trial or a
      * cancelled subscription that has run out closes it. The trial is checked
      * first because it needs no subscription query.
+     *
+     * The subscription is read through the relation query rather than the
+     * relation property, so checking never loads the relation onto the model.
      */
     public function hasPremiumAccess(): bool
     {
-        return $this->onGenericTrial() || $this->subscribed('default');
+        if ($this->onGenericTrial()) {
+            return true;
+        }
+
+        return $this->subscriptions()
+            ->where('type', 'default')
+            ->first()?->valid() ?? false;
     }
 
     /**

@@ -171,3 +171,48 @@
     text-decoration-thickness: 2px;
     text-underline-offset: 0.15em;
 }
+
+/* Range scrubber inside the embedded 3D promo film player */
+input[type='range'].cinema-scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+input[type='range'].cinema-scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 14px;
+    width: 14px;
+    border-radius: 9999px;
+    background: #fbbf24;
+    border: 2px solid #0b0d11;
+    margin-top: -5px;
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].cinema-scrubber:hover::-webkit-slider-thumb {
+    transform: scale(1.22);
+}
+
+input[type='range'].cinema-scrubber::-moz-range-thumb {
+    height: 14px;
+    width: 14px;
+    border-radius: 9999px;
+    background: #fbbf24;
+    border: 2px solid #0b0d11;
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].cinema-scrubber::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: transparent;
+}
+
+input[type='range'].cinema-scrubber::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: transparent;
+}

@@ -266,18 +266,13 @@ export function withCollectionSort(
     return { ...copyCollectionFilters(filters), sort };
 }
 
-/**
- * Clear every filter while keeping the order the learner chose and the words
- * they typed. Search and filters are cleared separately, so removing filters
- * never throws away the search.
- */
+/** Clear the search and every filter while keeping the chosen order. */
 export function clearCollectionFilters(
     filters: CollectionFilters,
 ): CollectionFilters {
     return {
         ...defaultCollectionFilters('vocabulary'),
         sort: filters.sort,
-        q: filters.q,
     };
 }
 
@@ -289,6 +284,7 @@ export function clearCollectionSearch(
 }
 
 export type CollectionFilterChip =
+    | { kind: 'search'; key: string; label: string }
     | { kind: 'source'; key: string; label: string }
     | { kind: 'notebook'; key: string; label: string }
     | { kind: 'starred'; key: string; label: string }
@@ -303,9 +299,8 @@ export type CollectionFilterChip =
 
 /**
  * One chip per active choice. Source and notebook come first, because they
- * decide which sources the other chips narrow. Topics follow the picker's
- * order, so the chips stay predictable even when they were chosen in another
- * order.
+ * decide which sources the other chips narrow. Search follows them, then
+ * topics in the picker's order.
  */
 export function collectionFilterChips(
     filters: CollectionFilters,
@@ -334,6 +329,14 @@ export function collectionFilterChips(
             kind: 'notebook',
             key: 'notebook',
             label: `Notebook: ${chosen?.name ?? 'selected'}`,
+        });
+    }
+
+    if (filters.q !== '') {
+        chips.push({
+            kind: 'search',
+            key: 'search',
+            label: `Search: ${filters.q}`,
         });
     }
 
@@ -382,6 +385,10 @@ export function removeCollectionFilterChip(
     chip: CollectionFilterChip,
 ): CollectionFilters {
     const next = copyCollectionFilters(filters);
+
+    if (chip.kind === 'search') {
+        next.q = '';
+    }
 
     if (chip.kind === 'source') {
         // Without a source choice, a chosen notebook would force the source

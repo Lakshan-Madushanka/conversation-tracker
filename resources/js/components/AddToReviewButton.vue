@@ -18,11 +18,14 @@ const props = withDefaults(
         busy?: boolean;
         /** The icon-only look used among a row's marks. */
         compact?: boolean;
+        /** True when the learner lacks Premium; kept visible and clickable. */
+        locked?: boolean;
     }>(),
     {
         added: false,
         busy: false,
         compact: false,
+        locked: false,
     },
 );
 
@@ -37,13 +40,24 @@ const emit = defineEmits<{
         type="button"
         :variant="props.compact ? 'ghost' : 'outline'"
         size="sm"
-        :class="
+        :class="[
             props.compact
                 ? 'size-11 shrink-0 cursor-pointer p-0 md:size-8'
-                : 'min-h-11 cursor-pointer gap-1.5 md:min-h-9'
-        "
+                : 'min-h-11 cursor-pointer gap-1.5 md:min-h-9',
+            props.locked ? 'opacity-50' : '',
+        ]"
         :disabled="props.busy"
-        :aria-label="`Add ${props.name} to review`"
+        :aria-disabled="props.locked ? 'true' : undefined"
+        :title="
+            props.locked
+                ? 'Upgrade to Premium to add items to custom reviews'
+                : 'Add to custom review'
+        "
+        :aria-label="
+            props.locked
+                ? `Add ${props.name} to custom review (Premium required)`
+                : `Add ${props.name} to review`
+        "
         @click.stop="emit('add')"
     >
         <PlusIcon class="size-4" aria-hidden="true" />

@@ -73,6 +73,8 @@ const props = withDefaults(
         selectedKeys?: string[];
         /** The item whose add request is on its way, so only it waits. */
         busyKey?: string | null;
+        /** True when adding to custom reviews requires Premium. */
+        reviewLocked?: boolean;
     }>(),
     {
         tab: 'vocabulary',
@@ -87,6 +89,7 @@ const props = withDefaults(
         filterError: false,
         hasSources: false,
         selectionMode: false,
+        reviewLocked: false,
         selectedKeys: () => [],
         busyKey: null,
     },
@@ -448,6 +451,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :name="itemName(note)"
                                             :added="note.in_review === true"
                                             :busy="props.busyKey === note.key"
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', note)"
                                         />
                                         <CollectionMarksCluster
@@ -596,6 +600,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :busy="
                                                 props.busyKey === mistake.key
                                             "
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', mistake)"
                                         />
                                         <CollectionMarksCluster
@@ -762,6 +767,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :name="itemName(item)"
                                             :added="item.in_review === true"
                                             :busy="props.busyKey === item.key"
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', item)"
                                         />
                                         <CollectionMarksCluster
@@ -849,6 +855,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :name="itemName(note)"
                                             :added="note.in_review === true"
                                             :busy="props.busyKey === note.key"
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', note)"
                                         />
                                         <CollectionMarksCluster
@@ -990,6 +997,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :busy="
                                                 props.busyKey === mistake.key
                                             "
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', mistake)"
                                         />
                                         <CollectionMarksCluster
@@ -1121,6 +1129,7 @@ function exampleHtml(item: CollectionItem): string {
                                             :name="itemName(item)"
                                             :added="item.in_review === true"
                                             :busy="props.busyKey === item.key"
+                                            :locked="props.reviewLocked"
                                             @add="emit('add', item)"
                                         />
                                         <CollectionMarksCluster

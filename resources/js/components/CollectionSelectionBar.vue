@@ -17,11 +17,14 @@ const props = withDefaults(
         selectingAll?: boolean;
         /** A calm explanation after a failure; the selection is kept. */
         notice?: string;
+        /** True when adding to custom reviews requires Premium. */
+        reviewLocked?: boolean;
     }>(),
     {
         busy: false,
         selectingAll: false,
         notice: '',
+        reviewLocked: false,
     },
 );
 
@@ -89,7 +92,14 @@ const canAdd = computed(() => props.selectedCount > 0 && !props.busy);
             <Button
                 type="button"
                 class="min-h-11 md:min-h-9"
-                :disabled="!canAdd"
+                :class="props.reviewLocked ? 'opacity-50' : ''"
+                :disabled="!props.reviewLocked && !canAdd"
+                :aria-disabled="props.reviewLocked ? 'true' : undefined"
+                :title="
+                    props.reviewLocked
+                        ? 'Upgrade to Premium to add items to custom reviews'
+                        : 'Add selected items to custom review'
+                "
                 @click="emit('add')"
             >
                 <PlusIcon aria-hidden="true" />

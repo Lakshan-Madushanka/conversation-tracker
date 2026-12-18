@@ -150,6 +150,17 @@ defineExpose({ focusFirstControl });
                     {{ activeCount }}
                 </Badge>
             </Button>
+
+            <Button
+                v-if="activeCount > 0"
+                type="button"
+                variant="outline"
+                class="h-11"
+                :disabled="props.disabled"
+                @click="clearAndFocus"
+            >
+                Clear all filters
+            </Button>
         </div>
 
         <CollectionActiveFilters

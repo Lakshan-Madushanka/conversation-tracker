@@ -170,6 +170,24 @@ describe('collection filters', function () {
         expect(chips[3]?.label).toBe('Topic: Cooking');
     });
 
+    it('shows search text as a removable applied filter', function () {
+        const filters = {
+            ...defaultCollectionFilters('vocabulary'),
+            q: 'cafe',
+        };
+        const [chip] = collectionFilterChips(filters, []);
+
+        expect(chip).toEqual({
+            kind: 'search',
+            key: 'search',
+            label: 'Search: cafe',
+        });
+        expect(removeCollectionFilterChip(filters, chip!)).toEqual({
+            ...filters,
+            q: '',
+        });
+    });
+
     it('keeps a notebook choice and its source in agreement', function () {
         expect(
             normalizeCollectionFilters(
@@ -300,7 +318,7 @@ describe('collection filters', function () {
         });
     });
 
-    it('clears filters and search independently', function () {
+    it('clears filters and search while keeping the chosen order', function () {
         const filters = {
             q: 'cafe',
             starred: true,
@@ -314,7 +332,6 @@ describe('collection filters', function () {
 
         expect(clearCollectionFilters(filters)).toEqual({
             ...defaultCollectionFilters('vocabulary'),
-            q: 'cafe',
             sort: 'az',
         });
         expect(clearCollectionSearch(filters)).toEqual({

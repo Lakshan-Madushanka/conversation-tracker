@@ -914,7 +914,11 @@ onBeforeUnmount(() => {
 
             <div class="mt-2">
                 <div class="mb-2 flex justify-end">
-                    <Field class="w-fit" orientation="horizontal" title="Persist filters across tabs">
+                    <Field
+                        class="w-fit"
+                        orientation="horizontal"
+                        title="Persist filters across tabs"
+                    >
                         <Checkbox
                             id="collection-persist-filters"
                             :model-value="persistFiltersAcrossTabs"

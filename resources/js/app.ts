@@ -6,9 +6,11 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 // Keep the learner's zone in a cookie the server can read, so "today" on the
 // review screens follows the learner's own local day everywhere.
-const timezone = browserTimezone();
+if (typeof document !== 'undefined') {
+    const timezone = browserTimezone();
 
-document.cookie = `app_timezone=${encodeURIComponent(timezone)}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `app_timezone=${encodeURIComponent(timezone)}; path=/; max-age=31536000; samesite=lax`;
+}
 
 registerPageErrorHandling();
 

@@ -20,11 +20,12 @@ import type {
 /**
  * Marking one answer with the AI, and the lock that follows.
  *
- * The call spends credits, so the panel offers it only when the server says the
- * feature can answer, and refuses to spend them on an empty turn. What comes back
- * goes to the page as the five boxes the editor already holds, and the fields lock:
- * the learner has to accept a warning before the AI's words can be changed, which is
- * the difference between a marked answer and one quietly rewritten.
+ * The call spends credits, so the panel enables it only when the server says the
+ * feature can answer, and refuses to spend them on an empty turn. An unconfigured
+ * feature stays visible but disabled. What comes back goes to the page as the five
+ * boxes the editor already holds, and the fields lock: the learner has to accept a
+ * warning before the AI's words can be changed, which is the difference between a
+ * marked answer and one quietly rewritten.
  *
  * The lock lives on the saved question, so the panel asks the page to flush its save
  * first and is honest when that has not happened: the boxes stay locked for the visit
@@ -68,7 +69,7 @@ const ready = computed(
 );
 
 async function fill(): Promise<void> {
-    if (!ready.value || busy.value) {
+    if (offer.value !== 'available' || !ready.value || busy.value) {
         return;
     }
 
@@ -192,7 +193,7 @@ function show(caught: unknown): void {
                 variant="outline"
                 size="sm"
                 class="ml-auto min-h-11 md:min-h-9"
-                :disabled="!ready || busy"
+                :disabled="offer !== 'available' || !ready || busy"
                 data-ai-autofill
                 @click="fill"
             >
@@ -225,6 +226,13 @@ function show(caught: unknown): void {
             class="mt-2 text-xs text-muted-foreground"
         >
             Answer the question first — the tutor marks what you said.
+        </p>
+
+        <p
+            v-if="!props.locked && offer === 'unavailable'"
+            class="mt-2 text-xs text-muted-foreground"
+        >
+            Ask an administrator to configure this AI feature.
         </p>
 
         <!-- The warning the learner has to accept before an AI-written box can be

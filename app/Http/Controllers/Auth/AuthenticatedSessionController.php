@@ -10,6 +10,7 @@ use App\Actions\Auth\CompleteSignIn;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use App\Support\KnownDeviceCookie;
 use App\Support\LandingPage;
 use Illuminate\Http\RedirectResponse;
@@ -37,11 +38,15 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * The local-only developer panel: where to post the role, and the roles
-     * the account enum offers. The route comes from the dev dependency, so it
-     * is resolved only in the local branch where that dependency is installed.
+     * The local-only developer panel: the available accounts and its default.
+     * The route comes from the dev dependency, so it is resolved only in the
+     * local branch where that dependency is installed.
      *
-     * @return array{login_url: string, roles: list<array{value: string, label: string}>}|null
+     * @return array{
+     *     login_url: string,
+     *     accounts: list<array{id: int, name: string, email: string, role: string, role_label: string}>,
+     *     default_account_id: int|null
+     * }|null
      */
     private function devLogin(): ?array
     {
@@ -49,15 +54,28 @@ class AuthenticatedSessionController extends Controller
             return null;
         }
 
+        $accounts = User::query()
+            ->whereIn('role', UserRole::values())
+            ->orderBy('role')
+            ->orderBy('id')
+            ->get(['id', 'name', 'email', 'role']);
+
+        $defaultAccount = $accounts->first(
+            fn (User $account): bool => $account->email === 'developer-learner-01@example.test',
+        ) ?? $accounts->first(
+            fn (User $account): bool => $account->role === UserRole::Learner,
+        ) ?? $accounts->first();
+
         return [
             'login_url' => route('loginLinkLogin'),
-            'roles' => array_map(
-                fn (UserRole $role): array => [
-                    'value' => $role->value,
-                    'label' => $role->label(),
-                ],
-                UserRole::cases(),
-            ),
+            'accounts' => array_values($accounts->map(fn (User $account): array => [
+                'id' => $account->id,
+                'name' => $account->name,
+                'email' => $account->email,
+                'role' => $account->role->value,
+                'role_label' => $account->role->label(),
+            ])->all()),
+            'default_account_id' => $defaultAccount?->id,
         ];
     }
 

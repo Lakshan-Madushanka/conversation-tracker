@@ -39,7 +39,7 @@ const hasTopic = computed(() => props.topic.trim().length > 0);
 const askedOne = computed(() => question.value.trim() !== '');
 
 async function ask(): Promise<void> {
-    if (!hasTopic.value || asking.value) {
+    if (offer.value !== 'available' || !hasTopic.value || asking.value) {
         return;
     }
 
@@ -98,7 +98,7 @@ async function ask(): Promise<void> {
                 variant="outline"
                 size="sm"
                 class="ml-auto min-h-11 md:min-h-9"
-                :disabled="!hasTopic || asking"
+                :disabled="offer !== 'available' || !hasTopic || asking"
                 data-role-play-ask
                 @click="ask"
             >
@@ -117,6 +117,13 @@ async function ask(): Promise<void> {
             class="mt-2 text-xs text-muted-foreground"
         >
             Add a topic first — the tutor writes the question from it.
+        </p>
+
+        <p
+            v-if="offer === 'unavailable'"
+            class="mt-2 text-xs text-muted-foreground"
+        >
+            Ask an administrator to configure this AI feature.
         </p>
 
         <p

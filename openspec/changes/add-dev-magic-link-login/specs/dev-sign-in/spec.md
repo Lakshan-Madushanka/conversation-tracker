@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a developer open the login page in a local checkout, choose an account role, and sign in as an account with that role without remembering seeded credentials.
+Lets a developer open the login page in a local checkout, choose a specific seeded developer account, and sign in without remembering credentials.
 
 ## ADDED Requirements
 
@@ -13,7 +13,7 @@ The login page SHALL show a developer sign-in control only while the application
 #### Scenario: The control appears in the local environment
 
 - **WHEN** a guest opens the login page in the local environment
-- **THEN** the page offers the developer sign-in control and lists every supported role
+- **THEN** the page offers the developer sign-in control, lists available local accounts, and defaults to a learner account when one is available
 
 #### Scenario: The control is absent elsewhere
 
@@ -25,24 +25,28 @@ The login page SHALL show a developer sign-in control only while the application
 - **WHEN** the developer sign-in endpoint is called outside the local environment
 - **THEN** the request is answered as not found, no account is created, and no one is signed in
 
-### Requirement: The chosen role selects the account to sign in as
+### Requirement: The selected account is the account signed in
 
-Developer sign-in SHALL accept exactly one supported account role. When at least one account already holds that role, the existing account SHALL be signed in and no account is created. When no account holds that role, a new verified account with that role SHALL be created and signed in. A role outside the supported set MUST be rejected without creating an account or starting a session.
+Developer sign-in SHALL accept one account key and a supported role. The account MUST exist and hold the submitted role. A mismatched or unsupported role MUST be rejected without creating an account or starting a session. Requests without an account key may retain the package's role-based reuse-or-create behavior.
 
-#### Scenario: An existing account with the role is reused
+#### Scenario: The selected account is signed in
 
-- **WHEN** a developer chooses a role that an existing account holds
-- **THEN** that existing account signs in and no new account is added
+- **WHEN** a developer chooses one account from the local account list
+- **THEN** that exact account signs in and no new account is added
 
-#### Scenario: A missing role creates its account
+#### Scenario: A role that does not match the selected account is rejected
 
-- **WHEN** a developer chooses a role that no account holds
-- **THEN** a verified account with that role is created and signed in
-
-#### Scenario: An unsupported role is rejected
-
-- **WHEN** the developer sign-in endpoint receives a role outside the supported set
+- **WHEN** the developer sign-in endpoint receives an account key and a different role
 - **THEN** the request is rejected, no account is created, and no one is signed in
+
+### Requirement: Local developer accounts are available to choose
+
+The local database seeder SHALL create five verified accounts for each supported role. Re-running the seeder MUST NOT create duplicates.
+
+#### Scenario: A local database is seeded
+
+- **WHEN** the developer account seeder runs in the local environment
+- **THEN** five verified learner accounts and five verified admin accounts are available for the login-page picker
 
 ### Requirement: Developer sign-in starts a fresh authenticated session
 

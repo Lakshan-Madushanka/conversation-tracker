@@ -166,6 +166,8 @@ invoice.payment_failed
 invoice.upcoming
 ```
 
+`invoice.payment_succeeded` records subscription payments and grants the credits for the paid plan period. Keep it enabled for subscriber credit balances to stay current.
+
 `invoice.payment_failed` sends the payment-failure notification. `invoice.upcoming` applies a scheduled downgrade before the next invoice is finalised. Those two are handled by this app rather than by Cashier's defaults, so they must be added explicitly.
 
 Copy the endpoint's **Signing secret** (`whsec_...`) into `.env`:
@@ -260,32 +262,23 @@ Run `php artisan config:clear` after changing them.
 
 ### 3. Keep prices current with the pricing sync
 
-`php artisan ai:sync-pricing` runs daily (04:10, see `routes/console.php`) and compares the priced rows against the versioned file `pricing/ai-models.json`:
+`php artisan ai:sync-pricing` runs daily at 04:10 (see `routes/console.php`) and reads the OpenAI and Google provider catalogs from <https://models.dev/experimental/v2.0/providers/>. The Gemini SDK provider maps to models.dev's `google` catalog. Only models with text input/output and published input/output prices are considered. No models.dev account, credential or environment variable is needed.
 
-```json
-{
-    "version": "2026-12-13.1",
-    "models": [
-        {
-            "provider": "openai",
-            "model": "gpt-5-mini",
-            "display_name": "GPT-5 mini",
-            "input_rate": "0.25",
-            "output_rate": "2.00",
-            "cached_input_rate": null
-        }
-    ]
-}
-```
-
-- Rates are USD per million tokens as decimal strings. The sync inserts a new `ai_models` row only when a rate actually changed; identical prices are a no-op.
+- Rates are USD per million tokens. Input and output use `cost.text.input.price` and `cost.text.output.price`; cached input uses `cost.text.input.cache.read` when published.
+- The sync inserts a new `ai_models` row only when an input, output or cached-input rate actually changed; identical prices are a no-op.
 - A change larger than the jump guard (`config('billing.pricing_sync.jump_threshold')`, default 50%) or a rise from zero is **blocked**: nothing is written, the run logs a warning and mails a `PricingSyncAlert` to every admin-role user. An admin reviews it on the AI settings screen and, if the new price is correct, applies it there with **New rate**.
-- An unreadable or invalid file fails the whole run (logged, audited, admins mailed); no rates change. Pairs an admin retired are never resurrected by the sync.
-- To update prices deliberately, edit `pricing/ai-models.json`, bump `version`, and run the command — or insert the rate directly on the admin screen.
+- If either provider catalog is missing, malformed or unreachable, the whole run fails (logged, audited, admins mailed) without changing rates. Pairs an admin retired are never resurrected by the sync.
+- To apply a price deliberately, insert the rate directly on the admin screen.
 
 ### 4. Test locally
 
-Feature tests fake the agent (`MeteredAgent::fake()`), so the suite never needs a key. In `local`, the database seeder creates a priced `ai_models` row and one `feature_ai_settings` row per AI feature, so the gateway works out of the box. For a real smoke test, set a provider key and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+Feature tests fake the agent (`MeteredAgent::fake()`) and the models.dev HTTP responses, so the suite needs neither provider keys nor network access. In `local`, the database seeder creates a priced `ai_models` row and one `feature_ai_settings` row per AI feature, so the gateway works out of the box. For a real smoke test, set a provider key and run a premium feature that calls the gateway; the response, cost and credit draw land in the `usage` table.
+
+### Add a model from the provider catalog
+
+The **Add model** dialog loads searchable text models and their published token prices from <https://models.dev/experimental/v2.0/providers/>. The server fetches the catalog for the selected provider; this service needs no account, credential or environment variable. Feature tests fake the catalog request, so local test runs do not need network access.
+
+If a provider catalog is missing or unreachable, the dialog displays an error and does not add a model. No separate local setup is required.
 
 ### Behaviour when configuration is missing
 
@@ -354,24 +347,25 @@ The append-only audit trail is built on `spatie/laravel-activitylog`. It needs n
 
 ## Developer sign-in
 
-A local shortcut past the sign-in form. The login page shows a **Developer sign in** dropdown with one entry per role in `App\Enums\UserRole`. Choosing a role signs in the first account that holds it; when no account does, one is created through the user factory, already email-verified, with that role.
+A local shortcut past the sign-in form. The login page shows a **Developer sign in** dropdown with five verified learner accounts and five verified admin accounts. Choose a specific account; the first seeded learner account is preselected by default. Existing local accounts are also listed, and choosing one signs in that exact account.
 
 - Built on `spatie/laravel-login-link`, installed as a development dependency. Production installs (`composer install --no-dev`) leave it out.
 - `config/login-link.php` allows the endpoint only when `APP_ENV=local`, and only from the hosts `localhost`, `127.0.0.1` or a `*.test` Laragon host. Any other environment or host answers 404.
-- `App\Http\Controllers\Auth\DevLoginLinkController` narrows the package further: a role outside the enum is refused with 422, and the session is regenerated once the sign-in succeeds.
+- `Database\Seeders\DeveloperAccountsSeeder` creates five verified accounts for each role when the local database is seeded. Running it again does not duplicate those accounts.
+- `App\Http\Controllers\Auth\DevLoginLinkController` narrows the package further: unsupported roles and account/role mismatches are refused with 422, and the session is regenerated once the sign-in succeeds.
 - The panel appears only when `AuthenticatedSessionController@create` passes the `dev_login` prop, which it does only in the local environment.
 
 ### Test locally
 
 1. Install development dependencies with `composer install`.
 2. Serve the app with `APP_ENV=local` (`php artisan serve` or your Laragon `.test` address).
-3. Open `/login` and pick a role under **Developer sign in**. You land on the home page, signed in.
+3. Open `/login` and choose an account under **Developer sign in**. The first learner is selected by default; choosing any entry signs in as that account.
 
 ### Behaviour when configuration is missing
 
 - **Not local, or not an allowed host**: the endpoint answers 404 and the login page shows no panel.
 - **Package missing** (`composer install --no-dev`): the endpoint does not exist. Run a normal `composer install` to develop.
-- **No account with the chosen role**: one is created and signed in. Remove throwaway accounts when they get in the way.
+- **Local developer accounts are missing**: run `php artisan db:seed` while `APP_ENV=local`; the seeder adds five verified accounts for each role and is safe to rerun.
 - **No environment variables**: the feature reads `APP_ENV` and the shared `APP_URL` only, so `.env.example` and the table above are unchanged.
 
 ## Keeping this file current

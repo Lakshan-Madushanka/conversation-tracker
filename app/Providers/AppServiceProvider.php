@@ -228,7 +228,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureInertiaExceptions(): void
     {
         Inertia::handleExceptionsUsing(function ($exceptionResponse) {
-            $page = match (true) {
+            $isDebuggableServerError = $this->app->isLocal()
+                && $this->app->hasDebugModeEnabled()
+                && in_array($exceptionResponse->statusCode(), [500, 503], true);
+
+            $page = $isDebuggableServerError ? null : match (true) {
                 $exceptionResponse->request->expectsJson() => null,
                 $exceptionResponse->exception instanceof ThrottleRequestsException => $exceptionResponse->render('errors/TooManyRequests', [
                     'retry_after' => $exceptionResponse->exception->getHeaders()['Retry-After'] ?? 60,

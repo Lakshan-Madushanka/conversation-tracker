@@ -6,65 +6,79 @@ use App\Models\AiModel;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\PricingSyncAlert;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-
-/**
- * Writes a fixture price file and points the sync at it.
- *
- * @param  list<array<string, mixed>>  $models
- */
-function priceFile(array $models, string $version = 'test-1'): string
-{
-    $path = storage_path('framework/testing/pricing-'.uniqid().'.json');
-
-    file_put_contents($path, json_encode(['version' => $version, 'models' => $models], JSON_THROW_ON_ERROR));
-
-    config(['billing.pricing_sync.source' => $path]);
-
-    return $path;
-}
 
 /**
  * @return array<string, mixed>
  */
-function priceEntry(string $input = '0.25', string $output = '2.00'): array
-{
+function modelsDevModel(
+    string $id = 'gpt-5-mini',
+    string $input = '0.25',
+    string $output = '2.00',
+    ?string $cachedInput = null,
+    string $name = 'GPT-5 mini',
+): array {
+    $inputCost = ['price' => $input];
+
+    if ($cachedInput !== null) {
+        $inputCost['cache'] = ['read' => $cachedInput];
+    }
+
     return [
-        'provider' => 'openai',
-        'model' => 'gpt-5-mini',
-        'display_name' => 'GPT-5 mini',
-        'input_rate' => $input,
-        'output_rate' => $output,
-        'cached_input_rate' => null,
+        'id' => $id,
+        'name' => $name,
+        'modalities' => ['input' => ['text'], 'output' => ['text']],
+        'cost' => ['text' => [
+            'input' => $inputCost,
+            'output' => ['price' => $output],
+        ]],
     ];
+}
+
+/**
+ * @param  list<array<string, mixed>>  $openaiModels
+ * @param  list<array<string, mixed>>  $googleModels
+ */
+function modelsDevCatalog(
+    array $openaiModels = [],
+    array $googleModels = [],
+    int $openaiStatus = 200,
+    int $googleStatus = 200,
+): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/openai.json' => Http::response([
+            'id' => 'openai',
+            'models' => $openaiModels,
+        ], $openaiStatus),
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => $googleModels,
+        ], $googleStatus),
+    ]);
 }
 
 beforeEach(function (): void {
     Notification::fake();
 });
 
-afterEach(function (): void {
-    foreach (glob(storage_path('framework/testing/pricing-*.json')) ?: [] as $file) {
-        @unlink($file);
-    }
-});
-
-it('writes nothing when every rate already matches', function (): void {
+it('writes nothing when every catalog rate already matches', function (): void {
     User::factory()->admin()->create();
     AiModel::factory()->create();
 
-    priceFile([priceEntry()]);
+    modelsDevCatalog([modelsDevModel()]);
 
     $this->artisan('ai:sync-pricing')->assertSuccessful();
 
     expect(AiModel::query()->count())->toBe(1);
 });
 
-it('inserts a new row only when a rate actually changed', function (): void {
+it('inserts a new row only when a catalog rate actually changed', function (): void {
     User::factory()->admin()->create();
     $old = AiModel::factory()->create();
 
-    priceFile([priceEntry(input: '0.30')], 'test-2');
+    modelsDevCatalog([modelsDevModel(input: '0.30')]);
 
     $this->artisan('ai:sync-pricing')->assertSuccessful();
 
@@ -77,14 +91,14 @@ it('inserts a new row only when a rate actually changed', function (): void {
     $audit = AuditLog::query()->where('event', 'ai.pricing.sync')->sole();
 
     expect($audit->actor_type->value)->toBe('system')
-        ->and($audit->attribute_changes['attributes']['version'])->toBe('test-2');
+        ->and($audit->attribute_changes['attributes']['version'])->toBe('models.dev/experimental/v2.0');
 });
 
 it('holds a jump over the guard and tells the admins without applying it', function (): void {
     $admin = User::factory()->admin()->create();
     AiModel::factory()->create();
 
-    priceFile([priceEntry(input: '5.00')], 'test-3');
+    modelsDevCatalog([modelsDevModel(input: '5.00')]);
 
     $this->artisan('ai:sync-pricing')->assertSuccessful();
 
@@ -93,41 +107,90 @@ it('holds a jump over the guard and tells the admins without applying it', funct
     Notification::assertSentTo($admin, PricingSyncAlert::class);
 });
 
-it('fails calmly on an unreadable file and changes nothing', function (): void {
+it('fails without applying changes when either provider catalog is unavailable', function (): void {
     $admin = User::factory()->admin()->create();
-    AiModel::factory()->create();
+    $existing = AiModel::factory()->create();
 
-    config(['billing.pricing_sync.source' => storage_path('framework/testing/does-not-exist.json')]);
+    modelsDevCatalog(
+        openaiModels: [modelsDevModel(input: '0.30')],
+        googleStatus: 404,
+    );
 
     $this->artisan('ai:sync-pricing')->assertFailed();
 
-    expect(AiModel::query()->sole()->input_rate)->toBe('0.25000000');
+    expect(AiModel::query()->count())->toBe(1)
+        ->and($existing->refresh()->input_rate)->toBe('0.25000000');
 
     Notification::assertSentTo($admin, PricingSyncAlert::class);
 });
 
-it('adds a brand-new pair from the file', function (): void {
+it('creates Gemini rates from the Google catalog and maps cached input pricing', function (): void {
     User::factory()->admin()->create();
 
-    priceFile([[
-        'provider' => 'gemini',
-        'model' => 'gemini-2.5-flash',
-        'display_name' => 'Gemini 2.5 Flash',
-        'input_rate' => '0.30',
-        'output_rate' => '2.50',
-        'cached_input_rate' => null,
-    ]]);
+    modelsDevCatalog(googleModels: [
+        modelsDevModel(
+            id: 'gemini-2.5-flash',
+            input: '0.30',
+            output: '2.50',
+            cachedInput: '0.03',
+            name: 'Gemini 2.5 Flash',
+        ),
+    ]);
 
     $this->artisan('ai:sync-pricing')->assertSuccessful();
 
-    expect(AiModel::query()->sole()->provider)->toBe('gemini');
+    $model = AiModel::query()->sole();
+
+    expect($model->provider)->toBe('gemini')
+        ->and($model->display_name)->toBe('Gemini 2.5 Flash')
+        ->and($model->input_rate)->toBe('0.30000000')
+        ->and($model->output_rate)->toBe('2.50000000')
+        ->and($model->cached_input_rate)->toBe('0.03000000');
+
+    Http::assertSent(fn ($request): bool => $request->url() ===
+        'https://models.dev/experimental/v2.0/providers/google.json');
+});
+
+it('inserts a row when only the cached input rate changes', function (): void {
+    User::factory()->admin()->create();
+    $old = AiModel::factory()->create(['cached_input_rate' => '0.20000000']);
+
+    modelsDevCatalog([modelsDevModel(cachedInput: '0.18')]);
+
+    $this->artisan('ai:sync-pricing')->assertSuccessful();
+
+    $new = AiModel::query()->whereKeyNot($old->id)->sole();
+
+    expect($old->refresh()->cached_input_rate)->toBe('0.20000000')
+        ->and($new->cached_input_rate)->toBe('0.18000000')
+        ->and($new->input_rate)->toBe('0.25000000')
+        ->and($new->output_rate)->toBe('2.00000000');
+});
+
+it('does not import unpriced or non-text models from the catalogs', function (): void {
+    User::factory()->admin()->create();
+
+    modelsDevCatalog(openaiModels: [
+        [
+            'id' => 'unpriced',
+            'modalities' => ['input' => ['text'], 'output' => ['text']],
+        ],
+        [
+            'id' => 'image-only',
+            'modalities' => ['input' => ['image/png'], 'output' => ['image']],
+        ],
+    ]);
+
+    $this->artisan('ai:sync-pricing')->assertSuccessful();
+
+    expect(AiModel::query()->count())->toBe(0);
 });
 
 it('never resurrects a pair an admin retired', function (): void {
     User::factory()->admin()->create();
     AiModel::factory()->retired()->create();
 
-    priceFile([priceEntry(input: '0.30')]);
+    modelsDevCatalog([modelsDevModel(input: '0.30')]);
 
     $this->artisan('ai:sync-pricing')->assertSuccessful();
 

@@ -104,12 +104,22 @@ final readonly class AiModelCatalog
      */
     private function activeRows(): Collection
     {
-        /** @var Collection<int, AiModel> $rows */
-        $rows = Cache::rememberForever(
+        $cachedRows = Cache::get(self::CACHE_KEY);
+
+        if ($cachedRows instanceof Collection && $cachedRows->every(
+            fn (mixed $row): bool => $row instanceof AiModel,
+        )) {
+            /** @var Collection<int, AiModel> $cachedRows */
+            return $cachedRows;
+        }
+
+        if ($cachedRows !== null) {
+            Cache::forget(self::CACHE_KEY);
+        }
+
+        return Cache::rememberForever(
             self::CACHE_KEY,
             fn (): Collection => AiModel::query()->currentlyActive()->get(),
         );
-
-        return $rows;
     }
 }

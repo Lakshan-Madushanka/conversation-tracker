@@ -1,10 +1,21 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { CpuIcon, PlusIcon } from '@lucide/vue';
+import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
+import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
+import type { AcceptableValue } from 'reka-ui';
+import { toast } from 'vue-sonner';
 import PageHeader from '@/components/PageHeader.vue';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '@/components/ui/command';
 import {
     Dialog,
     DialogClose,
@@ -16,6 +27,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import {
     NativeSelect,
     NativeSelectOption,
@@ -29,10 +45,14 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { shortDate } from '@/lib/format';
+import { formatAiRate, shortDate } from '@/lib/format';
 import { index as aiSettingsIndex } from '@/routes/admin/aiSettings';
-import { update as updateFeatureSetting } from '@/routes/admin/aiSettings/features';
+import {
+    applyDefault as applyFeatureDefaults,
+    update as updateFeatureSetting,
+} from '@/routes/admin/aiSettings/features';
 import { store as storeModel } from '@/routes/admin/aiSettings/models';
+import { index as providerModelsIndex } from '@/routes/admin/aiSettings/providers/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
 import { update as updateModelStatus } from '@/routes/admin/aiSettings/models/status';
 import { update as updateAvatarDefault } from '@/routes/admin/avatar/default';
@@ -85,6 +105,19 @@ interface SelectableModel {
     label: string;
 }
 
+interface ProviderModel {
+    id: string;
+    name: string;
+    input_rate: string | null;
+    output_rate: string | null;
+    cached_input_rate: string | null;
+    max_tokens: number | null;
+}
+
+interface ProviderModelsResponse {
+    models: ProviderModel[];
+}
+
 /** An avatar style the installation can default new learners to. */
 interface AvatarOption {
     value: string;
@@ -134,6 +167,13 @@ const featureForms = props.features.map((feature) => ({
             feature.topic_count !== null ? String(feature.topic_count) : '',
     }),
 }));
+const configuredFeatures = ref(
+    new Set(
+        props.features
+            .filter((feature) => feature.setting !== null)
+            .map((feature) => feature.feature),
+    ),
+);
 
 function saveFeature(entry: (typeof featureForms)[number]): void {
     entry.form.transform((data) => ({
@@ -147,30 +187,140 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
     });
 }
 
+function setFeatureModel(
+    entry: (typeof featureForms)[number],
+    selectedModel: AcceptableValue,
+): void {
+    if (typeof selectedModel !== 'string') {
+        return;
+    }
+
+    const option = props.selectable.find(
+        (candidate) =>
+            `${candidate.provider}:${candidate.model}` === selectedModel,
+    );
+
+    if (option) {
+        entry.form.provider = option.provider;
+        entry.form.model = option.model;
+    }
+}
+
+const applyDefaultsForm = useForm({
+    provider: '',
+    model: '',
+    max_tokens: 1024,
+});
+const applyDefaultsConfirmOpen = ref(false);
+
+function applyFeatureDefaultsToAll(): void {
+    const entry =
+        featureForms.find((feature) =>
+            configuredFeatures.value.has(feature.feature),
+        ) ?? featureForms[0];
+
+    if (!entry) {
+        return;
+    }
+
+    applyDefaultsForm.provider = entry.form.provider;
+    applyDefaultsForm.model = entry.form.model;
+    applyDefaultsForm.max_tokens = entry.form.max_tokens;
+
+    applyDefaultsForm.put(applyFeatureDefaults.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            for (const feature of featureForms) {
+                feature.form.provider = entry.form.provider;
+                feature.form.model = entry.form.model;
+                feature.form.max_tokens = entry.form.max_tokens;
+            }
+
+            configuredFeatures.value = new Set(
+                featureForms.map((feature) => feature.feature),
+            );
+            applyDefaultsConfirmOpen.value = false;
+        },
+    });
+}
+
 const addModelOpen = ref(false);
 const addModelForm = useForm({
     provider: props.providers[0] ?? 'openai',
     model: '',
-    display_name: '',
-    input_rate: '',
-    output_rate: '',
-    cached_input_rate: '',
 });
+const providerModelList = ref<ProviderModel[]>([]);
+const selectedProviderModel = ref<ProviderModel | null>(null);
+const modelPickerOpen = ref(false);
+const providerCatalogError = ref<string | null>(null);
+const providerModelsRequest = useHttp<
+    { provider: string },
+    ProviderModelsResponse
+>({ provider: '' });
+
+function loadProviderModels(): void {
+    if (!addModelOpen.value) {
+        return;
+    }
+
+    providerModelsRequest.cancel();
+    providerModelList.value = [];
+    selectedProviderModel.value = null;
+    addModelForm.model = '';
+    addModelForm.clearErrors('model');
+    providerCatalogError.value = null;
+    providerModelsRequest.provider = addModelForm.provider;
+
+    void providerModelsRequest.get(
+        providerModelsIndex.url({ provider: addModelForm.provider }),
+        {
+            onSuccess: (response) => {
+                providerModelList.value = response.models;
+            },
+            onHttpException: (response) => {
+                providerCatalogError.value =
+                    response.status === 422
+                        ? 'No model catalog is available for this provider.'
+                        : 'The provider model catalog could not be reached. Try again.';
+            },
+            onNetworkError: () => {
+                providerCatalogError.value =
+                    'The provider model catalog could not be reached. Try again.';
+            },
+        },
+    );
+}
+
+function selectProviderModel(model: ProviderModel): void {
+    selectedProviderModel.value = model;
+    addModelForm.model = model.id;
+    addModelForm.clearErrors('model');
+    modelPickerOpen.value = false;
+}
 
 watch(addModelOpen, (open) => {
-    if (!open) {
-        addModelForm.reset();
-        addModelForm.clearErrors();
+    if (open) {
+        loadProviderModels();
+
+        return;
     }
+
+    providerModelsRequest.cancel();
+    providerModelList.value = [];
+    selectedProviderModel.value = null;
+    providerCatalogError.value = null;
+    addModelForm.reset();
+    addModelForm.clearErrors();
 });
 
+watch(
+    () => addModelForm.provider,
+    () => {
+        loadProviderModels();
+    },
+);
+
 function submitAddModel(): void {
-    addModelForm.transform((data) => ({
-        ...data,
-        display_name: data.display_name === '' ? null : data.display_name,
-        cached_input_rate:
-            data.cached_input_rate === '' ? null : data.cached_input_rate,
-    }));
     addModelForm.post(storeModel.url(), {
         preserveScroll: true,
         onSuccess: () => {
@@ -224,6 +374,11 @@ function toggleStatus(pair: AiModelPair): void {
     statusForm.transform(() => ({ is_active: !pair.active }));
     statusForm.put(updateModelStatus.url({ model: pair.latest.id }), {
         preserveScroll: true,
+        onError: (errors) => {
+            toast.error(
+                errors.is_active ?? 'Could not change this model’s status.',
+            );
+        },
     });
 }
 
@@ -247,21 +402,34 @@ function saveAvatarDefault(): void {
             description="Choose the model each AI feature calls, bound its tokens, and keep the rate history every call charges from. Rates are never edited in place: a change adds a new row."
         />
 
-        <p
-            v-if="statusFlash"
-            class="mb-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
-            role="status"
-        >
+        <Alert v-if="statusFlash" variant="success" class="mb-4" role="status">
+            <CheckIcon aria-hidden="true" />
             {{ statusFlash }}
-        </p>
+        </Alert>
 
         <section class="mb-8" aria-labelledby="features-heading">
-            <h2 id="features-heading" class="mb-1 text-base font-semibold">
-                Model per feature
-            </h2>
+            <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="features-heading" class="text-base font-semibold">
+                    Model per feature
+                </h2>
+                <Button
+                    type="button"
+                    :disabled="
+                        applyDefaultsForm.processing ||
+                        selectable.length === 0 ||
+                        featureForms.length === 0
+                    "
+                    @click="applyDefaultsConfirmOpen = true"
+                >
+                    Apply default to all features
+                </Button>
+            </div>
             <p class="mb-4 text-sm text-muted-foreground">
                 Only models with an active price are selectable. Every paid call
-                is bounded by its feature's max tokens.
+                is bounded by its feature's max tokens. Applying the default
+                copies the first configured feature's model and token limit (or
+                the first feature's current selection if none is configured)
+                while keeping other feature-specific settings.
             </p>
 
             <div class="grid gap-4">
@@ -269,20 +437,37 @@ function saveAvatarDefault(): void {
                     v-for="entry in featureForms"
                     :key="entry.feature"
                     class="rounded-lg border p-4"
+                    :class="
+                        configuredFeatures.has(entry.feature)
+                            ? ''
+                            : 'border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20'
+                    "
                 >
-                    <div class="mb-3 font-medium">{{ entry.label }}</div>
+                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                        <div class="font-medium">{{ entry.label }}</div>
+                        <Badge
+                            v-if="!configuredFeatures.has(entry.feature)"
+                            variant="outline"
+                            class="border-amber-600 text-amber-800 dark:border-amber-400 dark:text-amber-300"
+                        >
+                            Not configured
+                        </Badge>
+                    </div>
 
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="grid gap-1.5 lg:col-span-2">
                             <Label :for="`model-${entry.feature}`">Model</Label>
                             <NativeSelect
-                                v-model="entry.form.model"
+                                :model-value="`${entry.form.provider}:${entry.form.model}`"
                                 :id="`model-${entry.feature}`"
+                                @update:model-value="
+                                    setFeatureModel(entry, $event)
+                                "
                             >
                                 <NativeSelectOption
                                     v-for="option in selectable"
                                     :key="`${option.provider}:${option.model}`"
-                                    :value="option.model"
+                                    :value="`${option.provider}:${option.model}`"
                                 >
                                     {{ option.label }}
                                 </NativeSelectOption>
@@ -424,9 +609,15 @@ function saveAvatarDefault(): void {
                                     {{ pair.provider }} · {{ pair.model }}
                                 </div>
                             </TableCell>
-                            <TableCell>${{ pair.latest.input_rate }}</TableCell>
                             <TableCell
-                                >${{ pair.latest.output_rate }}</TableCell
+                                >${{
+                                    formatAiRate(pair.latest.input_rate)
+                                }}</TableCell
+                            >
+                            <TableCell
+                                >${{
+                                    formatAiRate(pair.latest.output_rate)
+                                }}</TableCell
                             >
                             <TableCell>
                                 {{ shortDate(pair.latest.effective_from) }}
@@ -469,12 +660,6 @@ function saveAvatarDefault(): void {
                                         }}
                                     </Button>
                                 </div>
-                                <p
-                                    v-if="statusForm.errors.is_active"
-                                    class="mt-1 text-xs text-destructive"
-                                >
-                                    {{ statusForm.errors.is_active }}
-                                </p>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="models.length === 0">
@@ -540,8 +725,9 @@ function saveAvatarDefault(): void {
                 <DialogHeader>
                     <DialogTitle>Add a priced model</DialogTitle>
                     <DialogDescription>
-                        Rates are dollars per one million tokens. The model
-                        becomes selectable for features straight away.
+                        Choose a provider and a text model. Pricing and context
+                        details come from the provider catalog; rates are in
+                        dollars per one million tokens.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -562,81 +748,161 @@ function saveAvatarDefault(): void {
                         </NativeSelect>
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="add-model">Model name</Label>
-                        <Input
-                            v-model="addModelForm.model"
-                            id="add-model"
-                            autocomplete="off"
-                        />
+                        <Label for="add-model-picker">Model</Label>
+                        <Popover v-model:open="modelPickerOpen">
+                            <PopoverTrigger as-child>
+                                <Button
+                                    id="add-model-picker"
+                                    type="button"
+                                    variant="outline"
+                                    role="combobox"
+                                    :aria-expanded="modelPickerOpen"
+                                    class="w-full justify-between"
+                                    :disabled="
+                                        providerModelsRequest.processing ||
+                                        providerCatalogError !== null
+                                    "
+                                >
+                                    <span class="truncate">
+                                        {{
+                                            selectedProviderModel?.name ??
+                                            (providerModelsRequest.processing
+                                                ? 'Loading models…'
+                                                : 'Choose a model')
+                                        }}
+                                    </span>
+                                    <ChevronDownIcon
+                                        aria-hidden="true"
+                                        class="shrink-0 opacity-50"
+                                    />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                                class="w-[var(--reka-popper-anchor-width)] p-0"
+                                align="start"
+                            >
+                                <Command>
+                                    <CommandInput
+                                        placeholder="Search models…"
+                                    />
+                                    <CommandList>
+                                        <CommandEmpty>
+                                            No text models found.
+                                        </CommandEmpty>
+                                        <CommandGroup>
+                                            <CommandItem
+                                                v-for="model in providerModelList"
+                                                :key="model.id"
+                                                :value="`${model.name} ${model.id}`"
+                                                class="min-h-11 md:min-h-8"
+                                                @select="
+                                                    selectProviderModel(model)
+                                                "
+                                            >
+                                                <CheckIcon
+                                                    aria-hidden="true"
+                                                    :class="
+                                                        selectedProviderModel?.id ===
+                                                        model.id
+                                                            ? 'opacity-100'
+                                                            : 'opacity-0'
+                                                    "
+                                                />
+                                                <span class="truncate">
+                                                    {{ model.name }}
+                                                </span>
+                                                <span
+                                                    class="ml-auto truncate text-xs text-muted-foreground"
+                                                >
+                                                    {{ model.id }}
+                                                </span>
+                                            </CommandItem>
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
+                        <p
+                            v-if="providerCatalogError"
+                            role="alert"
+                            class="text-sm text-destructive"
+                        >
+                            {{ providerCatalogError }}
+                        </p>
                         <p
                             v-if="addModelForm.errors.model"
+                            role="alert"
                             class="text-sm text-destructive"
                         >
                             {{ addModelForm.errors.model }}
                         </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="add-display-name">
-                            Display name
-                            <span class="text-muted-foreground"
-                                >(optional)</span
-                            >
-                        </Label>
-                        <Input
-                            v-model="addModelForm.display_name"
-                            id="add-display-name"
-                            autocomplete="off"
-                        />
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="grid gap-3 sm:grid-cols-2">
                         <div class="grid gap-1.5">
                             <Label for="add-input-rate">Input rate</Label>
                             <Input
-                                v-model="addModelForm.input_rate"
+                                :model-value="
+                                    formatAiRate(
+                                        selectedProviderModel?.input_rate ??
+                                            null,
+                                    )
+                                "
                                 id="add-input-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                disabled
                             />
-                            <p
-                                v-if="addModelForm.errors.input_rate"
-                                class="text-sm text-destructive"
-                            >
-                                {{ addModelForm.errors.input_rate }}
-                            </p>
                         </div>
                         <div class="grid gap-1.5">
                             <Label for="add-output-rate">Output rate</Label>
                             <Input
-                                v-model="addModelForm.output_rate"
+                                :model-value="
+                                    formatAiRate(
+                                        selectedProviderModel?.output_rate ??
+                                            null,
+                                    )
+                                "
                                 id="add-output-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                disabled
                             />
-                            <p
-                                v-if="addModelForm.errors.output_rate"
-                                class="text-sm text-destructive"
-                            >
-                                {{ addModelForm.errors.output_rate }}
-                            </p>
                         </div>
                         <div class="grid gap-1.5">
-                            <Label for="add-cached-rate">
-                                Cached input
-                                <span class="text-muted-foreground"
-                                    >(optional)</span
-                                >
+                            <Label for="add-cached-rate"> Cached input </Label>
+                            <Input
+                                :model-value="
+                                    formatAiRate(
+                                        selectedProviderModel?.cached_input_rate ??
+                                            null,
+                                    )
+                                "
+                                id="add-cached-rate"
+                                disabled
+                            />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="add-context-limit">
+                                Context limit (tokens)
                             </Label>
                             <Input
-                                v-model="addModelForm.cached_input_rate"
-                                id="add-cached-rate"
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                :model-value="
+                                    selectedProviderModel?.max_tokens?.toLocaleString() ??
+                                    ''
+                                "
+                                id="add-context-limit"
+                                disabled
                             />
                         </div>
                     </div>
+                    <p
+                        v-if="
+                            selectedProviderModel &&
+                            (selectedProviderModel.input_rate === null ||
+                                selectedProviderModel.output_rate === null)
+                        "
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        This model does not have published input and output
+                        rates, so it cannot be added.
+                    </p>
                 </div>
 
                 <DialogFooter>
@@ -645,7 +911,12 @@ function saveAvatarDefault(): void {
                     </DialogClose>
                     <Button
                         type="button"
-                        :disabled="addModelForm.processing"
+                        :disabled="
+                            addModelForm.processing ||
+                            !selectedProviderModel ||
+                            selectedProviderModel.input_rate === null ||
+                            selectedProviderModel.output_rate === null
+                        "
                         @click="submitAddModel"
                     >
                         Add model
@@ -663,12 +934,18 @@ function saveAvatarDefault(): void {
                     </DialogTitle>
                     <DialogDescription>
                         This inserts a new row effective now. Current rates: ${{
-                            ratePair?.latest.input_rate
+                            ratePair
+                                ? formatAiRate(ratePair.latest.input_rate)
+                                : ''
                         }}
-                        in / ${{ ratePair?.latest.output_rate }} out. Older
-                        usage keeps the rate it was charged at. This is also how
-                        a change the daily sync held back is applied after
-                        review.
+                        in / ${{
+                            ratePair
+                                ? formatAiRate(ratePair.latest.output_rate)
+                                : ''
+                        }}
+                        out. Older usage keeps the rate it was charged at. This
+                        is also how a change the daily sync held back is applied
+                        after review.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -732,6 +1009,53 @@ function saveAvatarDefault(): void {
                         @click="submitRate"
                     >
                         Insert rate
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="applyDefaultsConfirmOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Apply defaults to every AI feature?</DialogTitle
+                    >
+                    <DialogDescription>
+                        This will apply the model and max token limit from the
+                        first configured feature (or the first feature if none
+                        are configured) to all features. Existing temperatures
+                        and feature-specific options will be kept.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <p
+                    v-if="
+                        applyDefaultsForm.errors.provider ||
+                        applyDefaultsForm.errors.model ||
+                        applyDefaultsForm.errors.max_tokens
+                    "
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{
+                        applyDefaultsForm.errors.provider ??
+                        applyDefaultsForm.errors.model ??
+                        applyDefaultsForm.errors.max_tokens
+                    }}
+                </p>
+
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline">
+                            Cancel
+                        </Button>
+                    </DialogClose>
+                    <Button
+                        type="button"
+                        :disabled="applyDefaultsForm.processing"
+                        @click="applyFeatureDefaultsToAll"
+                    >
+                        Apply to all features
                     </Button>
                 </DialogFooter>
             </DialogContent>

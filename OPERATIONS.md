@@ -32,15 +32,15 @@ php artisan schedule:list
 
 ## Scheduled tasks
 
-| When (app time) | Command                        | Purpose                                                                                                                                                                                                                                                       |
-| --------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Daily 00:20     | `finance:aggregate`            | Rebuilds yesterday's daily finance report rows from the money ledger, AI usage and credit grants. Re-running a date replaces that date's rows; it does not edit history.                                                                                      |
-| Daily 02:00     | `backup:database-daily`        | Creates the automatic daily database backup when the learner's backup schedule is switched on. A switched-off schedule is a no-op. Uses `App\Support\BackupSchedule` (keeps 5 copies).                                                                        |
-| Daily 03:17     | `accounts:purge`               | Permanently removes accounts whose 7-day deletion window has passed. Accounts still inside the window are never touched.                                                                                                                                      |
-| Daily 04:10     | `ai:sync-pricing`              | Compares active AI model rates with the versioned `pricing/ai-models.json` file. Applies only real rate changes; large jumps (over `billing.pricing_sync.jump_threshold`, default 50%) or a rise from zero are held for admin review and admins are notified. |
-| Daily 05:10     | `finance:reconcile`            | Reads the day's Stripe balance transactions, records Stripe fees, and compares Stripe's view with the local ledger. A mismatch or failure alerts admins; it never rewrites history.                                                                           |
-| Daily 09:00     | `billing:notify-trials-ending` | Sends the "trial ending soon" notice to learners whose card-free trial ends within the reminder window (`billing.trial.reminder_days`, default 2 days left) and who have no subscription and have not already been notified.                                  |
-| Every 5 minutes | `plans:sync-pending-prices`    | Re-queues the subscriber price move for plans that still have pending superseded prices and no failure marker. Failed plans are skipped and wait for an admin's manual Retry sync.                                                                            |
+| When (app time) | Command                        | Purpose                                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily 00:20     | `finance:aggregate`            | Rebuilds yesterday's daily finance report rows from the money ledger, AI usage and credit grants. Re-running a date replaces that date's rows; it does not edit history.                                                                                         |
+| Daily 02:00     | `backup:database-daily`        | Creates the automatic daily database backup when the learner's backup schedule is switched on. A switched-off schedule is a no-op. Uses `App\Support\BackupSchedule` (keeps 5 copies).                                                                           |
+| Daily 03:17     | `accounts:purge`               | Permanently removes accounts whose 7-day deletion window has passed. Accounts still inside the window are never touched.                                                                                                                                         |
+| Daily 04:10     | `ai:sync-pricing`              | Compares active AI model rates with the OpenAI and Google catalogs from models.dev. Applies only real rate changes; large jumps (over `billing.pricing_sync.jump_threshold`, default 50%) or a rise from zero are held for admin review and admins are notified. |
+| Daily 05:10     | `finance:reconcile`            | Reads the day's Stripe balance transactions, records Stripe fees, and compares Stripe's view with the local ledger. A mismatch or failure alerts admins; it never rewrites history.                                                                              |
+| Daily 09:00     | `billing:notify-trials-ending` | Sends the "trial ending soon" notice to learners whose card-free trial ends within the reminder window (`billing.trial.reminder_days`, default 2 days left) and who have no subscription and have not already been notified.                                     |
+| Every 5 minutes | `plans:sync-pending-prices`    | Re-queues the subscriber price move for plans that still have pending superseded prices and no failure marker. Failed plans are skipped and wait for an admin's manual Retry sync.                                                                               |
 
 All scheduled tasks use `withoutOverlapping()`, so a slow run does not start a second copy.
 
@@ -71,7 +71,7 @@ php artisan accounts:purge
 
 ### `ai:sync-pricing`
 
-Syncs AI model pricing from the versioned price file (`billing.pricing_sync.source`, default `pricing/ai-models.json`). Scheduled daily at 04:10.
+Syncs eligible text-model pricing from the OpenAI and Google provider catalogs at models.dev. Gemini maps to the Google catalog. Scheduled daily at 04:10.
 
 ```bash
 php artisan ai:sync-pricing
@@ -79,8 +79,8 @@ php artisan ai:sync-pricing
 
 - Inserts a new `ai_models` rate row only when a rate actually changed; identical prices are a no-op.
 - A change larger than the jump threshold, or a rise from zero, is blocked and reported to admins instead of being applied.
-- An unreadable/invalid price file fails the run, leaves current rates unchanged, and notifies admins.
-- To apply a new price deliberately: update `pricing/ai-models.json`, bump `version`, then run the command (or apply the rate on Admin → AI settings).
+- A missing, malformed or unreachable provider catalog fails the run, leaves current rates unchanged, and notifies admins.
+- To apply a price deliberately, insert a new rate on Admin → AI settings.
 
 ### `backup:database-daily`
 

@@ -95,6 +95,8 @@ class DatabaseSeeder extends Seeder
         // the very same names, keys and identities.
         $second = $this->learner(self::SECOND_EMAIL, 'Second Learner');
 
+        $this->call(DeveloperAccountsSeeder::class);
+
         $this->seedSharedKeys($demo);
         $this->seedSharedKeys($second);
     }

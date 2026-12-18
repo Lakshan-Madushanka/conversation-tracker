@@ -130,33 +130,58 @@ final class StripeWebhookController extends CashierWebhookController
      */
     protected function handleInvoicePaid(array $payload): Response
     {
-        $user = $this->billableFor($payload);
-
-        if ($user instanceof User) {
-            $invoice = is_array($payload['data']['object'] ?? null)
-                ? $payload['data']['object']
-                : [];
-
-            $payment = app(RecordInvoicePayment::class)->handle($user, $invoice);
-            app(GrantInvoiceCredits::class)->handle($user, $invoice);
-            app(NotifyInvoicePaid::class)->handle($user, $payment);
-
-            if ($payment instanceof FinancialTransaction
-                && ($invoice['billing_reason'] ?? null) === 'subscription_create') {
-                app(RecordAudit::class)->handle(
-                    actorType: AuditActorType::Stripe,
-                    action: AuditAction::BillingSubscribed,
-                    subject: $user,
-                    newValues: [
-                        'plan' => $payment->plan,
-                        'amount_cents' => $payment->amount_cents,
-                        'invoice_id' => $payment->stripe_ref,
-                    ],
-                );
-            }
-        }
+        $this->recordPaidInvoice($payload);
 
         return $this->successMethod();
+    }
+
+    /**
+     * Cashier's configured invoice.payment_succeeded event has its own handler.
+     * Keep its on-session checkout behavior, then record the app's billing effects.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function handleInvoicePaymentSucceeded(array $payload): Response
+    {
+        $response = parent::handleInvoicePaymentSucceeded($payload);
+
+        $this->recordPaidInvoice($payload);
+
+        return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function recordPaidInvoice(array $payload): void
+    {
+        $user = $this->billableFor($payload);
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $invoice = is_array($payload['data']['object'] ?? null)
+            ? $payload['data']['object']
+            : [];
+
+        $payment = app(RecordInvoicePayment::class)->handle($user, $invoice);
+        app(GrantInvoiceCredits::class)->handle($user, $invoice);
+        app(NotifyInvoicePaid::class)->handle($user, $payment);
+
+        if ($payment instanceof FinancialTransaction
+            && ($invoice['billing_reason'] ?? null) === 'subscription_create') {
+            app(RecordAudit::class)->handle(
+                actorType: AuditActorType::Stripe,
+                action: AuditAction::BillingSubscribed,
+                subject: $user,
+                newValues: [
+                    'plan' => $payment->plan,
+                    'amount_cents' => $payment->amount_cents,
+                    'invoice_id' => $payment->stripe_ref,
+                ],
+            );
+        }
     }
 
     /**

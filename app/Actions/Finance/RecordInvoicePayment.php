@@ -8,6 +8,7 @@ use App\Enums\FinancialTransactionType;
 use App\Models\FinancialTransaction;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Support\StripeInvoiceLine;
 use Carbon\CarbonImmutable;
 
 /**
@@ -18,7 +19,9 @@ use Carbon\CarbonImmutable;
  * Stripe reference, so a replayed delivery finds the row and writes nothing.
  *
  * @phpstan-type InvoiceLine array{
- *     price?: array{id?: string},
+ *     price?: array{id?: string}|null,
+ *     pricing?: array{price_details?: array{price?: string}|null}|null,
+ *     parent?: array{subscription_item_details?: array{proration?: bool}|null}|null,
  *     proration?: bool,
  *     period?: array{start?: int, end?: int},
  * }
@@ -71,11 +74,11 @@ final readonly class RecordInvoicePayment
     private function subscriptionPriceId(array $lines): ?string
     {
         foreach ($lines as $line) {
-            if (($line['proration'] ?? false) === true) {
+            if (StripeInvoiceLine::isProration($line)) {
                 continue;
             }
 
-            $priceId = $line['price']['id'] ?? null;
+            $priceId = StripeInvoiceLine::priceId($line);
 
             if (is_string($priceId) && $priceId !== '') {
                 return $priceId;
@@ -102,7 +105,7 @@ final readonly class RecordInvoicePayment
         $end = 0;
 
         foreach ($lines as $line) {
-            if (($line['proration'] ?? false) === true) {
+            if (StripeInvoiceLine::isProration($line)) {
                 continue;
             }
 

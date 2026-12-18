@@ -236,6 +236,61 @@ describe('the collection on screen', () => {
         expect(collection.hasMore.value).toBe(false);
     });
 
+    it('shares search and filters while enabled, then scopes changes by tab when disabled', () => {
+        vi.spyOn(router, 'get').mockImplementation(() => {});
+
+        const collection = useCollection(
+            page({
+                filters: {
+                    q: 'soup',
+                    starred: false,
+                    status: 'all',
+                    attention: false,
+                    topics: [],
+                    source: 'all',
+                    notebook: null,
+                    sort: 'newest',
+                },
+            }),
+        );
+
+        collection.setTab('phrases');
+        expect(collection.tab.value).toBe('phrases');
+        expect(collection.filters.value.q).toBe('soup');
+
+        collection.applyFilters({
+            ...collection.filters.value,
+            q: 'tea',
+            starred: true,
+        });
+
+        collection.setTab('vocabulary');
+        expect(collection.tab.value).toBe('vocabulary');
+        expect(collection.filters.value.q).toBe('tea');
+        expect(collection.filters.value.starred).toBe(true);
+
+        collection.setPersistFiltersAcrossTabs(false);
+        collection.applyFilters({
+            ...collection.filters.value,
+            q: 'coffee',
+            starred: false,
+        });
+
+        collection.setTab('phrases');
+        expect(collection.tab.value).toBe('phrases');
+        expect(collection.filters.value.q).toBe('tea');
+        expect(collection.filters.value.starred).toBe(true);
+
+        collection.setTab('vocabulary');
+        expect(collection.filters.value.q).toBe('coffee');
+        expect(collection.filters.value.starred).toBe(false);
+
+        collection.setPersistFiltersAcrossTabs(true);
+        collection.setTab('phrases');
+        expect(collection.filters.value.q).toBe('coffee');
+        expect(collection.filters.value.starred).toBe(false);
+    });
+
     it('brings the full opened item back after a trip to a session', () => {
         const listed = item();
         const opened = item({

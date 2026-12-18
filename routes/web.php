@@ -471,8 +471,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         // calls, its token bound, and the rate history every call charges
         // from. Rates are historical, so a change inserts a new row.
         Route::get('/ai-settings', AdminAiSettingsController::class)->name('aiSettings.index');
+        Route::get('/ai-settings/providers/{provider}/models', [AdminAiSettingsController::class, 'providerModels'])
+            ->name('aiSettings.providers.models.index');
 
         Route::middleware('throttle:admin-writes')->group(function (): void {
+            Route::put('/ai-settings/features/apply-default', [AdminAiSettingsController::class, 'applyFeatureDefaults'])
+                ->name('aiSettings.features.applyDefault');
             Route::put('/ai-settings/features/{feature}', [AdminAiSettingsController::class, 'updateFeatureSetting'])
                 ->name('aiSettings.features.update');
             Route::post('/ai-settings/models', [AdminAiSettingsController::class, 'storeModel'])

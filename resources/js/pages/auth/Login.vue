@@ -16,7 +16,7 @@ import { useMergedFormErrors, useThrottleCountdown } from '@/lib/throttle';
 import { register } from '@/routes';
 import { store as loginStore } from '@/routes/login';
 import { request as passwordRequest } from '@/routes/password';
-import type { UserRole } from '@/types';
+import type { DevLoginAccount } from '@/types';
 
 defineOptions({ layout: AuthLayout });
 
@@ -26,7 +26,8 @@ defineProps<{
     /** The local-only developer panel; null outside local development. */
     dev_login: {
         login_url: string;
-        roles: Array<{ value: UserRole; label: string }>;
+        accounts: DevLoginAccount[];
+        default_account_id: number | null;
     } | null;
 }>();
 
@@ -146,7 +147,8 @@ function submit(): void {
     <DevSignInPanel
         v-if="dev_login"
         :login-url="dev_login.login_url"
-        :roles="dev_login.roles"
+        :accounts="dev_login.accounts"
+        :default-account-id="dev_login.default_account_id"
     />
 
     <p class="mt-6 text-center text-sm text-muted-foreground">

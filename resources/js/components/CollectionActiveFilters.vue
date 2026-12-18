@@ -92,14 +92,14 @@ function remove(chip: CollectionFilterChip, index: number): void {
 
         <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             class="min-h-11 md:min-h-7"
             :disabled="props.disabled"
             data-clear-filters
             @click="emit('clear')"
         >
-            Clear all
+            Clear all filters
         </Button>
     </div>
 </template>

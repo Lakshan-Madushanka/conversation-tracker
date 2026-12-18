@@ -13,6 +13,9 @@ use App\Models\User;
 use App\Queries\FeatureAiSettings;
 use App\Support\AiCallResult;
 use App\Support\AiGateway;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\TextResponse;
@@ -32,6 +35,25 @@ it('refuses a guest and a learner, and opens for an admin', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('admin.aiSettings.index'))
         ->assertForbidden();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.aiSettings.index'))
+        ->assertOk();
+});
+
+it('provides the latest model id for the status action', function (): void {
+    $model = AiModel::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.aiSettings.index'))
+        ->assertInertia(fn (Assert $page): Assert => $page
+            ->component('admin/AiSettings')
+            ->where('models.0.latest.id', $model->id));
+});
+
+it('rebuilds the active model cache when it contains an unexpected value', function (): void {
+    AiModel::factory()->create();
+    Cache::put('ai-models.active', new stdClass);
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.aiSettings.index'))
@@ -61,6 +83,70 @@ it('saves a feature setting, invalidates the cache and audits the change', funct
         ->and($audit->attribute_changes['old'])->toBe([])
         ->and($audit->attribute_changes['attributes']['model'])->toBe('gemini-2.5-flash')
         ->and($audit->attribute_changes['attributes']['max_tokens'])->toBe(640);
+});
+
+it('applies a feature model and token limit to every feature while keeping feature-specific settings', function (): void {
+    $admin = User::factory()->admin()->create();
+    AiModel::factory()->gemini()->create();
+    FeatureAiSetting::factory()
+        ->feature(AiFeature::TopicSuggestion)
+        ->create(['temperature' => 0.4, 'options' => ['topic_count' => 6]]);
+    FeatureAiSetting::factory()
+        ->feature(AiFeature::RolePlayQuestion)
+        ->create(['temperature' => 0.8]);
+
+    app(FeatureAiSettings::class)->all();
+
+    $this->actingAs($admin)->put(route('admin.aiSettings.features.applyDefault'), [
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
+        'max_tokens' => 768,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $topics = FeatureAiSetting::query()
+        ->where('feature', AiFeature::TopicSuggestion->value)
+        ->sole();
+    $rolePlay = FeatureAiSetting::query()
+        ->where('feature', AiFeature::RolePlayQuestion->value)
+        ->sole();
+
+    expect(FeatureAiSetting::query()->count())->toBe(3)
+        ->and($topics->provider->value)->toBe('gemini')
+        ->and($topics->model)->toBe('gemini-2.5-flash')
+        ->and($topics->max_tokens)->toBe(768)
+        ->and($topics->temperature)->toBe(0.4)
+        ->and($topics->topicCount())->toBe(6)
+        ->and($rolePlay->max_tokens)->toBe(768)
+        ->and($rolePlay->temperature)->toBe(0.8)
+        ->and(app(FeatureAiSettings::class)->for(AiFeature::FeedbackAutofill)?->model)->toBe('gemini-2.5-flash')
+        ->and(AuditLog::query()->where('event', 'ai.feature_setting.updated')->count())->toBe(3);
+});
+
+it('refuses to apply feature defaults to learners', function (): void {
+    AiModel::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('admin.aiSettings.features.applyDefault'), [
+            'provider' => 'openai',
+            'model' => 'gpt-5-mini',
+            'max_tokens' => 1024,
+        ])
+        ->assertForbidden();
+
+    expect(FeatureAiSetting::query()->count())->toBe(0);
+});
+
+it('does not partially apply defaults when the model has no active price', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->put(route('admin.aiSettings.features.applyDefault'), [
+        'provider' => 'openai',
+        'model' => 'unpriced-model',
+        'max_tokens' => 1024,
+    ])->assertSessionHasErrors('model');
+
+    expect(FeatureAiSetting::query()->count())->toBe(0)
+        ->and(AuditLog::query()->where('event', 'ai.feature_setting.updated')->count())->toBe(0);
 });
 
 it('stores the topic count on the feature that counts, and leaves it off the others', function (): void {
@@ -129,27 +215,187 @@ it('refuses to point a feature at a model with no active price', function (): vo
 it('adds a priced model once and refuses a duplicate pair', function (): void {
     $admin = User::factory()->admin()->create();
 
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'gemini-2.5-flash' => [
+                    'id' => 'gemini-2.5-flash',
+                    'name' => 'Gemini 2.5 Flash',
+                    'modalities' => ['input' => ['text'], 'output' => ['text']],
+                    'limit' => ['context' => 1048576],
+                    'cost' => [
+                        'text' => [
+                            'input' => ['price' => 0.3, 'cache' => ['read' => 0.03]],
+                            'output' => ['price' => 2.5],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+    ]);
+
     $this->actingAs($admin)->post(route('admin.aiSettings.models.store'), [
-        'provider' => 'openai',
-        'model' => 'gpt-5-nano',
-        'display_name' => 'GPT-5 nano',
-        'input_rate' => '0.10',
-        'output_rate' => '0.80',
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
+        'display_name' => 'Untrusted name',
+        'input_rate' => '999',
+        'output_rate' => '999',
+        'cached_input_rate' => '999',
     ])->assertSessionHasNoErrors();
 
     $row = AiModel::query()->sole();
 
     expect($row->is_active)->toBeTrue()
-        ->and($row->input_rate)->toBe('0.10000000');
+        ->and($row->display_name)->toBe('Gemini 2.5 Flash')
+        ->and($row->input_rate)->toBe('0.30000000')
+        ->and($row->output_rate)->toBe('2.50000000')
+        ->and($row->cached_input_rate)->toBe('0.03000000');
 
     expect(AuditLog::query()->where('event', 'ai.model.rate.inserted')->count())->toBe(1);
 
     $this->actingAs($admin)->post(route('admin.aiSettings.models.store'), [
-        'provider' => 'openai',
-        'model' => 'gpt-5-nano',
-        'input_rate' => '0.10',
-        'output_rate' => '0.80',
+        'provider' => 'gemini',
+        'model' => 'gemini-2.5-flash',
     ])->assertSessionHasErrors('model');
+});
+
+it('lists only text models and maps catalog metadata for the selected provider', function (): void {
+    config(['ai.providers' => ['configured-provider' => ['driver' => 'gemini']]]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'text-model' => [
+                    'id' => 'text-model',
+                    'name' => 'Text model',
+                    'modalities' => ['input' => ['text', 'image/png'], 'output' => ['text']],
+                    'limit' => ['context' => 128000],
+                    'cost' => [
+                        'text' => [
+                            'input' => ['price' => 1.25, 'cache' => ['read' => 0.125]],
+                            'output' => ['price' => 5],
+                        ],
+                    ],
+                ],
+                'image-model' => [
+                    'id' => 'image-model',
+                    'modalities' => ['input' => ['text'], 'output' => ['image']],
+                ],
+            ],
+        ]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->getJson(route('admin.aiSettings.providers.models.index', 'gemini'))
+        ->assertOk()
+        ->assertJsonPath('models.0.id', 'text-model')
+        ->assertJsonPath('models.0.name', 'Text model')
+        ->assertJsonPath('models.0.input_rate', '1.25')
+        ->assertJsonPath('models.0.output_rate', '5')
+        ->assertJsonPath('models.0.cached_input_rate', '0.125')
+        ->assertJsonPath('models.0.max_tokens', 128000)
+        ->assertJsonCount(1, 'models');
+
+    Http::assertSent(fn ($request): bool => $request->url() ===
+        'https://models.dev/experimental/v2.0/providers/google.json');
+});
+
+it('returns a validation error when a provider has no models catalog', function (): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([], 404),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->getJson(route('admin.aiSettings.providers.models.index', 'gemini'))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'No model catalog is available for this provider.');
+});
+
+it('rejects a model id that is not in the selected provider catalog', function (): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'listed-model' => [
+                    'id' => 'listed-model',
+                    'modalities' => ['input' => ['text'], 'output' => ['text']],
+                    'cost' => ['text' => ['input' => ['price' => 1], 'output' => ['price' => 2]]],
+                ],
+            ],
+        ]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.aiSettings.models.store'), [
+            'provider' => 'gemini',
+            'model' => 'unlisted-model',
+        ])
+        ->assertSessionHasErrors('model');
+
+    expect(AiModel::query()->count())->toBe(0);
+});
+
+it('rejects a catalog model without published input or output prices', function (): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'unpriced-model' => [
+                    'id' => 'unpriced-model',
+                    'modalities' => ['input' => ['text'], 'output' => ['text']],
+                ],
+            ],
+        ]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.aiSettings.models.store'), [
+            'provider' => 'gemini',
+            'model' => 'unpriced-model',
+        ])
+        ->assertSessionHasErrors('model');
+
+    expect(AiModel::query()->count())->toBe(0);
+});
+
+it('rejects catalog prices outside the supported rate range', function (): void {
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'invalid-rate-model' => [
+                    'id' => 'invalid-rate-model',
+                    'modalities' => ['input' => ['text'], 'output' => ['text']],
+                    'cost' => ['text' => ['input' => ['price' => -1], 'output' => ['price' => 2]]],
+                ],
+            ],
+        ]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.aiSettings.models.store'), [
+            'provider' => 'gemini',
+            'model' => 'invalid-rate-model',
+        ])
+        ->assertSessionHasErrors('model');
+
+    expect(AiModel::query()->count())->toBe(0);
+});
+
+it('restricts provider model catalogs to admins', function (): void {
+    Http::preventStrayRequests();
+
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('admin.aiSettings.providers.models.index', 'gemini'))
+        ->assertForbidden();
 });
 
 it('changes a rate by inserting a new row and keeping the old one', function (): void {

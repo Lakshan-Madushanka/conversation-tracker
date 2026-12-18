@@ -201,7 +201,7 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 27. Admins choose the provider and model per feature and set `max_tokens` (and optionally `temperature`) in `feature_ai_settings`. Only models with an active pricing row are selectable.
 28. `ai_models` stores `provider`, `model`, `input_rate`, `output_rate`, optional `cached_input_rate`, `is_active` and `effective_from`, with rates in dollars per million tokens. Rates are historical: a new row is inserted when a rate changes so old usage is never repriced.
 29. Model settings and rate changes are cached with invalidation and audited.
-30. `php artisan ai:sync-pricing` runs daily and inserts a row **only when rates change**. Because OpenAI and Google publish no official pricing API, it reads a versioned JSON file, a trusted price list, or an admin review step. On failure or a large price jump it logs and notifies; it never silently overwrites a rate.
+30. `php artisan ai:sync-pricing` runs daily and reads OpenAI and Google model prices from models.dev, including cached-input prices when published. It inserts a row **only when rates change**. On a missing catalog or a large price jump it logs and notifies; it never silently overwrites a rate.
 
 ### Premium features
 

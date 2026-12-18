@@ -17,6 +17,7 @@ import { normalizeSearch } from '@/lib/library-filters';
 const props = withDefaults(
     defineProps<{
         modelValue: string;
+        scopeKey: string | number;
         /** True while a search is on its way; the box stays usable. */
         updating?: boolean;
         label?: string;
@@ -52,6 +53,7 @@ defineExpose({
     focus(): void {
         inputElement()?.focus();
     },
+    flush,
 });
 
 const trimmed = computed(() => local.value.replace(/\s+/gu, ' ').trim());
@@ -89,6 +91,14 @@ watch(
         }
 
         local.value = value;
+    },
+);
+
+watch(
+    () => props.scopeKey,
+    () => {
+        clearTimer();
+        local.value = props.modelValue;
     },
 );
 
@@ -140,7 +150,7 @@ onBeforeUnmount(clearTimer);
                 autocomplete="off"
                 spellcheck="false"
                 :placeholder="label"
-                class="h-11 pr-10 pl-9"
+                class="h-11 pr-10 pl-9 [&::-ms-clear]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                 :aria-describedby="
                     hint === '' ? undefined : 'collection-search-hint'
                 "

@@ -26,11 +26,18 @@ final readonly class FeatureAiSettings
      */
     public function all(): array
     {
-        /** @var array<string, FeatureAiSetting> $settings */
-        $settings = Cache::rememberForever(self::CACHE_KEY, fn (): array => FeatureAiSetting::query()
+        $settings = $this->cachedSettings();
+
+        if ($settings !== null) {
+            return $settings;
+        }
+
+        $settings = FeatureAiSetting::query()
             ->get()
             ->keyBy(fn (FeatureAiSetting $setting): string => $setting->feature->value)
-            ->all());
+            ->all();
+
+        Cache::forever(self::CACHE_KEY, $settings);
 
         return $settings;
     }
@@ -45,5 +52,26 @@ final readonly class FeatureAiSettings
     public function invalidate(): void
     {
         Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * @return array<string, FeatureAiSetting>|null
+     */
+    private function cachedSettings(): ?array
+    {
+        $settings = Cache::get(self::CACHE_KEY);
+
+        if (! is_array($settings)) {
+            return null;
+        }
+
+        foreach ($settings as $feature => $setting) {
+            if (! is_string($feature) || ! $setting instanceof FeatureAiSetting) {
+                return null;
+            }
+        }
+
+        /** @var array<string, FeatureAiSetting> $settings */
+        return $settings;
     }
 }

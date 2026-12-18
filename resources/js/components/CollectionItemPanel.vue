@@ -53,8 +53,10 @@ const props = withDefaults(
         tab?: CollectionTabKey;
         /** True while this item's add request is on its way. */
         reviewBusy?: boolean;
+        /** True when adding to custom reviews requires Premium. */
+        reviewLocked?: boolean;
     }>(),
-    { tab: 'vocabulary', reviewBusy: false },
+    { tab: 'vocabulary', reviewBusy: false, reviewLocked: false },
 );
 
 const emit = defineEmits<{
@@ -429,6 +431,7 @@ function seeOriginal(event: MouseEvent): void {
                             "
                             :added="noteItem.in_review === true"
                             :busy="props.reviewBusy"
+                            :locked="props.reviewLocked"
                             @add="emit('add', noteItem)"
                         />
                     </div>
@@ -812,6 +815,7 @@ function seeOriginal(event: MouseEvent): void {
                             :name="wordItem.title"
                             :added="wordItem.in_review === true"
                             :busy="props.reviewBusy"
+                            :locked="props.reviewLocked"
                             @add="emit('add', wordItem)"
                         />
                     </div>

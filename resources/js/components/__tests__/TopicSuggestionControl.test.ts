@@ -79,11 +79,13 @@ describe('what the topic field offers', () => {
         expect(document.body.textContent ?? '').toBe('');
     });
 
-    it('shows nothing for a feature the admin has not switched on', () => {
+    it('shows a disabled option until the admin configures the feature', () => {
         render('off');
 
-        expect(buttonWith('Suggest a topic')).toBeUndefined();
-        expect(document.body.textContent ?? '').toBe('');
+        expect(buttonWith('Suggest a topic')?.disabled).toBe(true);
+        expect(document.body.textContent).toContain(
+            'Ask an administrator to configure this AI feature.',
+        );
     });
 
     it('sends a learner out of credits to the plans instead of a dead button', () => {

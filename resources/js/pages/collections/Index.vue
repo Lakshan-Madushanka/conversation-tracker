@@ -20,6 +20,8 @@ import ReviewAddDialogs from '@/components/ReviewAddDialogs.vue';
 import SpeechHint from '@/components/SpeechHint.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCollection } from '@/composables/useCollection';
 import { useCollectionSelection } from '@/composables/useCollectionSelection';
@@ -80,8 +82,8 @@ import type {
 defineOptions({ layout: AppLayout });
 
 const props = defineProps<CollectionPage>();
-const page = usePage();
-const isPremium = computed(() => page.props.premium?.active !== false);
+const page = usePage<{ premium?: { active?: boolean } }>();
+const isPremium = computed(() => page.props?.premium?.active !== false);
 
 const {
     tab,
@@ -106,6 +108,8 @@ const {
     loadMore,
     refresh,
     setTab,
+    persistFiltersAcrossTabs,
+    setPersistFiltersAcrossTabs,
     applyFilters,
     retryFilters,
     setSearch,
@@ -441,6 +445,9 @@ function dismissMissing(): void {
     focusCollectionItem(null);
 }
 
+const collectionSearch = ref<InstanceType<typeof CollectionSearch> | null>(
+    null,
+);
 const filterBar = ref<InstanceType<typeof CollectionFilterBar> | null>(null);
 
 /** Clearing the search from the empty state should leave the box focused. */
@@ -684,6 +691,7 @@ function tabAriaName(
 }
 
 function changeTab(value: string | number): void {
+    collectionSearch.value?.flush();
     setTab(value as CollectionTabKey);
 }
 
@@ -904,11 +912,32 @@ onBeforeUnmount(() => {
                 </AlertDescription>
             </Alert>
 
-            <div class="mt-4">
+            <div class="mt-2">
+                <div class="mb-2 flex justify-end">
+                    <Field class="w-fit" orientation="horizontal" title="Persist filters across tabs">
+                        <Checkbox
+                            id="collection-persist-filters"
+                            :model-value="persistFiltersAcrossTabs"
+                            aria-label="Apply filters to all tabs"
+                            @update:model-value="
+                                setPersistFiltersAcrossTabs($event === true)
+                            "
+                        />
+                        <FieldLabel
+                            class="cursor-pointer text-sm font-normal text-foreground"
+                            htmlFor="collection-persist-filters"
+                        >
+                            Persist Filters
+                        </FieldLabel>
+                    </Field>
+                </div>
+
                 <!-- Search sits first, then the chips and controls that
                     narrow the same collection. -->
                 <CollectionSearch
+                    ref="collectionSearch"
                     :model-value="filters.q"
+                    :scope-key="tab"
                     :updating="updating"
                     @search="setSearch"
                 />

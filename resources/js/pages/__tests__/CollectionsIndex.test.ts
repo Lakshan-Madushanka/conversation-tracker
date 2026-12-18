@@ -537,6 +537,15 @@ describe('the Collections page', () => {
         );
     });
 
+    it('shows the search text as an applied filter', () => {
+        mountPage({
+            items: [],
+            filters: filters({ q: 'soup' }),
+        });
+
+        expect(mounted?.text()).toContain('Search: soup');
+    });
+
     it('clears the search without clearing the filters', async () => {
         const get = vi.spyOn(router, 'get').mockImplementation(() => {});
         mountPage({
@@ -557,7 +566,7 @@ describe('the Collections page', () => {
         );
     });
 
-    it('clears the filters without clearing the search', async () => {
+    it('clears the filters and search together', async () => {
         const get = vi.spyOn(router, 'get').mockImplementation(() => {});
         mountPage({
             items: [],
@@ -573,8 +582,11 @@ describe('the Collections page', () => {
         await clearFilters?.trigger('click');
 
         expect(get.mock.calls[0]?.[0]).toBe(
-            collectionUrl('vocabulary', null, filters({ q: 'soup' })),
+            collectionUrl('vocabulary', null, filters()),
         );
+        expect(
+            mounted?.find<HTMLInputElement>('#collection-search').element.value,
+        ).toBe('');
     });
 
     it('shows how many need attention and narrows to them', async () => {

@@ -5,6 +5,7 @@ import {
     clearCollectionSearch,
     collectionFiltersToQuery,
     copyCollectionFilters,
+    defaultCollectionFilters,
     normalizeCollectionFilters,
     withCollectionSearch,
     withCollectionSort,
@@ -80,6 +81,23 @@ export function useCollection(initial: CollectionPage) {
     const filters = ref<CollectionFilters>(
         normalizeCollectionFilters(initial.filters, initial.tab),
     );
+
+    /** Filter snapshots used when the learner scopes filters to each tab. */
+    const filtersByTab: Record<CollectionTabKey, CollectionFilters> = {
+        vocabulary: defaultCollectionFilters('vocabulary'),
+        phrases: defaultCollectionFilters('phrases'),
+        grammar: defaultCollectionFilters('grammar'),
+        mistakes: defaultCollectionFilters('mistakes'),
+    };
+    const persistFiltersAcrossTabs = ref(true);
+
+    function syncFiltersByTab(sharedFilters: CollectionFilters): void {
+        for (const key of Object.keys(filtersByTab) as CollectionTabKey[]) {
+            filtersByTab[key] = normalizeCollectionFilters(sharedFilters, key);
+        }
+    }
+
+    syncFiltersByTab(filters.value);
     const topicOptions = ref<CollectionTopicOption[]>([
         ...(initial.topic_options ?? []),
     ]);
@@ -307,10 +325,9 @@ export function useCollection(initial: CollectionPage) {
     }
 
     /**
-     * Ask for another tab while keeping the applied search and filters.
-     * Incompatible choices (such as attention on grammar notes) are normalized
-     * for the new tab. The address changes with a push, so the Back button
-     * returns to the previous tab.
+     * Ask for another tab. Shared filters are normalized for the new tab;
+     * otherwise its own last filter state is restored. The address changes
+     * with a push, so the Back button returns to the previous tab.
      */
     function setTab(next: CollectionTabKey): void {
         if (next === tab.value) {
@@ -318,8 +335,15 @@ export function useCollection(initial: CollectionPage) {
         }
 
         const run = ++generation;
-        const nextFilters = normalizeCollectionFilters(filters.value, next);
+        const nextFilters = persistFiltersAcrossTabs.value
+            ? normalizeCollectionFilters(filters.value, next)
+            : normalizeCollectionFilters(filtersByTab[next], next);
 
+        if (persistFiltersAcrossTabs.value) {
+            syncFiltersByTab(nextFilters);
+        } else {
+            filtersByTab[next] = copyCollectionFilters(nextFilters);
+        }
         tab.value = next;
         filters.value = nextFilters;
         topicOptions.value = [];
@@ -386,6 +410,15 @@ export function useCollection(initial: CollectionPage) {
         requestFilters(normalizeCollectionFilters(next, tab.value));
     }
 
+    /** Choose whether filter changes are shared or kept separately per tab. */
+    function setPersistFiltersAcrossTabs(enabled: boolean): void {
+        persistFiltersAcrossTabs.value = enabled;
+
+        if (enabled) {
+            syncFiltersByTab(filters.value);
+        }
+    }
+
     /** Try the same state again after a calm error. */
     function retryFilters(): void {
         requestFilters(copyCollectionFilters(filters.value), true);
@@ -401,7 +434,7 @@ export function useCollection(initial: CollectionPage) {
         applyFilters(clearCollectionSearch(filters.value));
     }
 
-    /** Clear every filter, keeping the search and the chosen order. */
+    /** Clear the search and every filter, keeping the chosen order. */
     function clearFilters(): void {
         applyFilters(clearCollectionFilters(filters.value));
     }
@@ -419,6 +452,11 @@ export function useCollection(initial: CollectionPage) {
         const run = ++generation;
 
         filters.value = next;
+        if (persistFiltersAcrossTabs.value) {
+            syncFiltersByTab(next);
+        } else {
+            filtersByTab[tab.value] = copyCollectionFilters(next);
+        }
         updating.value = true;
         filterError.value = false;
         error.value = false;
@@ -564,6 +602,11 @@ export function useCollection(initial: CollectionPage) {
         allTotal.value = saved.allTotal ?? saved.total;
         attentionCount.value = saved.attentionCount ?? 0;
         filters.value = normalizeCollectionFilters(saved.filters, saved.tab);
+        if (persistFiltersAcrossTabs.value) {
+            syncFiltersByTab(filters.value);
+        } else {
+            filtersByTab[saved.tab] = copyCollectionFilters(filters.value);
+        }
         topicOptions.value = [...(saved.topicOptions ?? [])];
         notebookOptions.value = [...(saved.notebookOptions ?? [])];
         hasSources.value = saved.hasSources ?? hasSources.value;
@@ -640,6 +683,11 @@ export function useCollection(initial: CollectionPage) {
             ...(page.notebook_options ?? notebookOptions.value),
         ];
         filters.value = normalizeCollectionFilters(page.filters, page.tab);
+        if (persistFiltersAcrossTabs.value) {
+            syncFiltersByTab(filters.value);
+        } else {
+            filtersByTab[page.tab] = copyCollectionFilters(filters.value);
+        }
         hasSources.value = page.has_sources === true;
         hydrateReviewTarget(page.review_target);
 
@@ -669,6 +717,7 @@ export function useCollection(initial: CollectionPage) {
         tab,
         tabs,
         items,
+        persistFiltersAcrossTabs,
         nextCursor,
         hasMore,
         total,
@@ -688,6 +737,7 @@ export function useCollection(initial: CollectionPage) {
         loadMore,
         refresh,
         setTab,
+        setPersistFiltersAcrossTabs,
         applyFilters,
         retryFilters,
         setSearch,

@@ -63,6 +63,47 @@ export interface BillingOverview {
     premium: boolean;
 }
 
+/** A public subscription plan displayed on the guest landing page. */
+export interface LandingPlan {
+    value: string;
+    name: string;
+    label: string | null;
+    description: string | null;
+    price: string;
+    price_cents: number;
+    credits: number;
+    credit_value: string;
+    configured: boolean;
+    features: string[];
+}
+
+/** Hero video and caption asset availability resolved by the server. */
+export interface HeroMediaMetadata {
+    has_video: boolean;
+    desktop_mp4: string | null;
+    mobile_mp4: string | null;
+    webm: string | null;
+    vtt: string;
+    poster: string;
+}
+
+/** Public catalogue, trial, top-up and media metadata for the landing page. */
+export interface LandingCatalogue {
+    offered: boolean;
+    plans: LandingPlan[];
+    common_features: string[];
+    trial: {
+        days: number;
+        credits: number;
+    };
+    topup: {
+        price: string;
+        credits: number;
+    };
+    canonical_url: string;
+    hero_media: HeroMediaMetadata;
+}
+
 /** A short note a redirect left for the next screen. */
 export interface FlashMessages {
     success?: string | null;

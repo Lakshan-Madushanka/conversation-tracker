@@ -19,6 +19,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Cashier\Billable;
+use Laravel\Cashier\Subscription;
 
 /**
  * @property int $id
@@ -180,9 +181,11 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        return $this->subscriptions()
+        $subscription = $this->subscriptions()
             ->where('type', 'default')
-            ->first()?->valid() ?? false;
+            ->first();
+
+        return $subscription instanceof Subscription && $subscription->valid();
     }
 
     /**

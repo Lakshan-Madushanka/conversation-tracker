@@ -48,7 +48,7 @@ return new class extends Migration
                 'credits' => 500,
                 'credit_value' => '0.01',
                 'description' => 'Good for a few guided conversations each month.',
-                'stripe_price_id' => Env::get('STRIPE_PRICE_STARTER'),
+                'stripe_price_id' => Env::get('STRIPE_PRICE_STARTER') ?: null,
                 'features' => [
                     '500 practice credits each month',
                     'Worth $0.01 per practice credit',
@@ -64,7 +64,7 @@ return new class extends Migration
                 'credits' => 1500,
                 'credit_value' => '0.008',
                 'description' => 'Room for regular conversations and topic ideas.',
-                'stripe_price_id' => Env::get('STRIPE_PRICE_PLUS'),
+                'stripe_price_id' => Env::get('STRIPE_PRICE_PLUS') ?: null,
                 'features' => [
                     '1,500 practice credits each month',
                     'Worth $0.008 per practice credit',
@@ -80,7 +80,7 @@ return new class extends Migration
                 'credits' => 4000,
                 'credit_value' => '0.00625',
                 'description' => 'Built for daily practice and lots of feedback.',
-                'stripe_price_id' => Env::get('STRIPE_PRICE_PRO'),
+                'stripe_price_id' => Env::get('STRIPE_PRICE_PRO') ?: null,
                 'features' => [
                     '4,000 practice credits each month',
                     'Worth $0.00625 per practice credit',

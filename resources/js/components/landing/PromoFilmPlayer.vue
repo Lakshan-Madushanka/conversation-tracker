@@ -485,13 +485,11 @@ onBeforeUnmount(() => {
                 </div>
             </transition>
 
-            <!-- Synchronized Cinema Captions (below controls dock on desktop overlay; clean bar below video on mobile) -->
+            <!-- Synchronized Cinema Captions (moves to top when control bar is open; clean bar below video on mobile) -->
             <div
                 v-if="captionsEnabled && activeCaption && !showEndCard"
                 class="pointer-events-none inset-x-0 z-10 hidden justify-center px-4 transition-transform duration-200 sm:absolute sm:flex sm:px-6"
-                :class="
-                    controlsCollapsed ? 'sm:bottom-10' : 'sm:bottom-[104px]'
-                "
+                :class="controlsCollapsed ? 'sm:bottom-10' : 'sm:top-4'"
                 aria-live="polite"
             >
                 <div

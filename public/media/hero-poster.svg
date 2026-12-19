@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Spoken English Companion cinematic story poster">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1020" />
+      <stop offset="55%" stop-color="#141b36" />
+      <stop offset="100%" stop-color="#1b2652" />
+    </linearGradient>
+    <radialGradient id="glow1" cx="0.28" cy="0.35" r="0.5">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.78" cy="0.62" r="0.45">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e294f" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#111833" stop-opacity="0.96" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bg)" />
+  <rect width="1280" height="720" fill="url(#glow1)" />
+  <rect width="1280" height="720" fill="url(#glow2)" />
+
+  <!-- Subtle architectural horizon lines -->
+  <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="540" x2="1280" y2="540" />
+    <line x1="0" y1="600" x2="1280" y2="600" />
+    <circle cx="960" cy="340" r="220" fill="none" />
+    <circle cx="960" cy="340" r="150" fill="none" />
+  </g>
+
+  <!-- Stylized scene silhouettes: conversation moment -->
+  <g transform="translate(760 185)">
+    <rect x="0" y="0" width="380" height="310" rx="24" fill="url(#cardGrad)" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.5" />
+    <circle cx="48" cy="48" r="18" fill="#4f46e5" fill-opacity="0.28" stroke="#818cf8" stroke-width="1.5" />
+    <rect x="80" y="34" width="160" height="10" rx="5" fill="#e2e8f0" fill-opacity="0.85" />
+    <rect x="80" y="54" width="110" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6" />
+
+    <!-- Prompt bubble -->
+    <rect x="28" y="92" width="270" height="58" rx="14" fill="#312e81" fill-opacity="0.55" stroke="#818cf8" stroke-opacity="0.3" />
+    <rect x="46" y="110" width="210" height="8" rx="4" fill="#e0e7ff" fill-opacity="0.9" />
+    <rect x="46" y="127" width="150" height="8" rx="4" fill="#c7d2fe" fill-opacity="0.65" />
+
+    <!-- Reply & correction -->
+    <rect x="82" y="168" width="270" height="52" rx="14" fill="#0f172a" fill-opacity="0.7" stroke="#38bdf8" stroke-opacity="0.35" />
+    <rect x="100" y="185" width="195" height="8" rx="4" fill="#bae6fd" fill-opacity="0.9" />
+    <rect x="100" y="201" width="140" height="8" rx="4" fill="#7dd3fc" fill-opacity="0.6" />
+
+    <!-- Natural phrasing pill -->
+    <rect x="28" y="238" width="324" height="48" rx="12" fill="#064e3b" fill-opacity="0.45" stroke="#34d399" stroke-opacity="0.45" />
+    <circle cx="52" cy="262" r="7" fill="#34d399" />
+    <rect x="70" y="257" width="240" height="9" rx="4.5" fill="#d1fae5" fill-opacity="0.9" />
+  </g>
+</svg>

@@ -1,108 +1,136 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import {
-    ArrowRightIcon,
-    BookOpenTextIcon,
-    CheckIcon,
-    MicIcon,
-} from '@lucide/vue';
-import AppLogo from '@/components/AppLogo.vue';
-import ThemeToggle from '@/components/ThemeToggle.vue';
-import { Button } from '@/components/ui/button';
-import { login, register } from '@/routes';
+import { computed } from 'vue';
+import { Head } from '@inertiajs/vue3';
+import ComparisonAndPhilosophySection from '@/components/landing/ComparisonAndPhilosophySection.vue';
+import FaqSection from '@/components/landing/FaqSection.vue';
+import FeaturesSection from '@/components/landing/FeaturesSection.vue';
+import FinalCtaSection from '@/components/landing/FinalCtaSection.vue';
+import HeroVideoPlayer from '@/components/landing/HeroVideoPlayer.vue';
+import HowItWorksSection from '@/components/landing/HowItWorksSection.vue';
+import LandingFooter from '@/components/landing/LandingFooter.vue';
+import LandingNavbar from '@/components/landing/LandingNavbar.vue';
+import PricingSection from '@/components/landing/PricingSection.vue';
+import ProblemSection from '@/components/landing/ProblemSection.vue';
+import SolutionAndDemoSection from '@/components/landing/SolutionAndDemoSection.vue';
+import type { LandingCatalogue } from '@/types';
 
-const points = [
+const props = withDefaults(
+    defineProps<{
+        catalogue?: LandingCatalogue;
+    }>(),
     {
-        icon: MicIcon,
-        text: 'Practise a conversation and capture it while it’s fresh.',
+        catalogue: () => ({
+            offered: false,
+            plans: [],
+            common_features: [],
+            trial: { days: 7, credits: 250 },
+            topup: { price: '$1.00', credits: 75 },
+            canonical_url: '/',
+            hero_media: {
+                has_video: false,
+                desktop_mp4: null,
+                mobile_mp4: null,
+                webm: null,
+                vtt: '/media/hero-story.vtt',
+                poster: '/media/hero-poster.svg',
+            },
+        }),
     },
-    {
-        icon: BookOpenTextIcon,
-        text: 'Keep vocabulary, phrases and grammar notes in one place.',
-    },
-    {
-        icon: CheckIcon,
-        text: 'Review what you struggled with until it sticks.',
-    },
-];
+);
+
+const pageTitle = 'Stop Learning English. Start Speaking English.';
+const pageDescription =
+    'Your personal English speaking partner. Practise real-life conversations, get instant grammar corrections and natural phrasing, build vocabulary, and speak with confidence.';
+
+const ogImageUrl = computed(() => {
+    const base = props.catalogue.canonical_url.replace(/\/$/, '');
+
+    return `${base}${props.catalogue.hero_media.poster}`;
+});
 </script>
 
 <template>
-    <Head title="Welcome" />
+    <div class="min-h-dvh overflow-x-hidden bg-background text-foreground">
+        <Head :title="pageTitle">
+            <meta
+                head-key="description"
+                name="description"
+                :content="pageDescription"
+            />
+            <link
+                head-key="canonical"
+                rel="canonical"
+                :href="catalogue.canonical_url"
+            />
+            <meta head-key="og:type" property="og:type" content="website" />
+            <meta
+                head-key="og:site_name"
+                property="og:site_name"
+                content="Spoken English Companion"
+            />
+            <meta
+                head-key="og:title"
+                property="og:title"
+                :content="pageTitle"
+            />
+            <meta
+                head-key="og:description"
+                property="og:description"
+                :content="pageDescription"
+            />
+            <meta
+                head-key="og:url"
+                property="og:url"
+                :content="catalogue.canonical_url"
+            />
+            <meta
+                head-key="og:image"
+                property="og:image"
+                :content="ogImageUrl"
+            />
+            <meta
+                head-key="twitter:card"
+                name="twitter:card"
+                content="summary_large_image"
+            />
+            <meta
+                head-key="twitter:title"
+                name="twitter:title"
+                :content="pageTitle"
+            />
+            <meta
+                head-key="twitter:description"
+                name="twitter:description"
+                :content="pageDescription"
+            />
+            <meta
+                head-key="twitter:image"
+                name="twitter:image"
+                :content="ogImageUrl"
+            />
+        </Head>
 
-    <div class="flex min-h-dvh flex-col bg-background">
         <a
-            href="#welcome-content"
-            class="sr-only rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground outline-none focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:ring-3 focus:ring-ring/50"
+            href="#main-content"
+            class="sr-only rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:ring-3 focus:ring-ring/50"
         >
             Skip to content
         </a>
 
-        <header
-            class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"
-        >
-            <AppLogo />
-            <ThemeToggle />
-        </header>
+        <LandingNavbar />
 
-        <main
-            id="welcome-content"
-            tabindex="-1"
-            class="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-10 outline-none sm:px-6 lg:py-16"
-        >
-            <p class="text-sm font-medium text-primary">
-                Spoken English Companion
-            </p>
-            <h1
-                class="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
-            >
-                Turn every conversation into practice you keep.
-            </h1>
-            <p
-                class="mt-4 max-w-prose text-base text-pretty text-muted-foreground"
-            >
-                Log what you said, note the words you reached for, and review
-                them a little each day — so the next conversation comes easier.
-            </p>
-
-            <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button size="lg" class="h-11 sm:w-auto" as-child>
-                    <Link :href="register.url()">
-                        Create an account
-                        <ArrowRightIcon aria-hidden="true" />
-                    </Link>
-                </Button>
-                <Button
-                    variant="outline"
-                    size="lg"
-                    class="h-11 sm:w-auto"
-                    as-child
-                >
-                    <Link :href="login.url()">Sign in</Link>
-                </Button>
-            </div>
-
-            <ul class="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-3">
-                <li
-                    v-for="point in points"
-                    :key="point.text"
-                    class="flex items-start gap-3"
-                >
-                    <span
-                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                        aria-hidden="true"
-                    >
-                        <component :is="point.icon" class="size-4" />
-                    </span>
-                    <span class="text-sm text-muted-foreground">
-                        {{ point.text }}
-                    </span>
-                </li>
-            </ul>
+        <main id="main-content" tabindex="-1" class="outline-none">
+            <HeroVideoPlayer :hero-media="catalogue.hero_media" />
+            <ProblemSection />
+            <SolutionAndDemoSection />
+            <FeaturesSection />
+            <HowItWorksSection />
+            <PricingSection :catalogue="catalogue" />
+            <ComparisonAndPhilosophySection />
+            <FaqSection />
+            <FinalCtaSection />
         </main>
 
-        <footer class="px-4 py-5 text-center text-xs text-muted-foreground">
-            Your practice stays private to your account.
-        </footer>
+        <LandingFooter />
     </div>
 </template>

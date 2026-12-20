@@ -15,7 +15,7 @@ import {
     type AutomaticSpeechRecognitionPipeline,
     type ProgressInfo,
 } from '@huggingface/transformers';
-import { TRANSCRIPTION_LANGUAGE, whisperModelId } from './model';
+import { whisperModelId } from './model';
 import { createLoadTracker } from './progress';
 import type { WorkerCommand, WorkerEvent } from './protocol';
 
@@ -75,8 +75,8 @@ async function handle(command: WorkerCommand): Promise<void> {
 
     try {
         const answer = await model(command.pcm, {
-            language: TRANSCRIPTION_LANGUAGE,
-            task: 'transcribe',
+            chunk_length_s: 30,
+            stride_length_s: 5,
         });
 
         post({ type: 'result', id: command.id, text: answer.text });

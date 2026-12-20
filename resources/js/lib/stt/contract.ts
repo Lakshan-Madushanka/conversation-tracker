@@ -20,8 +20,15 @@ export type TranscriptionFailure =
     | 'cancelled';
 
 export class TranscriptionError extends Error {
-    public constructor(readonly reason: TranscriptionFailure) {
-        super(`Transcription failed: ${reason}`);
+    public constructor(
+        readonly reason: TranscriptionFailure,
+        readonly detail?: string,
+    ) {
+        super(
+            detail
+                ? `Transcription failed: ${reason}: ${detail}`
+                : `Transcription failed: ${reason}`,
+        );
         this.name = 'TranscriptionError';
     }
 }

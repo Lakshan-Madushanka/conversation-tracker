@@ -39,6 +39,7 @@ function finish(): void {
 
     const session = active;
     session.settled = true;
+    active = null;
 
     window.clearInterval(session.timer);
     session.stream.getTracks().forEach((track) => track.stop());

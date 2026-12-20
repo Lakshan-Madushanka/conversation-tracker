@@ -22,6 +22,8 @@ interface Waiter {
     reject: (error: unknown) => void;
 }
 
+const TRANSCRIPTION_TIMEOUT_MS = 180_000;
+
 export function createWhisperTranscriber(): TranscriptionAdapter {
     let worker: Worker | null = null;
     let queue: Promise<unknown> = Promise.resolve();
@@ -60,8 +62,7 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             return;
         }
 
-        const waiter = (id: number | null): Waiter | undefined =>
-            id === null ? undefined : waiters.get(id);
+        const waiter = event.id === null ? undefined : waiters.get(event.id);
 
         if (event.type === 'error') {
             // Nothing this side can do about a model that will not load or read,
@@ -70,13 +71,17 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                 waiters.delete(event.id);
             }
 
-            waiter(event.id)?.reject(new TranscriptionError('model'));
+            if (event.id === null) {
+                fail(new TranscriptionError('model', event.message));
+            } else {
+                waiter?.reject(new TranscriptionError('model', event.message));
+            }
 
             return;
         }
 
         waiters.delete(event.id);
-        waiter(event.id)?.resolve(event.text.trim());
+        waiter?.resolve(event.text.trim());
     };
 
     const listening = (): Worker => {
@@ -128,8 +133,31 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                     const target = listening();
 
                     return await new Promise<string>((resolve, reject) => {
-                        waiters.set(id, { onProgress, resolve, reject });
-                        target.postMessage(transcribeCommand(id, samples));
+                        const timeout = window.setTimeout(() => {
+                            target.terminate();
+                            if (worker === target) {
+                                worker = null;
+                            }
+                            fail(new TranscriptionError('model', 'Speech processing timed out. Please try again.'));
+                        }, TRANSCRIPTION_TIMEOUT_MS);
+
+                        waiters.set(id, {
+                            onProgress,
+                            resolve: (text) => {
+                                window.clearTimeout(timeout);
+                                resolve(text);
+                            },
+                            reject: (error) => {
+                                window.clearTimeout(timeout);
+                                reject(error);
+                            },
+                        });
+                        try {
+                            target.postMessage(transcribeCommand(id, samples));
+                        } catch (error) {
+                            waiters.get(id)?.reject(error);
+                            waiters.delete(id);
+                        }
                     });
                 } catch (error) {
                     waiters.delete(id);

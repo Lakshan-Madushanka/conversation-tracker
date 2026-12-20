@@ -194,8 +194,8 @@ const downloadHint = ref(0);
 const transcribeHint = computed(() => {
     if (transcribeStage.value === 'loading') {
         return downloadHint.value === 0
-            ? 'Loading the speech model on your device…'
-            : `Loading the speech model on your device — about ${downloadHint.value} MB, once.`;
+            ? 'Preparing the speech model on your device...'
+            : `Preparing the speech model on your device. The first download may be about ${downloadHint.value} MB.`;
     }
 
     if (transcribeStage.value === 'transcribing') {
@@ -208,7 +208,7 @@ const transcribeHint = computed(() => {
 function startWordTracking(): void {
     transcribing.value = true;
     transcribeNote.value = '';
-    transcribeStage.value = 'loading';
+    transcribeStage.value = 'transcribing';
     announcement.value = 'Turning your recording into words.';
 }
 
@@ -267,9 +267,21 @@ function failureOf(caught: unknown): TranscriptionFailure {
         : 'model';
 }
 
-// A new take or a phase change makes an earlier note about the old one stale.
-watch(phase, () => {
+let transcribeOnStop = false;
+
+function stopAndTranscribe(): void {
+    transcribeOnStop = props.canTranscribe;
+    stopRecording();
+}
+
+watch(phase, (value) => {
     transcribeNote.value = '';
+    if (value === 'recorded' && transcribeOnStop) {
+        transcribeOnStop = false;
+        void toWords();
+    } else if (value === 'idle') {
+        transcribeOnStop = false;
+    }
 });
 </script>
 
@@ -330,7 +342,7 @@ watch(phase, () => {
                     data-recorder-control="stop"
                     :aria-label="`Stop recording: ${props.label}`"
                     title="Stop recording"
-                    @click="stopRecording"
+                    @click="stopAndTranscribe"
                 >
                     <SquareIcon class="size-4" aria-hidden="true" />
                     Stop
@@ -459,9 +471,14 @@ watch(phase, () => {
 
             <p
                 v-if="transcribeHint !== ''"
-                class="text-xs text-muted-foreground"
+                class="flex items-center gap-2 text-xs text-muted-foreground"
+                role="status"
             >
                 {{ transcribeHint }}
+                <LoaderCircleIcon
+                    class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                />
             </p>
 
             <RecordingUnavailableNote

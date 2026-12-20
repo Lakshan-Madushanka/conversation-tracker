@@ -74,7 +74,11 @@ const draft = ref('');
 const editingId = ref<string | null>(null);
 
 /** Set after a paste or a removal, until it is undone or replaced. */
-const notice = ref<{ message: string; undoLabel: string } | null>(null);
+const notice = ref<{
+    message: string;
+    undoLabel: string;
+    redoLabel?: string;
+} | null>(null);
 /** Shown under the add field when a paste could not be added. */
 const limitMessage = ref('');
 /** Words repeated into the live region so a screen reader hears what happened. */
@@ -82,6 +86,8 @@ const announcement = ref('');
 
 /** The entries as they were before the last paste or removal, for undo. */
 let restoreTo: TableRow[] | null = null;
+/** The entries as they were before the last undo, for redo. */
+let redoTo: TableRow[] | null = null;
 
 const addFieldId = computed(() => `${props.fieldId}-add`);
 
@@ -235,6 +241,7 @@ function addRows(rows: TableCells[], pasted: boolean): boolean {
 
     limitMessage.value = '';
     restoreTo = [...props.entries];
+    redoTo = null;
     replaceEntries([
         ...props.entries,
         ...rows.map((row) => newRow(props.config, row)),
@@ -308,6 +315,7 @@ function handleAddPaste(event: ClipboardEvent): void {
 
 function removeRow(id: string): void {
     restoreTo = [...props.entries];
+    redoTo = null;
 
     const removed = props.entries.find((entry) => entry.id === id);
     replaceEntries(props.entries.filter((entry) => entry.id !== id));
@@ -329,23 +337,55 @@ function undo(): void {
         return;
     }
 
+    redoTo = [...props.entries];
     replaceEntries(restoreTo);
-    notice.value = null;
+    const redoLabel =
+        notice.value?.undoLabel === 'Undo the paste'
+            ? 'Redo the paste'
+            : 'Redo the removal';
+    notice.value = {
+        message: 'Change undone.',
+        undoLabel: 'Undo',
+        redoLabel,
+    };
     restoreTo = null;
     say('Change undone.');
 }
 
-/** Ctrl/Cmd+Z puts back the last paste or removal while the notice is up. */
+function redo(): void {
+    if (redoTo === null) {
+        return;
+    }
+
+    replaceEntries(redoTo);
+    notice.value = null;
+    restoreTo = null;
+    redoTo = null;
+    say('Change reapplied.');
+}
+
+/** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes while notice is up. */
 function handleKeyDown(event: KeyboardEvent): void {
     if (notice.value === null || !(event.ctrlKey || event.metaKey)) {
         return;
     }
 
-    if (event.key.toLowerCase() !== 'z' || event.shiftKey) {
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
+    const isUndo = key === 'z' && !event.shiftKey;
+
+    if (!isRedo && !isUndo) {
         return;
     }
 
     event.preventDefault();
+
+    if (isRedo) {
+        redo();
+
+        return;
+    }
+
     undo();
 }
 
@@ -693,7 +733,9 @@ function confirmCell(event: KeyboardEvent): void {
             :class="props.pasteFirst ? 'order-2' : ''"
             :message="notice.message"
             :undo-label="notice.undoLabel"
+            :redo-label="notice.redoLabel"
             @undo="undo"
+            @redo="redo"
         />
 
         <div

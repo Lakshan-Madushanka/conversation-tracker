@@ -50,7 +50,11 @@ const editingId = ref<string | null>(null);
 const editText = ref('');
 
 /** Set after a paste or a removal, until it is undone or replaced. */
-const notice = ref<{ message: string; undoLabel: string } | null>(null);
+const notice = ref<{
+    message: string;
+    undoLabel: string;
+    redoLabel?: string;
+} | null>(null);
 /** Shown under the add field when a paste could not be added. */
 const limitMessage = ref('');
 /** Words repeated into the live region so a screen reader hears what happened. */
@@ -58,6 +62,8 @@ const announcement = ref('');
 
 /** The entries as they were before the last paste or removal, for undo. */
 let restoreTo: FeedbackEntry[] | null = null;
+/** The entries as they were before the last undo, for redo. */
+let redoTo: FeedbackEntry[] | null = null;
 
 const addFieldId = computed(() => props.fieldId);
 
@@ -105,14 +111,19 @@ function say(message: string): void {
     announcement.value = message;
 }
 
-function showNotice(message: string, undoLabel: string): void {
-    notice.value = { message, undoLabel };
+function showNotice(
+    message: string,
+    undoLabel: string,
+    redoLabel?: string,
+): void {
+    notice.value = { message, undoLabel, redoLabel };
     say(message);
 }
 
 function clearNotice(): void {
     notice.value = null;
     restoreTo = null;
+    redoTo = null;
 }
 
 /** Put the entries back the way they were before the last change. */
@@ -121,9 +132,30 @@ function undo(): void {
         return;
     }
 
+    redoTo = [...props.entries];
     replaceEntries(restoreTo);
-    clearNotice();
+    const redoLabel =
+        notice.value?.undoLabel === 'Undo the paste'
+            ? 'Redo the paste'
+            : 'Redo the removal';
+    notice.value = {
+        message: 'Change undone.',
+        undoLabel: 'Undo',
+        redoLabel,
+    };
+    restoreTo = null;
     say('Change undone.');
+}
+
+/** Reapply the change that was just undone. */
+function redo(): void {
+    if (redoTo === null) {
+        return;
+    }
+
+    replaceEntries(redoTo);
+    clearNotice();
+    say('Change reapplied.');
 }
 
 /**
@@ -160,6 +192,7 @@ function addLines(lines: string[], pasted: boolean): boolean {
 
     limitMessage.value = '';
     restoreTo = [...props.entries];
+    redoTo = null;
     replaceEntries([...props.entries, ...lines.map((text) => newEntry(text))]);
 
     if (!pasted) {
@@ -287,6 +320,7 @@ function cancelEdit(): void {
 
 function removeEntry(id: string): void {
     restoreTo = [...props.entries];
+    redoTo = null;
 
     const removed = props.entries.find((entry) => entry.id === id);
     replaceEntries(props.entries.filter((entry) => entry.id !== id));
@@ -297,17 +331,28 @@ function removeEntry(id: string): void {
     );
 }
 
-/** Ctrl/Cmd+Z puts back the last paste or removal while the notice is up. */
+/** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes while notice is up. */
 function handleKeyDown(event: KeyboardEvent): void {
     if (notice.value === null || !(event.ctrlKey || event.metaKey)) {
         return;
     }
 
-    if (event.key.toLowerCase() !== 'z' || event.shiftKey) {
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
+    const isUndo = key === 'z' && !event.shiftKey;
+
+    if (!isRedo && !isUndo) {
         return;
     }
 
     event.preventDefault();
+
+    if (isRedo) {
+        redo();
+
+        return;
+    }
+
     undo();
 }
 </script>
@@ -404,7 +449,9 @@ function handleKeyDown(event: KeyboardEvent): void {
             v-if="notice"
             :message="notice.message"
             :undo-label="notice.undoLabel"
+            :redo-label="notice.redoLabel"
             @undo="undo"
+            @redo="redo"
         />
 
         <div class="flex items-start gap-2">

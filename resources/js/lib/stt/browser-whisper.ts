@@ -15,12 +15,37 @@ import {
     type TranscriptionProgress,
 } from './contract';
 import { isWorkerEvent, transcribeCommand, type WorkerEvent } from './protocol';
+import InlineWhisperWorker from './whisper-worker.ts?worker&inline';
+
+/**
+ * Vite serves dev workers from its own origin, which `new Worker` rejects.
+ * A same-origin blob worker can import that module with CORS instead; builds
+ * keep using the inlined bundle.
+ */
+function createWhisperWorker(): Worker {
+    if (!import.meta.env.DEV) {
+        return new InlineWhisperWorker();
+    }
+
+    const directory = import.meta.url.slice(
+        0,
+        import.meta.url.lastIndexOf('/') + 1,
+    );
+    const moduleUrl = `${directory}whisper-worker.ts?worker_file&type=module`;
+    const bootstrap = new Blob([`import ${JSON.stringify(moduleUrl)};`], {
+        type: 'text/javascript',
+    });
+
+    return new Worker(URL.createObjectURL(bootstrap), { type: 'module' });
+}
 
 interface Waiter {
     onProgress?: (progress: TranscriptionProgress) => void;
     resolve: (text: string) => void;
     reject: (error: unknown) => void;
 }
+
+const TRANSCRIPTION_TIMEOUT_MS = 180_000;
 
 export function createWhisperTranscriber(): TranscriptionAdapter {
     let worker: Worker | null = null;
@@ -33,7 +58,12 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             waiter.reject(
                 error instanceof TranscriptionError
                     ? error
-                    : new TranscriptionError('model'),
+                    : new TranscriptionError(
+                          'model',
+                          error instanceof Error
+                              ? error.message
+                              : String(error),
+                      ),
             );
         }
 
@@ -60,8 +90,7 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             return;
         }
 
-        const waiter = (id: number | null): Waiter | undefined =>
-            id === null ? undefined : waiters.get(id);
+        const waiter = event.id === null ? undefined : waiters.get(event.id);
 
         if (event.type === 'error') {
             // Nothing this side can do about a model that will not load or read,
@@ -70,13 +99,19 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                 waiters.delete(event.id);
             }
 
-            waiter(event.id)?.reject(new TranscriptionError('model'));
+            const detail =
+                typeof event.message === 'string' ? event.message : undefined;
+            if (event.id === null) {
+                fail(new TranscriptionError('model', detail));
+            } else {
+                waiter?.reject(new TranscriptionError('model', detail));
+            }
 
             return;
         }
 
         waiters.delete(event.id);
-        waiter(event.id)?.resolve(event.text.trim());
+        waiter?.resolve(event.text.trim());
     };
 
     const listening = (): Worker => {
@@ -84,10 +119,7 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             return worker;
         }
 
-        const created = new Worker(
-            new URL('./whisper-worker.ts', import.meta.url),
-            { type: 'module' },
-        );
+        const created = createWhisperWorker();
 
         created.onmessage = (message: MessageEvent<unknown>): void => {
             if (isWorkerEvent(message.data)) {
@@ -95,10 +127,15 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             }
         };
 
-        created.onerror = (): void => {
+        created.onerror = (event): void => {
             created.terminate();
             worker = null;
-            fail(new TranscriptionError('model'));
+            fail(
+                new TranscriptionError(
+                    'model',
+                    event.message || 'Speech worker failed to start.',
+                ),
+            );
         };
 
         worker = created;
@@ -128,8 +165,36 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                     const target = listening();
 
                     return await new Promise<string>((resolve, reject) => {
-                        waiters.set(id, { onProgress, resolve, reject });
-                        target.postMessage(transcribeCommand(id, samples));
+                        const timeout = window.setTimeout(() => {
+                            target.terminate();
+                            if (worker === target) {
+                                worker = null;
+                            }
+                            fail(
+                                new TranscriptionError(
+                                    'model',
+                                    'Speech processing timed out. Please try again.',
+                                ),
+                            );
+                        }, TRANSCRIPTION_TIMEOUT_MS);
+
+                        waiters.set(id, {
+                            onProgress,
+                            resolve: (text) => {
+                                window.clearTimeout(timeout);
+                                resolve(text);
+                            },
+                            reject: (error) => {
+                                window.clearTimeout(timeout);
+                                reject(error);
+                            },
+                        });
+                        try {
+                            target.postMessage(transcribeCommand(id, samples));
+                        } catch (error) {
+                            waiters.get(id)?.reject(error);
+                            waiters.delete(id);
+                        }
                     });
                 } catch (error) {
                     waiters.delete(id);

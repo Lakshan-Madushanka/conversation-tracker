@@ -2,18 +2,21 @@
 import { Button } from '@/components/ui/button';
 
 /**
- * The "… Undo" line shown after a paste or a removal. The message itself is
- * announced by the live region the parent keeps mounted; this only shows the
- * words and the button that puts things back.
+ * The "… Undo" / "Redo" line shown after a paste, removal, or undo. The message
+ * itself is announced by the live region the parent keeps mounted; this only
+ * shows the words and the buttons that put things back or reapply them.
  */
 const props = defineProps<{
     message: string;
-    /** Accessible name for the button, so it says what it undoes. */
+    /** Accessible name for the undo button, so it says what it undoes. */
     undoLabel?: string;
+    /** Accessible name for the redo button, so it says what it reapplies. */
+    redoLabel?: string;
 }>();
 
 const emit = defineEmits<{
     (event: 'undo'): void;
+    (event: 'redo'): void;
 }>();
 </script>
 
@@ -31,6 +34,17 @@ const emit = defineEmits<{
             @click="emit('undo')"
         >
             Undo
+        </Button>
+        <Button
+            v-if="props.redoLabel"
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="h-8"
+            :aria-label="props.redoLabel"
+            @click="emit('redo')"
+        >
+            Redo
         </Button>
     </div>
 </template>

@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, type Ref } from 'vue';
+﻿import { computed, onBeforeUnmount, ref, type Ref } from 'vue';
 import {
     DEFAULT_RECORDING_LIMIT_SECONDS,
     dropEphemeralTake,
@@ -27,10 +27,10 @@ const EXPLANATIONS: Record<RecordingFailure, string> = {
 /**
  * The learner's spoken attempt for one answer, for this visit only.
  *
- * The states are the whole story: idle, requesting, recording, recorded,
- * playing. The audio is an in-memory blob behind an object URL, so it never
- * touches the server, autosave, or any stored content. Leaving the page,
- * refreshing, or closing the tab drops it with the page.
+ * The states are the whole story: idle, requesting, recording, paused,
+ * recorded, playing. The audio is an in-memory blob behind an object URL, so
+ * it never touches the server, autosave, or any stored content. Leaving the
+ * page, refreshing, or closing the tab drops it with the page.
  */
 export function useAnswerRecording(options: {
     timeLimitSeconds?: Ref<number> | number;
@@ -46,11 +46,12 @@ export function useAnswerRecording(options: {
             : (options.timeLimitSeconds ?? DEFAULT_RECORDING_LIMIT_SECONDS);
 
     const phase = ref<
-        'idle' | 'requesting' | 'recording' | 'recorded' | 'playing'
+        'idle' | 'requesting' | 'recording' | 'paused' | 'recorded' | 'playing'
     >('idle');
     const elapsedSeconds = ref(0);
     const explanation = ref('');
     const askReplace = ref(false);
+    const inputLevel = ref(0);
 
     let blob: Blob | null = fetchEphemeralTake(storageKey?.value ?? '') ?? null;
     let audio: HTMLAudioElement | null = null;
@@ -84,7 +85,7 @@ export function useAnswerRecording(options: {
     }
 
     function stopRecording(): void {
-        if (phase.value === 'recording') {
+        if (phase.value === 'recording' || phase.value === 'paused') {
             recorder().stop();
         }
     }
@@ -92,6 +93,7 @@ export function useAnswerRecording(options: {
     function failWith(failure: RecordingFailure): void {
         phase.value = hasTake() ? 'recorded' : 'idle';
         explanation.value = EXPLANATIONS[failure];
+        inputLevel.value = 0;
     }
 
     function noteIfPermissionBlocked(failure: RecordingFailure): void {
@@ -118,6 +120,7 @@ export function useAnswerRecording(options: {
                 elapsedSeconds.value = 0;
                 phase.value = 'recording';
                 explanation.value = '';
+                inputLevel.value = 0;
             },
             onTick: (elapsed: number): void => {
                 elapsedSeconds.value = elapsed;
@@ -125,9 +128,23 @@ export function useAnswerRecording(options: {
             onLimit: (): void => {
                 recorder().stop();
             },
+            onLevel: (level: number): void => {
+                inputLevel.value = level;
+            },
+            onPaused: (): void => {
+                if (phase.value === 'recording') {
+                    phase.value = 'paused';
+                }
+            },
+            onResumed: (): void => {
+                if (phase.value === 'paused') {
+                    phase.value = 'recording';
+                }
+            },
             onInterrupted: (): void => {
                 clearTake();
                 elapsedSeconds.value = 0;
+                inputLevel.value = 0;
                 phase.value = 'idle';
                 explanation.value = EXPLANATIONS.interrupted;
             },
@@ -137,6 +154,7 @@ export function useAnswerRecording(options: {
             },
             onStopped: (take: Blob): void => {
                 elapsedSeconds.value = 0;
+                inputLevel.value = 0;
                 holdTake(take);
                 phase.value = 'recorded';
             },
@@ -144,7 +162,11 @@ export function useAnswerRecording(options: {
     }
 
     function start(): void {
-        if (phase.value === 'requesting' || phase.value === 'recording') {
+        if (
+            phase.value === 'requesting' ||
+            phase.value === 'recording' ||
+            phase.value === 'paused'
+        ) {
             return;
         }
 
@@ -175,9 +197,27 @@ export function useAnswerRecording(options: {
             audio?.pause();
         }
 
+        if (phase.value === 'recording' || phase.value === 'paused') {
+            recorder().discard();
+        }
+
         clearTake();
         audio = null;
+        inputLevel.value = 0;
+        elapsedSeconds.value = 0;
         phase.value = 'idle';
+    }
+
+    function pauseRecording(): void {
+        if (phase.value === 'recording') {
+            recorder().pause();
+        }
+    }
+
+    function resumeRecording(): void {
+        if (phase.value === 'paused') {
+            recorder().resume();
+        }
     }
 
     function take(): Blob | null {
@@ -227,10 +267,13 @@ export function useAnswerRecording(options: {
         secondsLeft,
         explanation,
         askReplace,
+        inputLevel,
         hasTake: computed(hasTake),
         take,
         start,
         stopRecording,
+        pauseRecording,
+        resumeRecording,
         confirmReplace,
         cancelReplace,
         discard,

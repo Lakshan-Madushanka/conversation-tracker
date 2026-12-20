@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+﻿import { flushPromises, mount } from '@vue/test-utils';
 import {
     afterEach,
     beforeEach,
@@ -37,25 +37,60 @@ function fakeRecorder(
 ): RecordingAdapter & {
     starts: { limit: number; handlers: RecordingHandlers }[];
     stops: number;
+    discards: number;
+    pauses: number;
+    resumes: number;
     last(): { limit: number; handlers: RecordingHandlers } | undefined;
 } {
     const starts: { limit: number; handlers: RecordingHandlers }[] = [];
-    const state = { stops: 0, recording: false };
+    const state = {
+        stops: 0,
+        discards: 0,
+        pauses: 0,
+        resumes: 0,
+        recording: false,
+        paused: false,
+    };
 
     const adapter = {
         starts,
         stops: 0,
+        discards: 0,
+        pauses: 0,
+        resumes: 0,
         isSupported: () => options.supported ?? true,
         isSecureContext: () => options.secure ?? true,
         hasMicrophone: () => options.microphone ?? true,
-        isRecording: () => state.recording,
+        isRecording: () => state.recording && !state.paused,
+        isPaused: () => state.recording && state.paused,
         start(limit: number, handlers: RecordingHandlers): void {
             if (state.recording) {
                 return;
             }
 
             state.recording = true;
+            state.paused = false;
             starts.push({ limit, handlers });
+        },
+        pause(): void {
+            if (!state.recording || state.paused) {
+                return;
+            }
+
+            state.paused = true;
+            state.pauses += 1;
+            adapter.pauses = state.pauses;
+            starts.at(-1)?.handlers.onPaused?.();
+        },
+        resume(): void {
+            if (!state.recording || !state.paused) {
+                return;
+            }
+
+            state.paused = false;
+            state.resumes += 1;
+            adapter.resumes = state.resumes;
+            starts.at(-1)?.handlers.onResumed?.();
         },
         stop(): void {
             if (!state.recording) {
@@ -63,10 +98,22 @@ function fakeRecorder(
             }
 
             state.recording = false;
+            state.paused = false;
             state.stops += 1;
             adapter.stops = state.stops;
             starts.at(-1)?.handlers.onStopped?.(new Blob(['take']));
         },
+        discard(): void {
+            if (!state.recording) {
+                return;
+            }
+
+            state.recording = false;
+            state.paused = false;
+            state.discards += 1;
+            adapter.discards = state.discards;
+        },
+        snapshot: () => (state.recording ? new Blob(['snapshot']) : null),
         permissionState: () => Promise.resolve(options.permission ?? 'prompt'),
         last: () => starts.at(-1),
     };
@@ -220,7 +267,9 @@ describe('recording an answer', () => {
         ).trigger('click');
         await flushPromises();
 
-        expect(wrapper.text()).toContain('Ready to play back.');
+        expect(wrapper.text()).toContain(
+            'Ready to play back or turn into words.',
+        );
 
         await labelled(
             wrapper,
@@ -280,12 +329,16 @@ describe('recording an answer', () => {
         recorder.last()?.handlers.onStarted?.();
         await flushPromises();
 
+        const pause = labelled(
+            wrapper,
+            'Pause recording: Record an answer to question 1',
+        );
+        expect(document.activeElement).toBe(pause.element);
+
         const stop = labelled(
             wrapper,
             'Stop recording: Record an answer to question 1',
         );
-        expect(document.activeElement).toBe(stop.element);
-
         await stop.trigger('click');
         await flushPromises();
 
@@ -370,7 +423,7 @@ describe('recording an answer', () => {
         (record.element as HTMLElement).focus();
         await record.trigger('click');
 
-        // Disabling the "Requesting…" button drops focus to the page, as
+        // Disabling the "Requestingâ€¦" button drops focus to the page, as
         // Chrome does while the permission prompt is open.
         document.body.tabIndex = -1;
         document.body.focus();
@@ -752,7 +805,7 @@ describe('turning a take into words on the device', () => {
         progress?.({ stage: 'loading', ratio: 0.2 });
         await wrapper.vm.$nextTick();
 
-        expect(wrapper.text()).toContain('Loading the speech model');
+        expect(wrapper.text()).toContain('Downloading the speech model');
         expect(wrapper.text()).toContain(`${MODEL_DOWNLOAD_HINT_MB} MB`);
         expect(
             exists(
@@ -809,4 +862,46 @@ describe('turning a take into words on the device', () => {
         );
         expect(wrapper.emitted('transcript')).toBeUndefined();
     });
+});
+
+it('pauses and resumes recording without losing the take', async () => {
+    const recorder = fakeRecorder();
+    setRecorder(recorder);
+    const wrapper = mountRecorder();
+
+    await labelled(wrapper, 'Record an answer to question 1').trigger('click');
+    recorder.last()?.handlers.onStarted?.();
+    await flushPromises();
+
+    labelled(wrapper, 'Stop recording: Record an answer to question 1'); // exists
+    await labelled(
+        wrapper,
+        'Pause recording: Record an answer to question 1',
+    ).trigger('click');
+    await flushPromises();
+
+    expect(recorder.pauses).toBe(1);
+    expect(wrapper.text()).toContain('Paused');
+    expect(
+        exists(wrapper, 'Resume recording: Record an answer to question 1'),
+    ).toBe(true);
+
+    await labelled(
+        wrapper,
+        'Resume recording: Record an answer to question 1',
+    ).trigger('click');
+    await flushPromises();
+
+    expect(recorder.resumes).toBe(1);
+    expect(wrapper.text()).toContain('Recording');
+
+    await labelled(
+        wrapper,
+        'Stop recording: Record an answer to question 1',
+    ).trigger('click');
+    await flushPromises();
+
+    expect(
+        exists(wrapper, 'Play your recording: Record an answer to question 1'),
+    ).toBe(true);
 });

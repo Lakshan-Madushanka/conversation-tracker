@@ -80,21 +80,39 @@ function fakeRecorder(
     starts: { limit: number; handlers: RecordingHandlers }[];
 } {
     const starts: { limit: number; handlers: RecordingHandlers }[] = [];
-    const state = { recording: false };
+    const state = { recording: false, paused: false };
 
     return {
         starts,
         isSupported: () => options.supported ?? true,
         isSecureContext: () => options.secure ?? true,
         hasMicrophone: () => options.microphone ?? true,
-        isRecording: () => state.recording,
+        isRecording: () => state.recording && !state.paused,
+        isPaused: () => state.recording && state.paused,
         start(limit: number, handlers: RecordingHandlers): void {
             if (state.recording) {
                 return;
             }
 
             state.recording = true;
+            state.paused = false;
             starts.push({ limit, handlers });
+        },
+        pause(): void {
+            if (!state.recording || state.paused) {
+                return;
+            }
+
+            state.paused = true;
+            starts.at(-1)?.handlers.onPaused?.();
+        },
+        resume(): void {
+            if (!state.recording || !state.paused) {
+                return;
+            }
+
+            state.paused = false;
+            starts.at(-1)?.handlers.onResumed?.();
         },
         stop(): void {
             if (!state.recording) {
@@ -102,8 +120,14 @@ function fakeRecorder(
             }
 
             state.recording = false;
+            state.paused = false;
             starts.at(-1)?.handlers.onStopped?.(new Blob(['take']));
         },
+        discard(): void {
+            state.recording = false;
+            state.paused = false;
+        },
+        snapshot: () => (state.recording ? new Blob(['snapshot']) : null),
         permissionState: () => Promise.resolve('granted'),
     };
 }

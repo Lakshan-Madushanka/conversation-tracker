@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -193,7 +193,7 @@ const aiAvailabilityNotice = computed(() => {
 
 /**
  * Whether a recording may be turned into words on this device. Speech costs no
- * credits, so it follows AI Mode access rather than the balance — and it is the
+ * credits, so it follows AI Mode access rather than the balance â€” and it is the
  * gate that keeps the Whisper bundle away from every other learner.
  */
 const spokenAnswers = computed(() => inAiMode(props.ai));
@@ -628,12 +628,34 @@ function confirmRemove(): void {
  * The words the model heard join the answer the step is on, so a spoken answer and a
  * typed one end up as the same saved text.
  */
+const guidedLiveBaseHtml = ref<string | null>(null);
+
 function addSpokenWords(words: string): void {
     const current = guidedQuestionForm.value;
+    guidedLiveBaseHtml.value = null;
     const next = appendSpokenAnswer(current.answer_html, words);
 
     if (next !== current.answer_html) {
         current.answer_html = next;
+    }
+}
+
+function applyGuidedLiveTranscript(words: string, final: boolean): void {
+    const current = guidedQuestionForm.value;
+    const text = words.trim();
+
+    if (text === '') {
+        return;
+    }
+
+    if (guidedLiveBaseHtml.value === null) {
+        guidedLiveBaseHtml.value = current.answer_html;
+    }
+
+    current.answer_html = appendSpokenAnswer(guidedLiveBaseHtml.value, text);
+
+    if (final) {
+        guidedLiveBaseHtml.value = null;
     }
 }
 
@@ -735,7 +757,7 @@ function applyFinished(result: FinishSummary): void {
 /**
  * Finishes the session: everything on screen is saved first, so the summary
  * describes what is actually stored, and then the server is asked to finish it.
- * A session with nothing in it is never finished quietly — the learner is
+ * A session with nothing in it is never finished quietly â€” the learner is
  * offered the choice instead.
  */
 async function finishNow(): Promise<void> {
@@ -898,6 +920,11 @@ const guidedQuestionForm = computed(
 
 /** The feedback box this step shows, or null for the topic and the review. */
 const guidedBoxType = computed(() => feedbackTypeFor(guidedView.value));
+
+/** The question the learner hears back is the one this step is on. */
+function guidedQuestionTarget(): HTMLElement | null {
+    return document.getElementById(`question-${guidedQuestionForm.value.uid}`);
+}
 
 /** The answer the learner hears back is the one this step is on. */
 function guidedAnswerTarget(): HTMLElement | null {
@@ -1401,11 +1428,15 @@ onBeforeUnmount(() => {
                     <RichTextEditor
                         :id="`question-${guidedQuestionForm.uid}`"
                         :model-value="guidedQuestionForm.question_html"
-                        label="Tutor’s question"
-                        placeholder="Paste the tutor’s question here…"
+                        label="Tutor's question"
+                        placeholder="Paste the tutor's question here¦"
                         @update:model-value="
                             guidedQuestionForm.question_html = $event
                         "
+                    />
+                    <SpeechPlayButton
+                        label="Read the tutor's question aloud"
+                        :target="guidedQuestionTarget"
                     />
                     <p
                         v-if="
@@ -1429,7 +1460,7 @@ onBeforeUnmount(() => {
                         :id="`answer-${guidedQuestionForm.uid}`"
                         :model-value="guidedQuestionForm.answer_html"
                         label="My answer"
-                        placeholder="Paste your own answer…"
+                        placeholder="Paste your own answerâ€¦"
                         @update:model-value="
                             guidedQuestionForm.answer_html = $event
                         "
@@ -1454,6 +1485,9 @@ onBeforeUnmount(() => {
                         :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
                         :can-transcribe="spokenAnswers"
                         @transcript="addSpokenWords"
+                        @transcript-live="
+                            applyGuidedLiveTranscript($event, false)
+                        "
                     />
                     <AiFeedbackPanel
                         v-if="props.ai !== undefined"

@@ -15,7 +15,6 @@ import {
     type TranscriptionProgress,
 } from './contract';
 import { isWorkerEvent, transcribeCommand, type WorkerEvent } from './protocol';
-
 import InlineWhisperWorker from './whisper-worker.ts?worker&inline';
 
 /**
@@ -59,7 +58,12 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             waiter.reject(
                 error instanceof TranscriptionError
                     ? error
-                    : new TranscriptionError('model'),
+                    : new TranscriptionError(
+                          'model',
+                          error instanceof Error
+                              ? error.message
+                              : String(error),
+                      ),
             );
         }
 
@@ -95,10 +99,12 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                 waiters.delete(event.id);
             }
 
+            const detail =
+                typeof event.message === 'string' ? event.message : undefined;
             if (event.id === null) {
-                fail(new TranscriptionError('model', event.message));
+                fail(new TranscriptionError('model', detail));
             } else {
-                waiter?.reject(new TranscriptionError('model', event.message));
+                waiter?.reject(new TranscriptionError('model', detail));
             }
 
             return;
@@ -121,10 +127,15 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             }
         };
 
-        created.onerror = (): void => {
+        created.onerror = (event): void => {
             created.terminate();
             worker = null;
-            fail(new TranscriptionError('model'));
+            fail(
+                new TranscriptionError(
+                    'model',
+                    event.message || 'Speech worker failed to start.',
+                ),
+            );
         };
 
         worker = created;
@@ -159,7 +170,12 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
                             if (worker === target) {
                                 worker = null;
                             }
-                            fail(new TranscriptionError('model', 'Speech processing timed out. Please try again.'));
+                            fail(
+                                new TranscriptionError(
+                                    'model',
+                                    'Speech processing timed out. Please try again.',
+                                ),
+                            );
                         }, TRANSCRIPTION_TIMEOUT_MS);
 
                         waiters.set(id, {

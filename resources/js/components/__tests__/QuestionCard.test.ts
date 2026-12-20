@@ -25,10 +25,15 @@ function fakeRecorderStarts() {
         isSecureContext: () => true,
         hasMicrophone: () => true,
         isRecording: () => false,
+        isPaused: () => false,
         start: (limit, handlers) => {
             starts.push({ limit, handlers });
         },
+        pause: () => {},
+        resume: () => {},
         stop: () => {},
+        discard: () => {},
+        snapshot: () => null,
         permissionState: () => Promise.resolve('prompt'),
     });
 
@@ -335,7 +340,7 @@ describe('reading the card back', () => {
         await nextTick();
         await flushPromises();
 
-        await document.body
+        document.body
             .querySelector<HTMLButtonElement>(
                 'button[aria-label="Read the tutor\'s question aloud"]',
             )
@@ -382,7 +387,7 @@ describe('reading the card back', () => {
         await nextTick();
         await flushPromises();
 
-        await document.body
+        document.body
             .querySelector<HTMLButtonElement>(
                 'button[aria-label="Read the overall feedback aloud"]',
             )

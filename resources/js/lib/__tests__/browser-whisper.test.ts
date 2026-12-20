@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { createWhisperTranscriber } from '@/lib/stt/browser-whisper';
 
 vi.mock('@/lib/stt/audio', () => ({
@@ -25,11 +32,14 @@ class TestWorker {
 beforeEach(() => {
     TestWorker.latest = undefined;
     vi.stubGlobal('Worker', TestWorker);
-    vi.stubGlobal('URL', class extends URL {
-        static createObjectURL(): string {
-            return 'blob:worker';
-        }
-    });
+    vi.stubGlobal(
+        'URL',
+        class extends URL {
+            static createObjectURL(): string {
+                return 'blob:worker';
+            }
+        },
+    );
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,7 +48,9 @@ describe('browser transcription responses', () => {
     it('resolves the answer when the worker returns words', async () => {
         const transcriber = createWhisperTranscriber();
         const answer = transcriber.transcribe(new Blob(['audio']));
-        await vi.waitFor(() => expect(TestWorker.latest?.postMessage).toHaveBeenCalled());
+        await vi.waitFor(() =>
+            expect(TestWorker.latest?.postMessage).toHaveBeenCalled(),
+        );
         TestWorker.latest?.respond({ type: 'result', id: 1, text: ' Hello. ' });
         await expect(answer).resolves.toBe('Hello.');
         transcriber.dispose();
@@ -47,9 +59,18 @@ describe('browser transcription responses', () => {
     it('rejects the answer when the worker reports a failure', async () => {
         const transcriber = createWhisperTranscriber();
         const answer = transcriber.transcribe(new Blob(['audio']));
-        await vi.waitFor(() => expect(TestWorker.latest?.postMessage).toHaveBeenCalled());
-        TestWorker.latest?.respond({ type: 'error', id: 1, message: 'Model unavailable' });
-        await expect(answer).rejects.toMatchObject({ reason: 'model', detail: 'Model unavailable' });
+        await vi.waitFor(() =>
+            expect(TestWorker.latest?.postMessage).toHaveBeenCalled(),
+        );
+        TestWorker.latest?.respond({
+            type: 'error',
+            id: 1,
+            message: 'Model unavailable',
+        });
+        await expect(answer).rejects.toMatchObject({
+            reason: 'model',
+            detail: 'Model unavailable',
+        });
         transcriber.dispose();
     });
 });

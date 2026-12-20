@@ -217,7 +217,7 @@ const transcribeHint = computed(() => {
         return downloadHint.value === 0
             ? 'Preparing the speech model on your device...'
             : 'Preparing the speech model on your device. The first download may be about ' +
-              `${downloadHint.value} MB.`;
+                  `${downloadHint.value} MB.`;
     }
 
     if (transcribeStage.value === 'transcribing') {
@@ -236,14 +236,21 @@ function startWordTracking(): void {
 
 async function transcribeBlob(
     blob: Blob,
-    options: { announce?: boolean; trackStage?: boolean; isCurrent?: () => boolean } = {},
+    options: {
+        announce?: boolean;
+        trackStage?: boolean;
+        isCurrent?: () => boolean;
+    } = {},
 ): Promise<string | null> {
-    const { announce = true, trackStage = true, isCurrent = () => true } = options;
+    const {
+        announce = true,
+        trackStage = true,
+        isCurrent = () => true,
+    } = options;
 
     try {
         const { getTranscriber, MODEL_DOWNLOAD_HINT_MB } =
             await import('@/lib/stt');
-
 
         downloadHint.value = MODEL_DOWNLOAD_HINT_MB;
         const transcriber = getTranscriber();
@@ -262,7 +269,6 @@ async function transcribeBlob(
             }
         });
 
-
         if (text === '') {
             if (announce) {
                 transcribeNote.value =
@@ -275,7 +281,6 @@ async function transcribeBlob(
         fatalTranscribeError.value = null;
         return text;
     } catch (caught) {
-
         const reason = failureOf(caught);
         if (reason === 'model' || reason === 'unsupported') {
             fatalTranscribeError.value = reason;
@@ -408,9 +413,9 @@ async function finishAndTranscribe(): Promise<void> {
     transcribeNote.value = '';
     fatalTranscribeError.value = null;
 
-     if (!props.canTranscribe) {
+    if (!props.canTranscribe) {
         transcribeNote.value =
-            'Speech-to-text is available in AI Mode only. This answer is not in AI Mode, so the recording can\'t be converted to words on this device.';
+            "Speech-to-text is available in AI Mode only. This answer is not in AI Mode, so the recording can't be converted to words on this device.";
         return;
     }
 
@@ -660,7 +665,11 @@ const waveBars = computed(() => {
                         data-recorder-control="stop"
                         :aria-label="`Stop recording: ${props.label}`"
                         title="Stop recording"
-                        @click="props.canTranscribe ? finishAndTranscribe() : stopRecording()"
+                        @click="
+                            props.canTranscribe
+                                ? finishAndTranscribe()
+                                : stopRecording()
+                        "
                     >
                         <SquareIcon class="size-4" aria-hidden="true" />
                         Stop
@@ -717,7 +726,11 @@ const waveBars = computed(() => {
                         data-recorder-control="stop"
                         :aria-label="`Stop recording: ${props.label}`"
                         title="Stop recording"
-                        @click="props.canTranscribe ? finishAndTranscribe() : stopRecording()"
+                        @click="
+                            props.canTranscribe
+                                ? finishAndTranscribe()
+                                : stopRecording()
+                        "
                     >
                         <SquareIcon class="size-4" aria-hidden="true" />
                         Stop
@@ -883,14 +896,14 @@ const waveBars = computed(() => {
 
             <p
                 v-if="transcribeHint !== ''"
-                  class="flex items-center gap-2 text-xs text-muted-foreground"
-                  role="status"
+                class="flex items-center gap-2 text-xs text-muted-foreground"
+                role="status"
             >
-                  {{ transcribeHint }}
-                  <LoaderCircleIcon
-                      class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-                      aria-hidden="true"
-                  />
+                {{ transcribeHint }}
+                <LoaderCircleIcon
+                    class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                />
             </p>
 
             <RecordingUnavailableNote

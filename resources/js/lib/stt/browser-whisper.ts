@@ -16,6 +16,30 @@ import {
 } from './contract';
 import { isWorkerEvent, transcribeCommand, type WorkerEvent } from './protocol';
 
+import InlineWhisperWorker from './whisper-worker.ts?worker&inline';
+
+/**
+ * Vite serves dev workers from its own origin, which `new Worker` rejects.
+ * A same-origin blob worker can import that module with CORS instead; builds
+ * keep using the inlined bundle.
+ */
+function createWhisperWorker(): Worker {
+    if (!import.meta.env.DEV) {
+        return new InlineWhisperWorker();
+    }
+
+    const directory = import.meta.url.slice(
+        0,
+        import.meta.url.lastIndexOf('/') + 1,
+    );
+    const moduleUrl = `${directory}whisper-worker.ts?worker_file&type=module`;
+    const bootstrap = new Blob([`import ${JSON.stringify(moduleUrl)};`], {
+        type: 'text/javascript',
+    });
+
+    return new Worker(URL.createObjectURL(bootstrap), { type: 'module' });
+}
+
 interface Waiter {
     onProgress?: (progress: TranscriptionProgress) => void;
     resolve: (text: string) => void;
@@ -89,10 +113,7 @@ export function createWhisperTranscriber(): TranscriptionAdapter {
             return worker;
         }
 
-        const created = new Worker(
-            new URL('./whisper-worker.ts', import.meta.url),
-            { type: 'module' },
-        );
+        const created = createWhisperWorker();
 
         created.onmessage = (message: MessageEvent<unknown>): void => {
             if (isWorkerEvent(message.data)) {

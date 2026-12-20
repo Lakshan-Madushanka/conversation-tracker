@@ -1,4 +1,4 @@
-/**
+﻿/**
  * The one recording contract every screen depends on.
  *
  * The app captures audio on the device only. A different capture source can be
@@ -30,6 +30,12 @@ export interface RecordingHandlers {
     onError?: (failure: RecordingFailure) => void;
     /** Recording finished and the audio is handed over, on the device only. */
     onStopped?: (blob: Blob) => void;
+    /** Live microphone level, 0..1, for a local-only speaking indicator. */
+    onLevel?: (level: number) => void;
+    /** Recording was paused by the learner. */
+    onPaused?: () => void;
+    /** Recording resumed after a pause. */
+    onResumed?: () => void;
 }
 
 /** A source of microphone recordings, chosen in one place. */
@@ -42,10 +48,20 @@ export interface RecordingAdapter {
     hasMicrophone(): boolean;
     /** Whether capture is live right now. */
     isRecording(): boolean;
+    /** Whether capture is live but paused. */
+    isPaused(): boolean;
     /** Ask for the microphone and start capturing. A recording is already running means no-op. */
     start(limitSeconds: number, handlers: RecordingHandlers): void;
+    /** Pause the live capture without discarding what was recorded. */
+    pause(): void;
+    /** Resume a paused capture. */
+    resume(): void;
     /** Stop the live capture and deliver its audio through `onStopped`. */
     stop(): void;
+    /** Stop the live capture and throw the audio away. */
+    discard(): void;
+    /** A snapshot of the audio recorded so far, or null when none exists. */
+    snapshot(): Blob | null;
     /** The microphone permission as far as the browser will say. */
     permissionState(): Promise<PermissionState | 'unknown'>;
 }

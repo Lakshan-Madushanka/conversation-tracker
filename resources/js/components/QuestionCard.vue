@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed } from 'vue';
+﻿<script setup lang="ts">
+import { computed, ref } from 'vue';
 import { Trash2Icon } from '@lucide/vue';
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
@@ -75,6 +75,8 @@ const answerText = computed(() => richTextToText(props.answerHtml));
 /** Only a page that put this card in AI Mode may spend credits on it. */
 const aiAsked = computed(() => props.ai !== undefined);
 
+const liveBaseHtml = ref<string | null>(null);
+
 /** The row of this box to focus, when the focus target points at this box. */
 function focusEntryId(boxType: FeedbackType): string | null {
     const target = props.focusTarget;
@@ -93,7 +95,31 @@ function addSpokenWords(words: string): void {
         return;
     }
 
+    if (liveBaseHtml.value !== null) {
+        emit(
+            'update:answerHtml',
+            appendSpokenAnswer(liveBaseHtml.value, words),
+        );
+        liveBaseHtml.value = null;
+
+        return;
+    }
+
     emit('update:answerHtml', appendSpokenAnswer(props.answerHtml, words));
+}
+
+function applyLiveTranscript(words: string): void {
+    const text = words.trim();
+
+    if (text === '') {
+        return;
+    }
+
+    if (liveBaseHtml.value === null) {
+        liveBaseHtml.value = props.answerHtml;
+    }
+
+    emit('update:answerHtml', appendSpokenAnswer(liveBaseHtml.value, text));
 }
 </script>
 
@@ -123,13 +149,13 @@ function addSpokenWords(words: string): void {
                     :for="`question-${props.uid}`"
                     class="text-sm font-medium"
                 >
-                    Tutor’s question
+                    Tutor's question
                 </label>
                 <RichTextEditor
                     :id="`question-${props.uid}`"
                     :model-value="props.questionHtml"
-                    label="Tutor’s question"
-                    placeholder="Paste the tutor’s question here…"
+                    label="Tutor's question"
+                    placeholder="Paste the tutor's question here…"
                     @update:model-value="emit('update:questionHtml', $event)"
                 />
                 <p
@@ -150,8 +176,6 @@ function addSpokenWords(words: string): void {
                         My answer
                     </label>
 
-                    <!-- The learner can hear their own answer back without the
-                        avatar, which is what a spoken turn is checked by. -->
                     <SpeechPlayButton
                         label="Read my answer aloud"
                         :target="answerTarget"
@@ -176,6 +200,7 @@ function addSpokenWords(words: string): void {
                     :storage-key="`answer-recorder-${props.uid}`"
                     :can-transcribe="props.canTranscribe"
                     @transcript="addSpokenWords"
+                    @transcript-live="applyLiveTranscript"
                 />
             </div>
 
@@ -202,8 +227,6 @@ function addSpokenWords(words: string): void {
                 </p>
             </div>
 
-            <!-- One box per row, so a box with entries never squeezes or
-                stretches the box above or below it. -->
             <div class="space-y-3">
                 <AiFeedbackPanel
                     v-if="aiAsked"

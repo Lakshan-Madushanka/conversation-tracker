@@ -291,10 +291,106 @@ describe('a spoken answer', () => {
     });
 });
 
-describe('reading the answer back', () => {
+describe('reading the card back', () => {
     afterEach(() => {
         setSpeech(null);
         document.body.innerHTML = '';
+    });
+
+    it('speaks this card’s question from the button beside its own field', async () => {
+        const spoken: SpeechRequest[] = [];
+
+        setSpeech({
+            isSupported: () => true,
+            supportsWordBoundaries: () => true,
+            voices: () => [
+                {
+                    id: 'en-gb',
+                    name: 'English (UK)',
+                    lang: 'en-GB',
+                    local: true,
+                    default: true,
+                },
+            ],
+            speak: (request: SpeechRequest): void => {
+                spoken.push(request);
+            },
+            pause: (): void => {},
+            resume: (): void => {},
+            stop: (): void => {},
+            subscribe: () => () => {},
+        });
+
+        mount(QuestionCard, {
+            attachTo: document.body,
+            props: {
+                number: 1,
+                uid: 'q1',
+                questionHtml: '<p>Question?</p>',
+                answerHtml: '<p>Answer.</p>',
+                feedbackHtml: '',
+                feedback: emptyFeedbackValues(),
+            },
+        });
+        await nextTick();
+        await flushPromises();
+
+        await document.body
+            .querySelector<HTMLButtonElement>(
+                'button[aria-label="Read the tutor\'s question aloud"]',
+            )
+            ?.click();
+
+        expect(spoken.map((part) => part.text)).toEqual(['Question?']);
+    });
+
+    it('speaks this card’s overall feedback from the button beside its own field', async () => {
+        const spoken: SpeechRequest[] = [];
+
+        setSpeech({
+            isSupported: () => true,
+            supportsWordBoundaries: () => true,
+            voices: () => [
+                {
+                    id: 'en-gb',
+                    name: 'English (UK)',
+                    lang: 'en-GB',
+                    local: true,
+                    default: true,
+                },
+            ],
+            speak: (request: SpeechRequest): void => {
+                spoken.push(request);
+            },
+            pause: (): void => {},
+            resume: (): void => {},
+            stop: (): void => {},
+            subscribe: () => () => {},
+        });
+
+        mount(QuestionCard, {
+            attachTo: document.body,
+            props: {
+                number: 1,
+                uid: 'q1',
+                questionHtml: '<p>Question?</p>',
+                answerHtml: '<p>Answer.</p>',
+                feedbackHtml: '<p>Good effort overall.</p>',
+                feedback: emptyFeedbackValues(),
+            },
+        });
+        await nextTick();
+        await flushPromises();
+
+        await document.body
+            .querySelector<HTMLButtonElement>(
+                'button[aria-label="Read the overall feedback aloud"]',
+            )
+            ?.click();
+
+        expect(spoken.map((part) => part.text)).toEqual([
+            'Good effort overall.',
+        ]);
     });
 
     it('speaks this card’s answer from the button beside its own field', async () => {

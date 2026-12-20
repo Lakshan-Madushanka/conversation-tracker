@@ -921,6 +921,11 @@ const guidedQuestionForm = computed(
 /** The feedback box this step shows, or null for the topic and the review. */
 const guidedBoxType = computed(() => feedbackTypeFor(guidedView.value));
 
+/** The question the learner hears back is the one this step is on. */
+function guidedQuestionTarget(): HTMLElement | null {
+    return document.getElementById(`question-${guidedQuestionForm.value.uid}`);
+}
+
 /** The answer the learner hears back is the one this step is on. */
 function guidedAnswerTarget(): HTMLElement | null {
     return document.getElementById(`answer-${guidedQuestionForm.value.uid}`);
@@ -1428,6 +1433,10 @@ onBeforeUnmount(() => {
                         @update:model-value="
                             guidedQuestionForm.question_html = $event
                         "
+                    />
+                    <SpeechPlayButton
+                        label="Read the tutor's question aloud"
+                        :target="guidedQuestionTarget"
                     />
                     <p
                         v-if="

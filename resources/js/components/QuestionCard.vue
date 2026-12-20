@@ -84,9 +84,19 @@ function focusEntryId(boxType: FeedbackType): string | null {
     return target != null && target.boxType === boxType ? target.entryId : null;
 }
 
+/** The question on this card, whose words are read while they are visible. */
+function questionTarget(): HTMLElement | null {
+    return document.getElementById(`question-${props.uid}`);
+}
+
 /** The answer the learner hears back is the one on this card. */
 function answerTarget(): HTMLElement | null {
     return document.getElementById(`answer-${props.uid}`);
+}
+
+/** The overall feedback on this card, read from the field the learner filled. */
+function overallFeedbackTarget(): HTMLElement | null {
+    return document.getElementById(`overall-feedback-${props.uid}`);
 }
 
 /** Spoken words join the answer; what the learner typed stays above them. */
@@ -145,12 +155,19 @@ function applyLiveTranscript(words: string): void {
 
         <CardContent class="space-y-4">
             <div class="space-y-1.5">
-                <label
-                    :for="`question-${props.uid}`"
-                    class="text-sm font-medium"
-                >
-                    Tutor's question
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                        :for="`question-${props.uid}`"
+                        class="text-sm font-medium"
+                    >
+                        Tutor's question
+                    </label>
+
+                    <SpeechPlayButton
+                        label="Read the tutor's question aloud"
+                        :target="questionTarget"
+                    />
+                </div>
                 <RichTextEditor
                     :id="`question-${props.uid}`"
                     :model-value="props.questionHtml"
@@ -205,12 +222,19 @@ function applyLiveTranscript(words: string): void {
             </div>
 
             <div class="space-y-1.5">
-                <label
-                    :for="`overall-feedback-${props.uid}`"
-                    class="text-sm font-medium"
-                >
-                    Overall feedback
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                        :for="`overall-feedback-${props.uid}`"
+                        class="text-sm font-medium"
+                    >
+                        Overall feedback
+                    </label>
+
+                    <SpeechPlayButton
+                        label="Read the overall feedback aloud"
+                        :target="overallFeedbackTarget"
+                    />
+                </div>
                 <RichTextEditor
                     :id="`overall-feedback-${props.uid}`"
                     :model-value="props.feedbackHtml"

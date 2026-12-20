@@ -100,6 +100,16 @@ function answerReader(wrapper: VueWrapper) {
         );
 }
 
+/** The control that reads the tutor's question aloud in guided mode. */
+function questionReader(wrapper: VueWrapper) {
+    return wrapper
+        .findAllComponents(SpeechPlayButton)
+        .find(
+            (candidate) =>
+                candidate.props('label') === "Read the tutor's question aloud",
+        );
+}
+
 afterEach(() => {
     mounted?.unmount();
     mounted = undefined;
@@ -298,21 +308,28 @@ describe('walking through the steps', () => {
         ).toBe(true);
     });
 
-    it('offers the answer its own reading on the answer step', async () => {
+    it('offers the question and answer their own reading on their steps', async () => {
         const wrapper = await mountCreate({ session: savedSession() });
 
         await button(wrapper, 'Paste in order').trigger('click');
 
+        const question = questionReader(wrapper);
+
+        expect(question).toBeDefined();
+        expect(document.getElementById('question-q1')?.textContent).toContain(
+            'What would you like to start with?',
+        );
         expect(answerReader(wrapper)).toBeUndefined();
 
         await button(wrapper, 'Next').trigger('click');
 
-        const reader = answerReader(wrapper);
+        const answer = answerReader(wrapper);
 
-        expect(reader).toBeDefined();
+        expect(answer).toBeDefined();
         expect(document.getElementById('answer-q1')?.textContent).toContain(
             'I want a soup.',
         );
+        expect(questionReader(wrapper)).toBeUndefined();
     });
 
     it('moves on with Ctrl+Enter, without reaching for the mouse', async () => {

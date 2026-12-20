@@ -34,12 +34,14 @@ const emit = defineEmits<{
 }>();
 
 /** Set after a note is removed, until it is undone or replaced. */
-const notice = ref<{ message: string } | null>(null);
+const notice = ref<{ message: string; redoLabel?: string } | null>(null);
 /** Words repeated into the live region so a screen reader hears what happened. */
 const announcement = ref('');
 
 /** The notes as they were before the last removal, for undo. */
 let restoreTo: GrammarNote[] | null = null;
+/** The notes as they were before the last undo, for redo. */
+let redoTo: GrammarNote[] | null = null;
 
 const hasDraft = computed(() =>
     props.notes.some((note) => isRichTextBlank(note.html)),
@@ -120,6 +122,7 @@ function dropEmptyNote(id: string): void {
 
 function removeNote(id: string): void {
     restoreTo = [...props.notes];
+    redoTo = null;
     replaceNotes(props.notes.filter((note) => note.id !== id));
 
     notice.value = { message: 'Note removed.' };
@@ -131,23 +134,47 @@ function undo(): void {
         return;
     }
 
+    redoTo = [...props.notes];
     replaceNotes(restoreTo);
     restoreTo = null;
-    notice.value = null;
+    notice.value = { message: 'Change undone.', redoLabel: 'Redo the removal' };
     say('Note restored.');
 }
 
-/** Ctrl/Cmd+Z puts back the last removed note while the notice is up. */
+function redo(): void {
+    if (redoTo === null) {
+        return;
+    }
+
+    replaceNotes(redoTo);
+    restoreTo = null;
+    redoTo = null;
+    notice.value = null;
+    say('Change reapplied.');
+}
+
+/** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes while notice is up. */
 function handleKeyDown(event: KeyboardEvent): void {
     if (notice.value === null || !(event.ctrlKey || event.metaKey)) {
         return;
     }
 
-    if (event.key.toLowerCase() !== 'z' || event.shiftKey) {
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
+    const isUndo = key === 'z' && !event.shiftKey;
+
+    if (!isRedo && !isUndo) {
         return;
     }
 
     event.preventDefault();
+
+    if (isRedo) {
+        redo();
+
+        return;
+    }
+
     undo();
 }
 </script>
@@ -206,7 +233,9 @@ function handleKeyDown(event: KeyboardEvent): void {
             v-if="notice"
             :message="notice.message"
             undo-label="Undo the removal"
+            :redo-label="notice.redoLabel"
             @undo="undo"
+            @redo="redo"
         />
 
         <Button type="button" variant="outline" size="lg" @click="addNote">

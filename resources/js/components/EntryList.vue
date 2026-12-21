@@ -371,7 +371,7 @@ function handleKeyDown(event: KeyboardEvent): void {
                 class="flex items-start gap-2 rounded-lg border bg-card px-2.5 py-2"
                 :class="
                     duplicateIds.has(entry.id)
-                        ? 'border-amber-500/60 ring-1 ring-amber-500/40'
+                        ? 'border-warning-border ring-1 ring-warning/40'
                         : 'border-border'
                 "
             >
@@ -413,8 +413,8 @@ function handleKeyDown(event: KeyboardEvent): void {
 
                     <Badge
                         v-if="duplicateIds.has(entry.id)"
-                        variant="outline"
-                        class="mt-1.5 gap-1 border-amber-500/60 text-amber-700 dark:text-amber-300"
+                        variant="warning"
+                        class="mt-1.5 gap-1"
                         data-speech-ignore
                     >
                         <CopyIcon aria-hidden="true" />

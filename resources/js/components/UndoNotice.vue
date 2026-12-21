@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { InfoIcon, Redo2Icon, Undo2Icon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -22,28 +23,29 @@ const emit = defineEmits<{
 
 <template>
     <div
-        class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
+        class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground"
     >
+        <InfoIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span>{{ props.message }}</span>
         <Button
             type="button"
             variant="ghost"
-            size="sm"
-            class="h-8"
+            size="xs"
             :aria-label="props.undoLabel ?? 'Undo'"
             @click="emit('undo')"
         >
+            <Undo2Icon aria-hidden="true" />
             Undo
         </Button>
         <Button
             v-if="props.redoLabel"
             type="button"
             variant="ghost"
-            size="sm"
-            class="h-8"
+            size="xs"
             :aria-label="props.redoLabel"
             @click="emit('redo')"
         >
+            <Redo2Icon aria-hidden="true" />
             Redo
         </Button>
     </div>

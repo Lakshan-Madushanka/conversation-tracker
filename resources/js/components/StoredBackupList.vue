@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { DownloadIcon, Trash2Icon } from '@lucide/vue';
+import { DownloadIcon, Loader2Icon, Trash2Icon } from '@lucide/vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,6 +10,7 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
+    AlertDialogMedia,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -141,11 +142,16 @@ function remove(): void {
         <AlertDialog :open="open" @update:open="setOpen">
             <AlertDialogContent>
                 <AlertDialogHeader>
+                    <AlertDialogMedia
+                        class="border border-destructive-border bg-destructive-muted text-destructive"
+                    >
+                        <Trash2Icon aria-hidden="true" />
+                    </AlertDialogMedia>
                     <AlertDialogTitle>
                         Remove this stored copy?
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        <p class="break-all">
+                        <p class="font-medium break-all text-foreground">
                             {{ target?.file_name }}
                         </p>
                         <p class="mt-2">
@@ -159,18 +165,23 @@ function remove(): void {
                 <AlertDialogFooter>
                     <AlertDialogCancel
                         data-autofocus
-                        class="min-h-11 md:min-h-9"
+                        class="min-h-11 md:min-h-8"
                         :disabled="deleting"
                     >
                         Cancel
                     </AlertDialogCancel>
                     <AlertDialogAction
                         variant="destructive"
-                        class="min-h-11 md:min-h-9"
+                        class="min-h-11 md:min-h-8"
                         :disabled="deleting"
                         @click="remove"
                     >
-                        <Trash2Icon aria-hidden="true" />
+                        <Loader2Icon
+                            v-if="deleting"
+                            class="animate-spin"
+                            aria-hidden="true"
+                        />
+                        <Trash2Icon v-else aria-hidden="true" />
                         Remove copy
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -1532,12 +1532,13 @@ onBeforeUnmount(() => {
                 :description="description"
             >
                 <template #actions>
-                    <Badge v-if="hasSession" variant="outline" class="gap-1.5">
+                    <Badge
+                        v-if="hasSession"
+                        :variant="isFinished ? 'success' : 'warning'"
+                        class="gap-1.5"
+                    >
                         <span
-                            class="size-1.5 rounded-full"
-                            :class="
-                                isFinished ? 'bg-emerald-500' : 'bg-amber-500'
-                            "
+                            class="size-1.5 rounded-full bg-current"
                             aria-hidden="true"
                         />
                         {{ isFinished ? 'Finished' : 'Unfinished' }}

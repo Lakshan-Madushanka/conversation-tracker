@@ -496,10 +496,10 @@ watch(
             <p
                 v-if="notice !== ''"
                 role="alert"
-                class="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+                class="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-muted px-3 py-2 text-sm text-warning-foreground"
             >
                 <TriangleAlertIcon
-                    class="mt-0.5 size-4 shrink-0"
+                    class="mt-0.5 size-4 shrink-0 text-warning"
                     aria-hidden="true"
                 />
                 <span>{{ notice }}</span>

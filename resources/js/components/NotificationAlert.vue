@@ -5,6 +5,7 @@ import { router } from '@inertiajs/vue3';
 import {
     CircleCheckIcon,
     CircleXIcon,
+    InfoIcon,
     TriangleAlertIcon,
     XIcon,
 } from '@lucide/vue';
@@ -55,7 +56,7 @@ const variantIcons: Record<NotificationVariant, Component> = {
     error: CircleXIcon,
 };
 
-const icon = computed(() => variantIcons[props.notification.variant]);
+const icon = computed(() => variantIcons[props.notification.variant] ?? InfoIcon);
 
 /** A read notice keeps its structure but gives up the severity tint. */
 const alertVariant = computed(() =>
@@ -80,7 +81,12 @@ function followAction(): void {
 <template>
     <Alert
         :variant="alertVariant"
-        :class="cn('items-start', compact ? 'gap-x-2 py-2 text-xs' : 'py-3')"
+        :class="
+            cn(
+                'items-start shadow-xs',
+                compact ? 'gap-x-2.5 px-3 py-2.5 text-xs' : 'px-4 py-3.5',
+            )
+        "
     >
         <component
             :is="icon"
@@ -91,12 +97,18 @@ function followAction(): void {
         <div class="grid min-w-0 gap-1">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="sr-only">{{ notification.variant_label }}:</span>
-                <AlertTitle :class="compact ? 'text-sm' : 'text-[0.95rem]'">
+                <AlertTitle
+                    :class="
+                        compact
+                            ? 'text-sm leading-tight'
+                            : 'text-[0.95rem] leading-tight font-semibold'
+                    "
+                >
                     {{ notification.title }}
                 </AlertTitle>
                 <span
                     v-if="!notification.read"
-                    class="rounded-full bg-current/10 px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase"
+                    class="rounded-full border border-current/20 bg-current/10 px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold tracking-wide uppercase"
                 >
                     New
                 </span>
@@ -111,10 +123,10 @@ function followAction(): void {
                 </ul>
             </AlertDescription>
 
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <a
                     :href="notification.action.url"
-                    class="w-fit text-sm underline underline-offset-3"
+                    class="w-fit text-sm font-medium underline underline-offset-3 transition-opacity hover:opacity-80"
                     @click.prevent="followAction"
                 >
                     {{ notification.action.label }}
@@ -134,7 +146,7 @@ function followAction(): void {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                class="text-current opacity-70 hover:opacity-100"
+                class="text-current opacity-70 hover:bg-current/10 hover:text-current hover:opacity-100"
                 aria-label="Dismiss this alert"
                 title="Dismiss this alert"
                 @click="emit('dismiss', notification.id)"

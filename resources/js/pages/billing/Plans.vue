@@ -333,11 +333,11 @@ const anyError = computed(() => {
                 <div
                     role="group"
                     aria-label="Current plan details"
-                    class="flex w-full flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-4 sm:flex-row sm:items-center dark:bg-emerald-950/30"
+                    class="flex w-full flex-col justify-between gap-3 rounded-xl border border-success-border bg-success-muted p-4 sm:flex-row sm:items-center"
                 >
                     <div class="space-y-1">
                         <p
-                            class="text-xs font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300"
+                            class="text-xs font-semibold tracking-wide text-success-foreground uppercase"
                         >
                             Current plan
                         </p>
@@ -370,7 +370,7 @@ const anyError = computed(() => {
                 <div class="flex flex-col items-start gap-2">
                     <Button
                         v-if="onGracePeriod"
-                        class="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+                        variant="success"
                         :disabled="resumeForm.processing"
                         @click="pendingSubscriptionAction = 'resume'"
                     >
@@ -443,7 +443,7 @@ const anyError = computed(() => {
 
                     <Button
                         type="submit"
-                        class="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+                        variant="success"
                         :disabled="trialForm.processing"
                     >
                         Start the free trial
@@ -574,12 +574,7 @@ const anyError = computed(() => {
                             <Button
                                 v-else
                                 :variant="
-                                    isUpgrade(plan) ? 'default' : 'outline'
-                                "
-                                :class="
-                                    !isUpgrade(plan)
-                                        ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
-                                        : undefined
+                                    isUpgrade(plan) ? 'default' : 'warning'
                                 "
                                 :disabled="
                                     !plan.configured || changeForm.processing
@@ -709,12 +704,7 @@ const anyError = computed(() => {
                         :variant="
                             pendingSubscriptionAction === 'cancel'
                                 ? 'destructive'
-                                : 'default'
-                        "
-                        :class="
-                            pendingSubscriptionAction === 'resume'
-                                ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600'
-                                : undefined
+                                : 'success'
                         "
                         @click="confirmSubscriptionAction"
                     >
@@ -764,12 +754,7 @@ const anyError = computed(() => {
                         :variant="
                             pendingPlanChange && isUpgrade(pendingPlanChange)
                                 ? 'default'
-                                : 'outline'
-                        "
-                        :class="
-                            pendingPlanChange && !isUpgrade(pendingPlanChange)
-                                ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
-                                : undefined
+                                : 'warning'
                         "
                         @click="confirmPlanChange"
                     >

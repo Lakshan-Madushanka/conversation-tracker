@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { Trash2Icon } from '@lucide/vue';
+import { Loader2Icon, Trash2Icon } from '@lucide/vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,6 +10,7 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
+    AlertDialogMedia,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
@@ -68,6 +69,11 @@ function confirmDelete(): void {
     >
         <AlertDialogContent>
             <AlertDialogHeader>
+                <AlertDialogMedia
+                    class="border border-destructive-border bg-destructive-muted text-destructive"
+                >
+                    <Trash2Icon aria-hidden="true" />
+                </AlertDialogMedia>
                 <AlertDialogTitle>
                     {{ reviewDeleteTitle(props.name) }}
                 </AlertDialogTitle>
@@ -83,18 +89,23 @@ function confirmDelete(): void {
             <AlertDialogFooter>
                 <AlertDialogCancel
                     data-autofocus
-                    class="min-h-11 md:min-h-9"
+                    class="min-h-11 md:min-h-8"
                     :disabled="deleting"
                 >
                     Cancel
                 </AlertDialogCancel>
                 <AlertDialogAction
                     variant="destructive"
-                    class="min-h-11 md:min-h-9"
+                    class="min-h-11 md:min-h-8"
                     :disabled="deleting"
                     @click="confirmDelete"
                 >
-                    <Trash2Icon aria-hidden="true" />
+                    <Loader2Icon
+                        v-if="deleting"
+                        class="animate-spin"
+                        aria-hidden="true"
+                    />
+                    <Trash2Icon v-else aria-hidden="true" />
                     Delete review
                 </AlertDialogAction>
             </AlertDialogFooter>

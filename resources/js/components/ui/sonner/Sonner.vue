@@ -29,7 +29,19 @@ const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
       '--normal-bg': 'var(--popover)',
       '--normal-text': 'var(--popover-foreground)',
       '--normal-border': 'var(--border)',
-      '--border-radius': 'var(--radius)',
+      '--success-bg': 'var(--success-muted)',
+      '--success-border': 'var(--success-border)',
+      '--success-text': 'var(--success-foreground)',
+      '--info-bg': 'var(--info-muted)',
+      '--info-border': 'var(--info-border)',
+      '--info-text': 'var(--info-foreground)',
+      '--warning-bg': 'var(--warning-muted)',
+      '--warning-border': 'var(--warning-border)',
+      '--warning-text': 'var(--warning-foreground)',
+      '--error-bg': 'var(--destructive-muted)',
+      '--error-border': 'var(--destructive-border)',
+      '--error-text': 'var(--destructive)',
+      '--border-radius': 'var(--radius-lg)',
       '--gray2': 'hsl(var(--popover) / 0.9)',
       '--gray3': 'var(--border)',
       '--gray4': 'var(--border)',
@@ -38,26 +50,29 @@ const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
     }"
     :toast-options="props.toastOptions ?? {
       classes: {
-        toast: 'rounded-2xl',
+        toast: 'rounded-xl shadow-lg border',
+        title: 'font-medium text-sm',
+        description: 'text-xs opacity-90',
+        closeButton: 'cursor-pointer border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
       },
     }"
     v-bind="delegatedProps"
   >
     <template #success-icon>
-      <CircleCheckIcon class="size-4" />
+      <CircleCheckIcon class="size-4 text-success" />
     </template>
     <template #info-icon>
-      <InfoIcon class="size-4" />
+      <InfoIcon class="size-4 text-info" />
     </template>
     <template #warning-icon>
-      <TriangleAlertIcon class="size-4" />
+      <TriangleAlertIcon class="size-4 text-warning" />
     </template>
     <template #error-icon>
-      <OctagonXIcon class="size-4" />
+      <OctagonXIcon class="size-4 text-destructive" />
     </template>
     <template #loading-icon>
       <div>
-        <Loader2Icon class="size-4 animate-spin" />
+        <Loader2Icon class="size-4 animate-spin text-muted-foreground" />
       </div>
     </template>
     <template #close-icon>

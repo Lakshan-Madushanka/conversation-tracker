@@ -35,7 +35,7 @@ const emit = defineEmits<{
             :class="[
                 'size-4',
                 props.starred
-                    ? 'fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-300'
+                    ? 'fill-warning text-warning'
                     : 'text-muted-foreground',
             ]"
         />

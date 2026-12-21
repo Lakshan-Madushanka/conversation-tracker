@@ -247,7 +247,7 @@ function toggleReminderDay(day: number): void {
                     <span class="inline-flex items-center gap-2 text-sm">
                         <SunIcon
                             v-if="!isDark"
-                            class="size-4 text-amber-500"
+                            class="size-4 text-warning"
                             aria-hidden="true"
                         />
                         <MoonIcon

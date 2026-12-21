@@ -44,13 +44,13 @@ const description = computed(() => {
 const tone = computed(() => {
     switch (props.status) {
         case 'saved':
-            return 'text-emerald-600 dark:text-emerald-400';
+            return 'text-success';
         case 'saving':
             return 'text-muted-foreground';
         case 'needs_topic':
             return 'text-muted-foreground';
         default:
-            return 'text-amber-600 dark:text-amber-400';
+            return 'text-warning-foreground';
     }
 });
 

@@ -451,7 +451,7 @@ function confirmCell(event: KeyboardEvent): void {
                             class="block sm:table-row"
                             :class="
                                 duplicateIds.has(entry.id)
-                                    ? 'bg-amber-500/5'
+                                    ? 'bg-warning-muted/60'
                                     : ''
                             "
                         >
@@ -663,7 +663,7 @@ function confirmCell(event: KeyboardEvent): void {
                             class="block sm:table-row"
                             :class="
                                 duplicateIds.has(entry.id)
-                                    ? 'bg-amber-500/5'
+                                    ? 'bg-warning-muted/60'
                                     : ''
                             "
                         >
@@ -684,10 +684,10 @@ function confirmCell(event: KeyboardEvent): void {
                                             )
                                         "
                                         tabindex="-1"
-                                        class="flex items-center gap-1.5 text-xs font-medium text-amber-700 outline-none dark:text-amber-300"
+                                        class="flex items-center gap-1.5 text-xs font-medium text-warning-foreground outline-none"
                                     >
                                         <TriangleAlertIcon
-                                            class="size-3.5 shrink-0"
+                                            class="size-3.5 shrink-0 text-warning"
                                             aria-hidden="true"
                                         />
                                         {{ attention.get(entry.id) }}
@@ -695,8 +695,8 @@ function confirmCell(event: KeyboardEvent): void {
 
                                     <Badge
                                         v-if="duplicateIds.has(entry.id)"
-                                        variant="outline"
-                                        class="gap-1 border-amber-500/60 text-amber-700 dark:text-amber-300"
+                                        variant="warning"
+                                        class="gap-1"
                                     >
                                         <CopyIcon aria-hidden="true" />
                                         Duplicate

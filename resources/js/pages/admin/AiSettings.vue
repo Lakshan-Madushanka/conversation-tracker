@@ -440,15 +440,14 @@ function saveAvatarDefault(): void {
                     :class="
                         configuredFeatures.has(entry.feature)
                             ? ''
-                            : 'border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20'
+                            : 'border-warning-border bg-warning-muted/60'
                     "
                 >
                     <div class="mb-3 flex flex-wrap items-center gap-2">
                         <div class="font-medium">{{ entry.label }}</div>
                         <Badge
                             v-if="!configuredFeatures.has(entry.feature)"
-                            variant="outline"
-                            class="border-amber-600 text-amber-800 dark:border-amber-400 dark:text-amber-300"
+                            variant="warning"
                         >
                             Not configured
                         </Badge>

@@ -41,7 +41,7 @@ const current = computed(() => normalize(props.modelValue));
             :aria-describedby="error ? 'topic-error' : 'topic-hint'"
             :class="
                 props.highlight && !error
-                    ? 'ring-2 ring-amber-500/60 ring-offset-1 ring-offset-background'
+                    ? 'ring-2 ring-warning/60 ring-offset-1 ring-offset-background'
                     : ''
             "
             @update:model-value="emit('update:modelValue', String($event))"
@@ -58,7 +58,7 @@ const current = computed(() => normalize(props.modelValue));
         <p
             v-else-if="props.highlight"
             id="topic-hint"
-            class="text-xs font-medium text-amber-600 dark:text-amber-400"
+            class="text-xs font-medium text-warning-foreground"
         >
             Add a topic so saving can start.
         </p>

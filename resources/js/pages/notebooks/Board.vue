@@ -273,16 +273,16 @@ async function prepareReview(): Promise<void> {
         <div
             v-if="conflict"
             role="alert"
-            class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm"
+            class="mb-4 rounded-lg border border-warning-border bg-warning-muted px-3.5 py-3 text-sm text-warning-foreground"
         >
             <p class="flex items-start gap-2 font-medium">
                 <TriangleAlertIcon
-                    class="mt-0.5 size-4 shrink-0"
+                    class="mt-0.5 size-4 shrink-0 text-warning"
                     aria-hidden="true"
                 />
                 This notebook was changed somewhere else.
             </p>
-            <p class="mt-1 pl-6 text-muted-foreground">
+            <p class="mt-1 pl-6 text-warning-foreground/85">
                 Load the latest version to see that work, or keep what is on
                 this screen and save over it.
             </p>
@@ -305,10 +305,13 @@ async function prepareReview(): Promise<void> {
         <div
             v-else-if="status === 'retrying' || status === 'failed'"
             role="alert"
-            class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+            class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-muted px-3.5 py-2.5 text-sm text-warning-foreground"
         >
             <p class="flex items-start gap-2">
-                <TriangleAlertIcon class="size-4 shrink-0" aria-hidden="true" />
+                <TriangleAlertIcon
+                    class="size-4 shrink-0 text-warning"
+                    aria-hidden="true"
+                />
                 Saving did not go through. Your text is still here.
             </p>
             <Button type="button" size="sm" variant="outline" @click="retry">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { Trash2Icon, TriangleAlertIcon } from '@lucide/vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -8,6 +9,7 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
+    AlertDialogMedia,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,11 @@ function discard(): void {
     <AlertDialog :open="props.open" @update:open="emit('update:open', $event)">
         <AlertDialogContent>
             <AlertDialogHeader v-if="!confirming">
+                <AlertDialogMedia
+                    class="border border-warning-border bg-warning-muted text-warning-foreground"
+                >
+                    <TriangleAlertIcon aria-hidden="true" />
+                </AlertDialogMedia>
                 <AlertDialogTitle>Nothing to finish yet</AlertDialogTitle>
                 <AlertDialogDescription>
                     This session has no questions, or every question is still
@@ -65,6 +72,11 @@ function discard(): void {
             </AlertDialogHeader>
 
             <AlertDialogHeader v-else>
+                <AlertDialogMedia
+                    class="border border-destructive-border bg-destructive-muted text-destructive"
+                >
+                    <Trash2Icon aria-hidden="true" />
+                </AlertDialogMedia>
                 <AlertDialogTitle>Discard this session?</AlertDialogTitle>
                 <AlertDialogDescription>
                     The session and anything in it will be removed. This cannot
@@ -74,7 +86,8 @@ function discard(): void {
 
             <AlertDialogFooter v-if="!confirming">
                 <AlertDialogCancel>Keep editing</AlertDialogCancel>
-                <Button type="button" variant="outline" @click="askAgain">
+                <Button type="button" variant="warning" @click="askAgain">
+                    <Trash2Icon aria-hidden="true" />
                     Discard session
                 </Button>
             </AlertDialogFooter>
@@ -86,6 +99,7 @@ function discard(): void {
                     variant="destructive"
                     @click="discard"
                 >
+                    <Trash2Icon aria-hidden="true" />
                     Discard session
                 </AlertDialogAction>
             </AlertDialogFooter>

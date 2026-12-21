@@ -212,10 +212,7 @@ const previewRows = [
                             <TableRow
                                 v-for="row in previewRows"
                                 :key="row.id"
-                                :class="
-                                    row.problem &&
-                                    'bg-amber-50 dark:bg-amber-950/30'
-                                "
+                                :class="row.problem && 'bg-warning-muted/60'"
                             >
                                 <TableCell>{{ row.topic || '—' }}</TableCell>
                                 <TableCell>{{ row.question }}</TableCell>
@@ -225,10 +222,10 @@ const previewRows = [
                                 <TableCell>
                                     <span
                                         v-if="row.problem"
-                                        class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"
+                                        class="inline-flex items-center gap-1 text-warning-foreground"
                                     >
                                         <AlertTriangleIcon
-                                            class="size-3.5"
+                                            class="size-3.5 text-warning"
                                             aria-hidden="true"
                                         />
                                         {{ row.problem }}

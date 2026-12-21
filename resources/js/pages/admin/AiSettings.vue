@@ -237,9 +237,7 @@ watch(
         );
 
         for (const entry of featureForms) {
-            if (
-                available.has(`${entry.form.provider}:${entry.form.model}`)
-            ) {
+            if (available.has(`${entry.form.provider}:${entry.form.model}`)) {
                 continue;
             }
 

@@ -51,7 +51,10 @@ import {
     applyDefault as applyFeatureDefaults,
     update as updateFeatureSetting,
 } from '@/routes/admin/aiSettings/features';
-import { store as storeModel } from '@/routes/admin/aiSettings/models';
+import {
+    store as storeModel,
+    test as testModel,
+} from '@/routes/admin/aiSettings/models';
 import { index as providerModelsIndex } from '@/routes/admin/aiSettings/providers/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
 import { update as updateModelStatus } from '@/routes/admin/aiSettings/models/status';
@@ -116,6 +119,11 @@ interface ProviderModel {
 
 interface ProviderModelsResponse {
     models: ProviderModel[];
+}
+
+interface ModelTestResponse {
+    ok: boolean;
+    message: string;
 }
 
 /** An avatar style the installation can default new learners to. */
@@ -344,6 +352,43 @@ const providerModelsRequest = useHttp<
     { provider: string },
     ProviderModelsResponse
 >({ provider: '' });
+const modelTestRequest = useHttp<
+    { provider: string; model: string },
+    ModelTestResponse
+>({ provider: '', model: '' });
+const modelTestStatus = ref<'passed' | 'failed' | null>(null);
+const modelTestMessage = ref<string | null>(null);
+const testedModelKey = ref<string | null>(null);
+const currentModelKey = computed(() =>
+    selectedProviderModel.value
+        ? `${addModelForm.provider}:${selectedProviderModel.value.id}`
+        : null,
+);
+const canTestSelectedModel = computed(
+    () =>
+        selectedProviderModel.value !== null &&
+        selectedProviderModel.value.input_rate !== null &&
+        selectedProviderModel.value.output_rate !== null,
+);
+const isSelectedModelTested = computed(
+    () =>
+        currentModelKey.value !== null &&
+        testedModelKey.value === currentModelKey.value &&
+        modelTestStatus.value === 'passed',
+);
+const isSelectedModelTestFailed = computed(
+    () =>
+        currentModelKey.value !== null &&
+        testedModelKey.value === currentModelKey.value &&
+        modelTestStatus.value === 'failed',
+);
+
+function resetModelTest(): void {
+    modelTestRequest.cancel();
+    modelTestStatus.value = null;
+    modelTestMessage.value = null;
+    testedModelKey.value = null;
+}
 
 function loadProviderModels(): void {
     if (!addModelOpen.value) {
@@ -351,6 +396,7 @@ function loadProviderModels(): void {
     }
 
     providerModelsRequest.cancel();
+    resetModelTest();
     providerModelList.value = [];
     selectedProviderModel.value = null;
     addModelForm.model = '';
@@ -379,10 +425,112 @@ function loadProviderModels(): void {
 }
 
 function selectProviderModel(model: ProviderModel): void {
+    if (selectedProviderModel.value?.id !== model.id) {
+        resetModelTest();
+    }
+
     selectedProviderModel.value = model;
     addModelForm.model = model.id;
     addModelForm.clearErrors('model');
     modelPickerOpen.value = false;
+}
+
+function testErrorMessage(data: unknown): string {
+    let payload: unknown = data;
+
+    if (typeof data === 'string') {
+        try {
+            payload = JSON.parse(data);
+        } catch {
+            return 'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        }
+    }
+
+    if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'message' in payload &&
+        typeof payload.message === 'string' &&
+        payload.message.trim() !== ''
+    ) {
+        return payload.message;
+    }
+
+    return 'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+}
+
+function runModelTest(onPassed?: () => void): void {
+    if (!selectedProviderModel.value || !canTestSelectedModel.value) {
+        return;
+    }
+
+    const provider = addModelForm.provider;
+    const model = selectedProviderModel.value.id;
+    const key = `${provider}:${model}`;
+
+    modelTestRequest.cancel();
+    modelTestStatus.value = null;
+    modelTestMessage.value = null;
+    testedModelKey.value = null;
+    addModelForm.clearErrors('model');
+    modelTestRequest.provider = provider;
+    modelTestRequest.model = model;
+
+    void modelTestRequest.post(testModel.url(), {
+        onSuccess: (response) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            if (response.ok) {
+                testedModelKey.value = key;
+                modelTestStatus.value = 'passed';
+                modelTestMessage.value =
+                    response.message ||
+                    'Connection successful. The model responded.';
+                onPassed?.();
+
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                response.message ||
+                'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        },
+        onError: (errors) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                errors.model ||
+                errors.provider ||
+                'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        },
+        onHttpException: (response) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value = testErrorMessage(response.data);
+        },
+        onNetworkError: () => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                'The model connection test could not be reached. Try again.';
+        },
+    });
 }
 
 watch(addModelOpen, (open) => {
@@ -393,6 +541,7 @@ watch(addModelOpen, (open) => {
     }
 
     providerModelsRequest.cancel();
+    resetModelTest();
     providerModelList.value = [];
     selectedProviderModel.value = null;
     providerCatalogError.value = null;
@@ -408,11 +557,34 @@ watch(
 );
 
 function submitAddModel(): void {
+    if (!canTestSelectedModel.value) {
+        return;
+    }
+
+    if (!isSelectedModelTested.value) {
+        runModelTest(() => {
+            postAddModel();
+        });
+
+        return;
+    }
+
+    postAddModel();
+}
+
+function postAddModel(): void {
     addModelForm.post(storeModel.url(), {
         preserveScroll: true,
         onSuccess: () => {
             addModelOpen.value = false;
             toast.success('The model and its first rate are saved.');
+        },
+        onError: () => {
+            if (addModelForm.errors.model) {
+                modelTestStatus.value = 'failed';
+                modelTestMessage.value = addModelForm.errors.model;
+                testedModelKey.value = currentModelKey.value;
+            }
         },
     });
 }
@@ -1110,6 +1282,19 @@ onBeforeUnmount(() => {
                         This model does not have published input and output
                         rates, so it cannot be added.
                     </p>
+                    <p
+                        v-if="modelTestMessage"
+                        :role="
+                            modelTestStatus === 'failed' ? 'alert' : 'status'
+                        "
+                        :class="
+                            modelTestStatus === 'failed'
+                                ? 'text-sm text-destructive'
+                                : 'text-sm text-emerald-700 dark:text-emerald-400'
+                        "
+                    >
+                        {{ modelTestMessage }}
+                    </p>
                 </div>
 
                 <DialogFooter>
@@ -1118,15 +1303,37 @@ onBeforeUnmount(() => {
                     </DialogClose>
                     <Button
                         type="button"
+                        variant="outline"
                         :disabled="
+                            modelTestRequest.processing ||
                             addModelForm.processing ||
-                            !selectedProviderModel ||
-                            selectedProviderModel.input_rate === null ||
-                            selectedProviderModel.output_rate === null
+                            !canTestSelectedModel
+                        "
+                        @click="runModelTest()"
+                    >
+                        {{
+                            modelTestRequest.processing
+                                ? 'Testing…'
+                                : 'Test connection'
+                        }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :disabled="
+                            modelTestRequest.processing ||
+                            addModelForm.processing ||
+                            !canTestSelectedModel ||
+                            isSelectedModelTestFailed
                         "
                         @click="submitAddModel"
                     >
-                        Add model
+                        {{
+                            modelTestRequest.processing
+                                ? 'Testing…'
+                                : addModelForm.processing
+                                  ? 'Adding…'
+                                  : 'Add model'
+                        }}
                     </Button>
                 </DialogFooter>
             </DialogContent>

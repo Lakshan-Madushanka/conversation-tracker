@@ -236,6 +236,8 @@ it('adds a priced model once and refuses a duplicate pair', function (): void {
         ]),
     ]);
 
+    MeteredAgent::fake([settingsAnswer()]);
+
     $this->actingAs($admin)->post(route('admin.aiSettings.models.store'), [
         'provider' => 'gemini',
         'model' => 'gemini-2.5-flash',
@@ -477,4 +479,103 @@ it('charges the next call from the newly configured model and token bound', func
         ->and($usage->provider)->toBe('gemini')
         ->and($usage->model)->toBe('gemini-2.5-flash')
         ->and($usage->ai_model_id)->toBe($gemini->id);
+});
+
+it('tests a model connection and reports success when it responds', function (): void {
+    MeteredAgent::fake([settingsAnswer()]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->postJson(route('admin.aiSettings.models.test'), [
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+        ])
+        ->assertOk()
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('message', 'Connection successful. The model responded.');
+
+    MeteredAgent::assertPrompted(
+        fn (object $prompt): bool => $prompt->agent->maxTokens() === 16,
+    );
+});
+
+it('reports a failure when a model connection test returns an empty response or fails', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    MeteredAgent::fake([
+        new TextResponse(
+            '   ',
+            new TextUsage(1, 0),
+            new Meta('gemini', 'gemini-2.5-flash'),
+        ),
+    ]);
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.aiSettings.models.test'), [
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('ok', false)
+        ->assertJsonPath('message', 'The model connected, but returned an empty response.');
+
+    MeteredAgent::fake([
+        fn (): never => throw new RuntimeException('API key rejected.'),
+    ]);
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.aiSettings.models.test'), [
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('ok', false)
+        ->assertJsonPath('message', 'The model connection test failed: API key rejected.');
+});
+
+it('refuses to add a priced model when the connection test fails', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'models.dev/experimental/v2.0/providers/google.json' => Http::response([
+            'id' => 'google',
+            'models' => [
+                'gemini-2.5-flash' => [
+                    'id' => 'gemini-2.5-flash',
+                    'name' => 'Gemini 2.5 Flash',
+                    'modalities' => ['input' => ['text'], 'output' => ['text']],
+                    'cost' => [
+                        'text' => [
+                            'input' => ['price' => 0.3],
+                            'output' => ['price' => 2.5],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+    ]);
+
+    MeteredAgent::fake([
+        fn (): never => throw new RuntimeException('Model not reachable.'),
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.aiSettings.models.store'), [
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+        ])
+        ->assertSessionHasErrors([
+            'model' => 'The model connection test failed: Model not reachable.',
+        ]);
+
+    expect(AiModel::query()->count())->toBe(0);
+});
+
+it('restricts model connection tests to admins', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('admin.aiSettings.models.test'), [
+            'provider' => 'gemini',
+            'model' => 'gemini-2.5-flash',
+        ])
+        ->assertForbidden();
 });

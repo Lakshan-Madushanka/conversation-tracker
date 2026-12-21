@@ -479,6 +479,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
                 ->name('aiSettings.features.applyDefault');
             Route::put('/ai-settings/features/{feature}', [AdminAiSettingsController::class, 'updateFeatureSetting'])
                 ->name('aiSettings.features.update');
+            Route::post('/ai-settings/models/test', [AdminAiSettingsController::class, 'testModel'])
+                ->name('aiSettings.models.test');
             Route::post('/ai-settings/models', [AdminAiSettingsController::class, 'storeModel'])
                 ->name('aiSettings.models.store');
             Route::post('/ai-settings/models/{model}/rates', [AdminAiSettingsController::class, 'storeRate'])

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
 import { toast } from 'vue-sonner';
@@ -167,6 +167,32 @@ const featureForms = props.features.map((feature) => ({
             feature.topic_count !== null ? String(feature.topic_count) : '',
     }),
 }));
+
+interface FeatureFormSnapshot {
+    provider: string;
+    model: string;
+    max_tokens: string;
+    temperature: string;
+    topic_count: string;
+}
+
+function snapshotFeature(
+    entry: (typeof featureForms)[number],
+): FeatureFormSnapshot {
+    return {
+        provider: entry.form.provider,
+        model: entry.form.model,
+        max_tokens: String(entry.form.max_tokens),
+        temperature: String(entry.form.temperature),
+        topic_count: String(entry.form.topic_count),
+    };
+}
+
+const savedFeatures = ref<Record<string, FeatureFormSnapshot>>(
+    Object.fromEntries(
+        featureForms.map((entry) => [entry.feature, snapshotFeature(entry)]),
+    ),
+);
 const configuredFeatures = ref(
     new Set(
         props.features
@@ -211,6 +237,12 @@ watch(
 
             entry.form.provider = first.provider;
             entry.form.model = first.model;
+
+            const saved = savedFeatures.value[entry.feature];
+            if (saved) {
+                saved.provider = first.provider;
+                saved.model = first.model;
+            }
         }
     },
     { deep: true, immediate: true },
@@ -226,6 +258,7 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
         preserveScroll: true,
         onSuccess: () => {
             entry.form.clearErrors();
+            savedFeatures.value[entry.feature] = snapshotFeature(entry);
             toast.success(`The ${entry.label} model is saved.`);
         },
     });
@@ -278,6 +311,13 @@ function applyFeatureDefaultsToAll(): void {
                 feature.form.provider = entry.form.provider;
                 feature.form.model = entry.form.model;
                 feature.form.max_tokens = entry.form.max_tokens;
+
+                const saved = savedFeatures.value[feature.feature];
+                if (saved) {
+                    saved.provider = entry.form.provider;
+                    saved.model = entry.form.model;
+                    saved.max_tokens = String(entry.form.max_tokens);
+                }
             }
 
             configuredFeatures.value = new Set(
@@ -442,6 +482,7 @@ function toggleStatus(pair: AiModelPair): void {
 
 /** The style an account without its own pick is shown. */
 const avatarForm = useForm({ style: props.avatar.default });
+const savedAvatarStyle = ref(props.avatar.default);
 
 function saveAvatarDefault(): void {
     const selectedStyle = props.avatar.options.find(
@@ -452,12 +493,120 @@ function saveAvatarDefault(): void {
         preserveScroll: true,
         onSuccess: () => {
             avatarForm.clearErrors();
+            savedAvatarStyle.value = avatarForm.style;
             toast.success(
                 `New learners now start with the ${selectedStyle?.label ?? avatarForm.style} avatar.`,
             );
         },
     });
 }
+
+const hasUnsavedChanges = computed(() => {
+    if (avatarForm.style !== savedAvatarStyle.value) {
+        return true;
+    }
+
+    if (addModelOpen.value && addModelForm.model !== '') {
+        return true;
+    }
+
+    if (rateDialogOpen.value && rateForm.isDirty) {
+        return true;
+    }
+
+    return featureForms.some((entry) => {
+        const saved = savedFeatures.value[entry.feature];
+
+        if (!saved) {
+            return false;
+        }
+
+        return (
+            entry.form.provider !== saved.provider ||
+            entry.form.model !== saved.model ||
+            String(entry.form.max_tokens) !== saved.max_tokens ||
+            String(entry.form.temperature) !== saved.temperature ||
+            String(entry.form.topic_count) !== saved.topic_count
+        );
+    });
+});
+
+function confirmDiscardChanges(): boolean {
+    return window.confirm('You have unsaved changes. Leave this page?');
+}
+
+/** Warn before an in-app visit or a full page exit discards edits. */
+const stopWatchingNavigation = router.on('before', (event) => {
+    const visit = event.detail.visit;
+
+    if (
+        visit.method !== 'get' ||
+        visit.prefetch ||
+        visit.only.length > 0 ||
+        !hasUnsavedChanges.value
+    ) {
+        return;
+    }
+
+    if (!confirmDiscardChanges()) {
+        return false;
+    }
+});
+
+let currentHistoryEntry: { state: unknown; url: string } | null = null;
+
+function rememberHistoryEntry(): void {
+    currentHistoryEntry = {
+        state: window.history.state,
+        url: window.location.href,
+    };
+}
+
+/**
+ * Inertia restores back/forward visits from cached history, so its `before`
+ * event never fires. Warn in the capture phase and put the URL back when the
+ * user declines.
+ */
+function guardPopstate(event: PopStateEvent): void {
+    if (!hasUnsavedChanges.value || confirmDiscardChanges()) {
+        rememberHistoryEntry();
+        return;
+    }
+
+    event.stopImmediatePropagation();
+
+    if (currentHistoryEntry !== null) {
+        window.history.pushState(
+            currentHistoryEntry.state,
+            '',
+            currentHistoryEntry.url,
+        );
+    }
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!hasUnsavedChanges.value) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+}
+
+onMounted(() => {
+    rememberHistoryEntry();
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    window.addEventListener('popstate', guardPopstate, true);
+});
+
+const stopWatchingHistory = router.on('success', rememberHistoryEntry);
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    window.removeEventListener('popstate', guardPopstate, true);
+    stopWatchingNavigation();
+    stopWatchingHistory();
+});
 </script>
 
 <template>

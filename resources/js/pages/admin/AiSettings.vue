@@ -175,6 +175,47 @@ const configuredFeatures = ref(
     ),
 );
 
+watch(
+    () => props.features,
+    (features) => {
+        configuredFeatures.value = new Set(
+            features
+                .filter((feature) => feature.setting !== null)
+                .map((feature) => feature.feature),
+        );
+    },
+    { deep: true },
+);
+
+watch(
+    () => props.selectable,
+    () => {
+        const first = props.selectable[0];
+
+        if (!first) {
+            return;
+        }
+
+        const available = new Set(
+            props.selectable.map(
+                (option) => `${option.provider}:${option.model}`,
+            ),
+        );
+
+        for (const entry of featureForms) {
+            if (
+                available.has(`${entry.form.provider}:${entry.form.model}`)
+            ) {
+                continue;
+            }
+
+            entry.form.provider = first.provider;
+            entry.form.model = first.model;
+        }
+    },
+    { deep: true, immediate: true },
+);
+
 function saveFeature(entry: (typeof featureForms)[number]): void {
     entry.form.transform((data) => ({
         ...data,
@@ -183,7 +224,10 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
     }));
     entry.form.put(updateFeatureSetting.url({ feature: entry.feature }), {
         preserveScroll: true,
-        onSuccess: () => entry.form.clearErrors(),
+        onSuccess: () => {
+            entry.form.clearErrors();
+            toast.success(`The ${entry.label} model is saved.`);
+        },
     });
 }
 
@@ -240,6 +284,9 @@ function applyFeatureDefaultsToAll(): void {
                 featureForms.map((feature) => feature.feature),
             );
             applyDefaultsConfirmOpen.value = false;
+            toast.success(
+                'The selected model and token limit are applied to every AI feature.',
+            );
         },
     });
 }
@@ -325,6 +372,7 @@ function submitAddModel(): void {
         preserveScroll: true,
         onSuccess: () => {
             addModelOpen.value = false;
+            toast.success('The model and its first rate are saved.');
         },
     });
 }
@@ -364,6 +412,9 @@ function submitRate(): void {
         preserveScroll: true,
         onSuccess: () => {
             rateDialogOpen.value = false;
+            toast.success(
+                'The new rate is saved. Older usage keeps the rate it was charged at.',
+            );
         },
     });
 }
@@ -374,6 +425,13 @@ function toggleStatus(pair: AiModelPair): void {
     statusForm.transform(() => ({ is_active: !pair.active }));
     statusForm.put(updateModelStatus.url({ model: pair.latest.id }), {
         preserveScroll: true,
+        onSuccess: () => {
+            toast.success(
+                pair.active
+                    ? 'The model is retired and can no longer be selected.'
+                    : 'The model is active again.',
+            );
+        },
         onError: (errors) => {
             toast.error(
                 errors.is_active ?? 'Could not change this model’s status.',
@@ -386,9 +444,18 @@ function toggleStatus(pair: AiModelPair): void {
 const avatarForm = useForm({ style: props.avatar.default });
 
 function saveAvatarDefault(): void {
+    const selectedStyle = props.avatar.options.find(
+        (option) => option.value === avatarForm.style,
+    );
+
     avatarForm.put(updateAvatarDefault.url(), {
         preserveScroll: true,
-        onSuccess: () => avatarForm.clearErrors(),
+        onSuccess: () => {
+            avatarForm.clearErrors();
+            toast.success(
+                `New learners now start with the ${selectedStyle?.label ?? avatarForm.style} avatar.`,
+            );
+        },
     });
 }
 </script>
@@ -639,14 +706,6 @@ function saveAvatarDefault(): void {
                             </TableCell>
                             <TableCell class="text-right">
                                 <div class="flex justify-end gap-2">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        @click="openRateDialog(pair)"
-                                    >
-                                        New rate
-                                    </Button>
                                     <Button
                                         type="button"
                                         variant="outline"

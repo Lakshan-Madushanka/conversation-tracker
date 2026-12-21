@@ -113,7 +113,9 @@ function handleConfirm(): void {
                 <AlertDialogTitle>
                     {{ props.title }}
                 </AlertDialogTitle>
-                <AlertDialogDescription v-if="props.description || $slots.default">
+                <AlertDialogDescription
+                    v-if="props.description || $slots.default"
+                >
                     <p v-if="props.description">{{ props.description }}</p>
                     <slot />
                 </AlertDialogDescription>

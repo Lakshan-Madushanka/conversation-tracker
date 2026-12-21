@@ -212,9 +212,7 @@ const previewRows = [
                             <TableRow
                                 v-for="row in previewRows"
                                 :key="row.id"
-                                :class="
-                                    row.problem && 'bg-warning-muted/60'
-                                "
+                                :class="row.problem && 'bg-warning-muted/60'"
                             >
                                 <TableCell>{{ row.topic || '—' }}</TableCell>
                                 <TableCell>{{ row.question }}</TableCell>

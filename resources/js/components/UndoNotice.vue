@@ -25,7 +25,10 @@ const emit = defineEmits<{
     <div
         class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground"
     >
-        <InfoIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <InfoIcon
+            class="size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+        />
         <span>{{ props.message }}</span>
         <Button
             type="button"

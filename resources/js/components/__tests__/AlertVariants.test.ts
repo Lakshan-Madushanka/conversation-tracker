@@ -12,10 +12,7 @@ type Variant = NonNullable<AlertVariants['variant']>;
  */
 const variants: Array<[Variant, RegExp[]]> = [
     ['default', [/border-border/, /bg-card/, /text-card-foreground/]],
-    [
-        'info',
-        [/border-info-border/, /bg-info-muted/, /text-info-foreground/],
-    ],
+    ['info', [/border-info-border/, /bg-info-muted/, /text-info-foreground/]],
     [
         'destructive',
         [

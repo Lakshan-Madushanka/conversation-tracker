@@ -308,7 +308,10 @@ async function prepareReview(): Promise<void> {
             class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-muted px-3.5 py-2.5 text-sm text-warning-foreground"
         >
             <p class="flex items-start gap-2">
-                <TriangleAlertIcon class="size-4 shrink-0 text-warning" aria-hidden="true" />
+                <TriangleAlertIcon
+                    class="size-4 shrink-0 text-warning"
+                    aria-hidden="true"
+                />
                 Saving did not go through. Your text is still here.
             </p>
             <Button type="button" size="sm" variant="outline" @click="retry">

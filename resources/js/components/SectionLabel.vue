@@ -21,16 +21,12 @@ const props = withDefaults(
 );
 
 const toneClasses: Record<FeedbackTone, string> = {
-    mistakes:
-        'border-destructive-border bg-destructive-muted text-destructive',
-    vocabulary:
-        'border-info-border bg-info-muted text-info-foreground',
+    mistakes: 'border-destructive-border bg-destructive-muted text-destructive',
+    vocabulary: 'border-info-border bg-info-muted text-info-foreground',
     phrases:
         'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300',
-    grammar:
-        'border-warning-border bg-warning-muted text-warning-foreground',
-    natural:
-        'border-success-border bg-success-muted text-success-foreground',
+    grammar: 'border-warning-border bg-warning-muted text-warning-foreground',
+    natural: 'border-success-border bg-success-muted text-success-foreground',
     neutral: 'border-border bg-muted text-muted-foreground',
 };
 

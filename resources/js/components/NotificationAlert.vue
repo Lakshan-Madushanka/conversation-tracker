@@ -56,7 +56,9 @@ const variantIcons: Record<NotificationVariant, Component> = {
     error: CircleXIcon,
 };
 
-const icon = computed(() => variantIcons[props.notification.variant] ?? InfoIcon);
+const icon = computed(
+    () => variantIcons[props.notification.variant] ?? InfoIcon,
+);
 
 /** A read notice keeps its structure but gives up the severity tint. */
 const alertVariant = computed(() =>

@@ -35,11 +35,7 @@ const emit = defineEmits<{
 <template>
     <!-- The session was deleted, so there is nothing left to save into. The
         learner's text stays on screen while the way back is offered. -->
-    <Alert
-        v-if="props.status === 'deleted'"
-        variant="destructive"
-        class="mb-4"
-    >
+    <Alert v-if="props.status === 'deleted'" variant="destructive" class="mb-4">
         <Trash2Icon aria-hidden="true" />
         <AlertTitle>This session was deleted.</AlertTitle>
         <AlertDescription>

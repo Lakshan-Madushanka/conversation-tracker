@@ -11,6 +11,18 @@
 - SEO friendly
 - Simple yet modern
 - Dark mode support
+- Always use the semantic shadcn/ui design tokens defined in `resources/css/app.css` (mapped in `@theme inline` for both light and dark themes) instead of hardcoded Tailwind palette colors (`emerald-*`, `amber-*`, `rose-*`, `red-*`, `green-*`, `yellow-*`, `blue-*`, `sky-*`):
+  - **Success (green):** `success`, `success-foreground`, `success-border`, `success-muted`
+  - **Warning (amber/yellow):** `warning`, `warning-foreground`, `warning-border`, `warning-muted`
+  - **Error / Destructive (red):** `destructive`, `destructive-foreground`, `destructive-border`, `destructive-muted`
+  - **Information (blue):** `info`, `info-foreground`, `info-border`, `info-muted`
+  - **Neutral:** `muted`, `muted-foreground`, `card`, `card-foreground`, `border`
+- Prefer the existing semantic component variants rather than ad-hoc utility overrides:
+  - `Alert`: `default`, `info`, `success`, `warning`, `error`, `destructive`
+  - `Badge`: `default`, `secondary`, `outline`, `ghost`, `link`, `success`, `warning`, `info`, `destructive`
+  - `Button`: `default`, `secondary`, `outline`, `ghost`, `link`, `success`, `warning`, `info`, `destructive` (pointer cursor on hover is enforced globally in `app.css` and `buttonVariants`)
+  - Toasts (`Sonner`): automatically wired to the semantic tokens above
+- Use `ConfirmDialog` (`resources/js/components/ConfirmDialog.vue`, built on `AlertDialog`) for critical, destructive, or irreversible actions (deletes, revocations, disabling important features) instead of native `window.confirm()` or unguarded buttons. Keep routine, reversible actions unblocked.
 
 # Design
 

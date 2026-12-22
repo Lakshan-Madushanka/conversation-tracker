@@ -80,7 +80,7 @@ export interface AdminSubscriberRow {
     refund_cents: number;
     fee_cents: number;
     net_cents: number;
-    outcome_cents: number;
+    outcome_cost: string;
     last_paid_at: string | null;
     last_paid_cents: number | null;
     credit_balance: string;
@@ -139,6 +139,7 @@ export interface AdminSubscribersSummary {
     mrr_cents: number;
     period_income_cents: number;
     period_net_cents: number;
+    period_outcome_cost: string;
     net_negative: number;
     plans: { slug: string; name: string; members: number }[];
 }

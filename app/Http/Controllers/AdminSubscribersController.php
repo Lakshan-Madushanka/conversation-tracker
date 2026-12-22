@@ -132,7 +132,7 @@ final class AdminSubscribersController extends Controller
 
             fputcsv($handle, [
                 'name', 'email', 'status', 'plan', 'scheduled_plan', 'subscribed_at',
-                'gross_cents', 'refund_cents', 'fee_cents', 'net_cents', 'outcome_cents',
+                'gross_cents', 'refund_cents', 'fee_cents', 'net_cents', 'outcome_cost',
                 'last_paid_at', 'last_paid_cents', 'credit_balance', 'last_ai_at',
             ]);
 
@@ -148,7 +148,7 @@ final class AdminSubscribersController extends Controller
                     $row['refund_cents'],
                     $row['fee_cents'],
                     $row['net_cents'],
-                    $row['outcome_cents'],
+                    $row['outcome_cost'],
                     $row['last_paid_at'],
                     $row['last_paid_cents'],
                     $row['credit_balance'],

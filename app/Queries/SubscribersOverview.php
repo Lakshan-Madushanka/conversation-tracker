@@ -7,6 +7,7 @@ namespace App\Queries;
 use App\Enums\FinancialTransactionType;
 use App\Models\FinancialTransaction;
 use App\Models\SubscriptionPlan;
+use App\Models\Usage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,6 +53,7 @@ final readonly class SubscribersOverview
      *     mrr_cents: int,
      *     period_income_cents: int,
      *     period_net_cents: int,
+     *     period_outcome_cost: string,
      *     net_negative: int,
      *     plans: list<array{slug: string, name: string, members: int}>
      * }
@@ -79,6 +81,7 @@ final readonly class SubscribersOverview
             'mrr_cents' => $this->finance->currentSubscriptions($now)['mrr_cents'],
             'period_income_cents' => $income,
             'period_net_cents' => $income - $this->sumTypes(self::OUTCOME_TYPES, $from, $to),
+            'period_outcome_cost' => $this->usageCost($from, $to),
             'net_negative' => $this->netNegativeCount($from, $to),
             'plans' => $this->planBreakdown($now),
         ];
@@ -119,6 +122,22 @@ final readonly class SubscribersOverview
         }
 
         return (int) $query->sum('amount_cents');
+    }
+
+    /** Total AI cost caused by accounts in the chosen window (unrounded dollars). */
+    private function usageCost(?CarbonImmutable $from, ?CarbonImmutable $to): string
+    {
+        $query = Usage::query()->whereNotNull('user_id');
+
+        if ($from instanceof CarbonImmutable) {
+            $query->where('created_at', '>=', $from);
+        }
+
+        if ($to instanceof CarbonImmutable) {
+            $query->where('created_at', '<=', $to->endOfDay());
+        }
+
+        return (string) ($query->sum('ai_charge') ?? '0');
     }
 
     private function netNegativeCount(?CarbonImmutable $from, ?CarbonImmutable $to): int

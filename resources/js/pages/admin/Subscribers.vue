@@ -31,7 +31,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { formatCredits, formatCurrency, shortDate } from '@/lib/format';
+import { formatCredits, formatCurrency, formatDollarCurrency, shortDate } from '@/lib/format';
 import { jsonRequest } from '@/lib/http';
 import {
     exportMethod,
@@ -361,6 +361,20 @@ function endsLabel(row: AdminSubscriberRow): string {
 
             <Card>
                 <CardHeader>
+                    <CardTitle>Outcome</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p class="text-2xl font-semibold tabular-nums">
+                        {{ formatDollarCurrency(summary.period_outcome_cost) }}
+                    </p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        AI cost in the shown window
+                    </p>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
                     <CardTitle>Needs attention</CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -642,7 +656,7 @@ function endsLabel(row: AdminSubscriberRow): string {
                         <div>
                             <dt class="text-muted-foreground">Outcome</dt>
                             <dd class="tabular-nums">
-                                {{ money(row.outcome_cents) }}
+                                {{ formatDollarCurrency(row.outcome_cost) }}
                             </dd>
                         </div>
                         <div>
@@ -726,7 +740,7 @@ function endsLabel(row: AdminSubscriberRow): string {
                                 {{ money(row.net_cents) }}
                             </TableCell>
                             <TableCell class="text-right tabular-nums">
-                                {{ money(row.outcome_cents) }}
+                                {{ formatDollarCurrency(row.outcome_cost) }}
                             </TableCell>
                             <TableCell>
                                 {{ dateLabel(row.last_paid_at) }}

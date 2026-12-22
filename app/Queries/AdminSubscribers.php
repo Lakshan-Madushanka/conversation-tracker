@@ -308,7 +308,7 @@ final readonly class AdminSubscribers
             "({$outcome[0]}) as refund_cents,".
             "({$fees[0]}) as fee_cents,".
             "(({$gross[0]}) - ({$outcome[0]})) as net_cents,".
-            "({$aiCost[0]}) as outcome_cents,".
+            "({$aiCost[0]}) as outcome_cost,".
             "(select max(ft.occurred_at) from financial_transactions ft where ft.user_id = users.id and ft.type in ({$this->placeholders(self::INCOME_TYPES)}){$this->rangeSql($from, $to)}) as last_paid_at,".
             "(select ft.amount_cents from financial_transactions ft where ft.user_id = users.id and ft.type in ({$this->placeholders(self::INCOME_TYPES)}){$this->rangeSql($from, $to)} order by ft.occurred_at desc, ft.id desc limit 1) as last_paid_cents,".
             '(select coalesce(sum(cg.credits_remaining), 0) from credit_grants cg where cg.user_id = users.id and cg.expires_at > ?) as credit_balance,'.
@@ -358,8 +358,8 @@ final readonly class AdminSubscribers
                 ->orderBy('users.id'),
             SubscriberSort::IncomeHigh => $query->orderByDesc('net_cents')->orderByDesc('users.id'),
             SubscriberSort::IncomeLow => $query->orderBy('net_cents')->orderBy('users.id'),
-            SubscriberSort::OutcomeHigh => $query->orderByDesc('outcome_cents')->orderByDesc('users.id'),
-            SubscriberSort::OutcomeLow => $query->orderBy('outcome_cents')->orderBy('users.id'),
+            SubscriberSort::OutcomeHigh => $query->orderByDesc('outcome_cost')->orderByDesc('users.id'),
+            SubscriberSort::OutcomeLow => $query->orderBy('outcome_cost')->orderBy('users.id'),
             SubscriberSort::EndingSoon => $query
                 ->orderByRaw('coalesce(sub_ends_at, period_end_at) is null')
                 ->orderByRaw('coalesce(sub_ends_at, period_end_at)')
@@ -404,9 +404,9 @@ final readonly class AdminSubscribers
     }
 
     /**
-     * The AI cost a subscriber caused in the chosen window, in whole cents.
-     * The stored charges keep decimal precision; this rounds once at the
-     * boundary so the figure matches the rest of the money reporting.
+     * The AI cost a subscriber caused in the chosen window, as a dollar
+     * decimal string. The stored charges keep full precision; no rounding
+     * is applied here.
      *
      * @return FilterFragment
      */
@@ -426,7 +426,7 @@ final readonly class AdminSubscribers
         }
 
         return [
-            "select coalesce(round(sum(u.ai_charge) * 100), 0) from `usage` u where u.user_id = users.id{$range}",
+            "select coalesce(sum(u.ai_charge), 0) from `usage` u where u.user_id = users.id{$range}",
             $bindings,
         ];
     }

@@ -209,7 +209,7 @@ it('computes gross, refunds, fees, net income and outcome from the ledger and us
         ->and($row['refund_cents'])->toBe(400)
         ->and($row['fee_cents'])->toBe(44)
         ->and($row['net_cents'])->toBe(1300)
-        ->and($row['outcome_cents'])->toBe(125)
+        ->and((float) $row['outcome_cost'])->toBe(1.25)
         ->and($row['last_paid_cents'])->toBe(500)
         ->and($response->json('props.summary.period_income_cents'))->toBe(1700)
         ->and($response->json('props.summary.period_net_cents'))->toBe(1300);
@@ -427,13 +427,13 @@ it('sorts subscribers by outcome cost', function (): void {
     $low = directorySubscriber(['email' => 'low-cost@example.test']);
     $high = directorySubscriber(['email' => 'high-cost@example.test']);
 
-    \App\Models\Usage::factory()->for($low)->create(['ai_charge' => '0.10000000', 'created_at' => now()]);
-    \App\Models\Usage::factory()->for($high)->create(['ai_charge' => '9.50000000', 'created_at' => now()]);
+    Usage::factory()->for($low)->create(['ai_charge' => '0.10000000', 'created_at' => now()]);
+    Usage::factory()->for($high)->create(['ai_charge' => '9.50000000', 'created_at' => now()]);
 
     $highFirst = collect(openDirectory(['status' => 'all', 'sort' => 'outcome_high'])->json('props.subscribers.data'));
     $emails = $highFirst->pluck('email')->all();
 
-    expect($highFirst->firstWhere('email', 'high-cost@example.test')['outcome_cents'])->toBe(950)
+    expect((float) $highFirst->firstWhere('email', 'high-cost@example.test')['outcome_cost'])->toBe(9.5)
         ->and(array_search('high-cost@example.test', $emails, true))->toBeLessThan(array_search('low-cost@example.test', $emails, true));
 
     $lowFirst = collect(openDirectory(['status' => 'all', 'sort' => 'outcome_low'])->json('props.subscribers.data'))->pluck('email')->all();

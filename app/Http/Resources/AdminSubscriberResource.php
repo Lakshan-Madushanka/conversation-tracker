@@ -67,7 +67,7 @@ final class AdminSubscriberResource extends JsonResource
             'refund_cents' => (int) $user->getAttribute('refund_cents'),
             'fee_cents' => (int) $user->getAttribute('fee_cents'),
             'net_cents' => (int) $user->getAttribute('net_cents'),
-            'outcome_cents' => (int) $user->getAttribute('outcome_cents'),
+            'outcome_cost' => (string) ($user->getAttribute('outcome_cost') ?? '0'),
             'last_paid_at' => $lastPaid?->toIso8601String(),
             'last_paid_cents' => $lastPaidCents === null ? null : (int) $lastPaidCents,
             'credit_balance' => bccomp($balance, '0', 8) > 0 ? $balance : '0',

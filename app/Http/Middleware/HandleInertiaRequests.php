@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $hasPremiumAccess = $user?->hasPremiumAccess() ?? false;
 
         return [
             ...parent::share($request),
@@ -55,7 +56,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
-            'credit_balance' => $user === null
+            'credit_balance' => $user === null || ! $hasPremiumAccess
                 ? null
                 : fn (): string => $this->creditBalance->displayed($user),
             // Only the public site key is shared; the secret never leaves the
@@ -93,7 +94,7 @@ class HandleInertiaRequests extends Middleware
             // catalogue stays reachable. A guest never sees either query.
             'premium' => [
                 'offered' => $user === null ? true : $this->plans->offered(),
-                'active' => $user?->hasPremiumAccess() ?? false,
+                'active' => $hasPremiumAccess,
             ],
             // The retry window a 429 flashed before sending the learner back
             // to the screen they were using. Null outside a throttled answer.

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\Admin\ApplyAiFeatureDefaults;
 use App\Actions\Admin\ChangeAiModelStatus;
 use App\Actions\Admin\InsertAiModelRate;
+use App\Actions\Admin\TestAiModelConnection;
 use App\Actions\Admin\UpdateFeatureAiSetting;
 use App\Enums\AiFeature;
 use App\Enums\AiProvider;
@@ -15,6 +16,7 @@ use App\Http\Requests\Admin\ApplyAiFeatureDefaultsRequest;
 use App\Http\Requests\Admin\ChangeAiModelStatusRequest;
 use App\Http\Requests\Admin\InsertAiModelRateRequest;
 use App\Http\Requests\Admin\StoreAiModelRequest;
+use App\Http\Requests\Admin\TestAiModelRequest;
 use App\Http\Requests\Admin\UpdateFeatureAiSettingRequest;
 use App\Http\Resources\AiModelResource;
 use App\Models\AiModel;
@@ -195,10 +197,32 @@ final class AdminAiSettingsController extends Controller
         return response()->json(['models' => $models]);
     }
 
+    public function testModel(
+        TestAiModelRequest $request,
+        TestAiModelConnection $testConnection,
+    ): JsonResponse {
+        $result = $testConnection->handle(
+            provider: $request->string('provider')->toString(),
+            model: $request->string('model')->trim()->toString(),
+        );
+
+        if (! $result['ok']) {
+            return response()->json([
+                ...$result,
+                'errors' => [
+                    'model' => [$result['message']],
+                ],
+            ], 422);
+        }
+
+        return response()->json($result);
+    }
+
     public function storeModel(
         StoreAiModelRequest $request,
         InsertAiModelRate $insertAiModelRate,
         AiProviderModels $providerModels,
+        TestAiModelConnection $testConnection,
     ): RedirectResponse {
         $provider = $request->string('provider')->toString();
         $model = $request->string('model')->trim()->toString();
@@ -220,6 +244,14 @@ final class AdminAiSettingsController extends Controller
         if ($catalogModel['input_rate'] === null || $catalogModel['output_rate'] === null) {
             return back()->withErrors([
                 'model' => 'This model does not have published input and output rates.',
+            ]);
+        }
+
+        $testResult = $testConnection->handle($provider, $model);
+
+        if (! $testResult['ok']) {
+            return back()->withErrors([
+                'model' => $testResult['message'],
             ]);
         }
 

@@ -37,10 +37,8 @@ watch(keys, (orderedKeys) => {
 });
 
 watch(
-    () => props.modelValue,
-    (items) => {
-        const next = items.map(props.itemKey);
-
+    () => props.modelValue.map(props.itemKey),
+    (next) => {
         if (next.join('\u0000') !== keys.value.join('\u0000')) {
             keys.value = next;
         }

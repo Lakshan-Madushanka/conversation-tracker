@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { Head, useForm, useHttp, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Head, router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
 import { toast } from 'vue-sonner';
@@ -51,7 +51,10 @@ import {
     applyDefault as applyFeatureDefaults,
     update as updateFeatureSetting,
 } from '@/routes/admin/aiSettings/features';
-import { store as storeModel } from '@/routes/admin/aiSettings/models';
+import {
+    store as storeModel,
+    test as testModel,
+} from '@/routes/admin/aiSettings/models';
 import { index as providerModelsIndex } from '@/routes/admin/aiSettings/providers/models';
 import { store as storeModelRate } from '@/routes/admin/aiSettings/models/rates';
 import { update as updateModelStatus } from '@/routes/admin/aiSettings/models/status';
@@ -118,6 +121,11 @@ interface ProviderModelsResponse {
     models: ProviderModel[];
 }
 
+interface ModelTestResponse {
+    ok: boolean;
+    message: string;
+}
+
 /** An avatar style the installation can default new learners to. */
 interface AvatarOption {
     value: string;
@@ -167,12 +175,83 @@ const featureForms = props.features.map((feature) => ({
             feature.topic_count !== null ? String(feature.topic_count) : '',
     }),
 }));
+
+interface FeatureFormSnapshot {
+    provider: string;
+    model: string;
+    max_tokens: string;
+    temperature: string;
+    topic_count: string;
+}
+
+function snapshotFeature(
+    entry: (typeof featureForms)[number],
+): FeatureFormSnapshot {
+    return {
+        provider: entry.form.provider,
+        model: entry.form.model,
+        max_tokens: String(entry.form.max_tokens),
+        temperature: String(entry.form.temperature),
+        topic_count: String(entry.form.topic_count),
+    };
+}
+
+const savedFeatures = ref<Record<string, FeatureFormSnapshot>>(
+    Object.fromEntries(
+        featureForms.map((entry) => [entry.feature, snapshotFeature(entry)]),
+    ),
+);
 const configuredFeatures = ref(
     new Set(
         props.features
             .filter((feature) => feature.setting !== null)
             .map((feature) => feature.feature),
     ),
+);
+
+watch(
+    () => props.features,
+    (features) => {
+        configuredFeatures.value = new Set(
+            features
+                .filter((feature) => feature.setting !== null)
+                .map((feature) => feature.feature),
+        );
+    },
+    { deep: true },
+);
+
+watch(
+    () => props.selectable,
+    () => {
+        const first = props.selectable[0];
+
+        if (!first) {
+            return;
+        }
+
+        const available = new Set(
+            props.selectable.map(
+                (option) => `${option.provider}:${option.model}`,
+            ),
+        );
+
+        for (const entry of featureForms) {
+            if (available.has(`${entry.form.provider}:${entry.form.model}`)) {
+                continue;
+            }
+
+            entry.form.provider = first.provider;
+            entry.form.model = first.model;
+
+            const saved = savedFeatures.value[entry.feature];
+            if (saved) {
+                saved.provider = first.provider;
+                saved.model = first.model;
+            }
+        }
+    },
+    { deep: true, immediate: true },
 );
 
 function saveFeature(entry: (typeof featureForms)[number]): void {
@@ -183,7 +262,11 @@ function saveFeature(entry: (typeof featureForms)[number]): void {
     }));
     entry.form.put(updateFeatureSetting.url({ feature: entry.feature }), {
         preserveScroll: true,
-        onSuccess: () => entry.form.clearErrors(),
+        onSuccess: () => {
+            entry.form.clearErrors();
+            savedFeatures.value[entry.feature] = snapshotFeature(entry);
+            toast.success(`The ${entry.label} model is saved.`);
+        },
     });
 }
 
@@ -234,12 +317,22 @@ function applyFeatureDefaultsToAll(): void {
                 feature.form.provider = entry.form.provider;
                 feature.form.model = entry.form.model;
                 feature.form.max_tokens = entry.form.max_tokens;
+
+                const saved = savedFeatures.value[feature.feature];
+                if (saved) {
+                    saved.provider = entry.form.provider;
+                    saved.model = entry.form.model;
+                    saved.max_tokens = String(entry.form.max_tokens);
+                }
             }
 
             configuredFeatures.value = new Set(
                 featureForms.map((feature) => feature.feature),
             );
             applyDefaultsConfirmOpen.value = false;
+            toast.success(
+                'The selected model and token limit are applied to every AI feature.',
+            );
         },
     });
 }
@@ -257,6 +350,43 @@ const providerModelsRequest = useHttp<
     { provider: string },
     ProviderModelsResponse
 >({ provider: '' });
+const modelTestRequest = useHttp<
+    { provider: string; model: string },
+    ModelTestResponse
+>({ provider: '', model: '' });
+const modelTestStatus = ref<'passed' | 'failed' | null>(null);
+const modelTestMessage = ref<string | null>(null);
+const testedModelKey = ref<string | null>(null);
+const currentModelKey = computed(() =>
+    selectedProviderModel.value
+        ? `${addModelForm.provider}:${selectedProviderModel.value.id}`
+        : null,
+);
+const canTestSelectedModel = computed(
+    () =>
+        selectedProviderModel.value !== null &&
+        selectedProviderModel.value.input_rate !== null &&
+        selectedProviderModel.value.output_rate !== null,
+);
+const isSelectedModelTested = computed(
+    () =>
+        currentModelKey.value !== null &&
+        testedModelKey.value === currentModelKey.value &&
+        modelTestStatus.value === 'passed',
+);
+const isSelectedModelTestFailed = computed(
+    () =>
+        currentModelKey.value !== null &&
+        testedModelKey.value === currentModelKey.value &&
+        modelTestStatus.value === 'failed',
+);
+
+function resetModelTest(): void {
+    modelTestRequest.cancel();
+    modelTestStatus.value = null;
+    modelTestMessage.value = null;
+    testedModelKey.value = null;
+}
 
 function loadProviderModels(): void {
     if (!addModelOpen.value) {
@@ -264,6 +394,7 @@ function loadProviderModels(): void {
     }
 
     providerModelsRequest.cancel();
+    resetModelTest();
     providerModelList.value = [];
     selectedProviderModel.value = null;
     addModelForm.model = '';
@@ -292,10 +423,112 @@ function loadProviderModels(): void {
 }
 
 function selectProviderModel(model: ProviderModel): void {
+    if (selectedProviderModel.value?.id !== model.id) {
+        resetModelTest();
+    }
+
     selectedProviderModel.value = model;
     addModelForm.model = model.id;
     addModelForm.clearErrors('model');
     modelPickerOpen.value = false;
+}
+
+function testErrorMessage(data: unknown): string {
+    let payload: unknown = data;
+
+    if (typeof data === 'string') {
+        try {
+            payload = JSON.parse(data);
+        } catch {
+            return 'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        }
+    }
+
+    if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'message' in payload &&
+        typeof payload.message === 'string' &&
+        payload.message.trim() !== ''
+    ) {
+        return payload.message;
+    }
+
+    return 'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+}
+
+function runModelTest(onPassed?: () => void): void {
+    if (!selectedProviderModel.value || !canTestSelectedModel.value) {
+        return;
+    }
+
+    const provider = addModelForm.provider;
+    const model = selectedProviderModel.value.id;
+    const key = `${provider}:${model}`;
+
+    modelTestRequest.cancel();
+    modelTestStatus.value = null;
+    modelTestMessage.value = null;
+    testedModelKey.value = null;
+    addModelForm.clearErrors('model');
+    modelTestRequest.provider = provider;
+    modelTestRequest.model = model;
+
+    void modelTestRequest.post(testModel.url(), {
+        onSuccess: (response) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            if (response.ok) {
+                testedModelKey.value = key;
+                modelTestStatus.value = 'passed';
+                modelTestMessage.value =
+                    response.message ||
+                    'Connection successful. The model responded.';
+                onPassed?.();
+
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                response.message ||
+                'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        },
+        onError: (errors) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                errors.model ||
+                errors.provider ||
+                'The model connection test failed. Check the provider API key, model ID, and network connectivity.';
+        },
+        onHttpException: (response) => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value = testErrorMessage(response.data);
+        },
+        onNetworkError: () => {
+            if (currentModelKey.value !== key) {
+                return;
+            }
+
+            testedModelKey.value = key;
+            modelTestStatus.value = 'failed';
+            modelTestMessage.value =
+                'The model connection test could not be reached. Try again.';
+        },
+    });
 }
 
 watch(addModelOpen, (open) => {
@@ -306,6 +539,7 @@ watch(addModelOpen, (open) => {
     }
 
     providerModelsRequest.cancel();
+    resetModelTest();
     providerModelList.value = [];
     selectedProviderModel.value = null;
     providerCatalogError.value = null;
@@ -321,10 +555,34 @@ watch(
 );
 
 function submitAddModel(): void {
+    if (!canTestSelectedModel.value) {
+        return;
+    }
+
+    if (!isSelectedModelTested.value) {
+        runModelTest(() => {
+            postAddModel();
+        });
+
+        return;
+    }
+
+    postAddModel();
+}
+
+function postAddModel(): void {
     addModelForm.post(storeModel.url(), {
         preserveScroll: true,
         onSuccess: () => {
             addModelOpen.value = false;
+            toast.success('The model and its first rate are saved.');
+        },
+        onError: () => {
+            if (addModelForm.errors.model) {
+                modelTestStatus.value = 'failed';
+                modelTestMessage.value = addModelForm.errors.model;
+                testedModelKey.value = currentModelKey.value;
+            }
         },
     });
 }
@@ -364,6 +622,9 @@ function submitRate(): void {
         preserveScroll: true,
         onSuccess: () => {
             rateDialogOpen.value = false;
+            toast.success(
+                'The new rate is saved. Older usage keeps the rate it was charged at.',
+            );
         },
     });
 }
@@ -374,6 +635,13 @@ function toggleStatus(pair: AiModelPair): void {
     statusForm.transform(() => ({ is_active: !pair.active }));
     statusForm.put(updateModelStatus.url({ model: pair.latest.id }), {
         preserveScroll: true,
+        onSuccess: () => {
+            toast.success(
+                pair.active
+                    ? 'The model is retired and can no longer be selected.'
+                    : 'The model is active again.',
+            );
+        },
         onError: (errors) => {
             toast.error(
                 errors.is_active ?? 'Could not change this model’s status.',
@@ -384,13 +652,131 @@ function toggleStatus(pair: AiModelPair): void {
 
 /** The style an account without its own pick is shown. */
 const avatarForm = useForm({ style: props.avatar.default });
+const savedAvatarStyle = ref(props.avatar.default);
 
 function saveAvatarDefault(): void {
+    const selectedStyle = props.avatar.options.find(
+        (option) => option.value === avatarForm.style,
+    );
+
     avatarForm.put(updateAvatarDefault.url(), {
         preserveScroll: true,
-        onSuccess: () => avatarForm.clearErrors(),
+        onSuccess: () => {
+            avatarForm.clearErrors();
+            savedAvatarStyle.value = avatarForm.style;
+            toast.success(
+                `New learners now start with the ${selectedStyle?.label ?? avatarForm.style} avatar.`,
+            );
+        },
     });
 }
+
+const hasUnsavedChanges = computed(() => {
+    if (avatarForm.style !== savedAvatarStyle.value) {
+        return true;
+    }
+
+    if (addModelOpen.value && addModelForm.model !== '') {
+        return true;
+    }
+
+    if (rateDialogOpen.value && rateForm.isDirty) {
+        return true;
+    }
+
+    return featureForms.some((entry) => {
+        const saved = savedFeatures.value[entry.feature];
+
+        if (!saved) {
+            return false;
+        }
+
+        return (
+            entry.form.provider !== saved.provider ||
+            entry.form.model !== saved.model ||
+            String(entry.form.max_tokens) !== saved.max_tokens ||
+            String(entry.form.temperature) !== saved.temperature ||
+            String(entry.form.topic_count) !== saved.topic_count
+        );
+    });
+});
+
+function confirmDiscardChanges(): boolean {
+    return window.confirm('You have unsaved changes. Leave this page?');
+}
+
+/** Warn before an in-app visit or a full page exit discards edits. */
+const stopWatchingNavigation = router.on('before', (event) => {
+    const visit = event.detail.visit;
+
+    if (
+        visit.method !== 'get' ||
+        visit.prefetch ||
+        visit.only.length > 0 ||
+        !hasUnsavedChanges.value
+    ) {
+        return;
+    }
+
+    if (!confirmDiscardChanges()) {
+        return false;
+    }
+});
+
+let currentHistoryEntry: { state: unknown; url: string } | null = null;
+
+function rememberHistoryEntry(): void {
+    currentHistoryEntry = {
+        state: window.history.state,
+        url: window.location.href,
+    };
+}
+
+/**
+ * Inertia restores back/forward visits from cached history, so its `before`
+ * event never fires. Warn in the capture phase and put the URL back when the
+ * user declines.
+ */
+function guardPopstate(event: PopStateEvent): void {
+    if (!hasUnsavedChanges.value || confirmDiscardChanges()) {
+        rememberHistoryEntry();
+        return;
+    }
+
+    event.stopImmediatePropagation();
+
+    if (currentHistoryEntry !== null) {
+        window.history.pushState(
+            currentHistoryEntry.state,
+            '',
+            currentHistoryEntry.url,
+        );
+    }
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!hasUnsavedChanges.value) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+}
+
+onMounted(() => {
+    rememberHistoryEntry();
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    window.addEventListener('popstate', guardPopstate, true);
+});
+
+const stopWatchingHistory = router.on('success', rememberHistoryEntry);
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    window.removeEventListener('popstate', guardPopstate, true);
+    stopWatchingNavigation();
+    stopWatchingHistory();
+});
 </script>
 
 <template>
@@ -639,14 +1025,6 @@ function saveAvatarDefault(): void {
                             </TableCell>
                             <TableCell class="text-right">
                                 <div class="flex justify-end gap-2">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        @click="openRateDialog(pair)"
-                                    >
-                                        New rate
-                                    </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -902,6 +1280,19 @@ function saveAvatarDefault(): void {
                         This model does not have published input and output
                         rates, so it cannot be added.
                     </p>
+                    <p
+                        v-if="modelTestMessage"
+                        :role="
+                            modelTestStatus === 'failed' ? 'alert' : 'status'
+                        "
+                        :class="
+                            modelTestStatus === 'failed'
+                                ? 'text-sm text-destructive'
+                                : 'text-sm text-emerald-700 dark:text-emerald-400'
+                        "
+                    >
+                        {{ modelTestMessage }}
+                    </p>
                 </div>
 
                 <DialogFooter>
@@ -910,15 +1301,37 @@ function saveAvatarDefault(): void {
                     </DialogClose>
                     <Button
                         type="button"
+                        variant="outline"
                         :disabled="
+                            modelTestRequest.processing ||
                             addModelForm.processing ||
-                            !selectedProviderModel ||
-                            selectedProviderModel.input_rate === null ||
-                            selectedProviderModel.output_rate === null
+                            !canTestSelectedModel
+                        "
+                        @click="runModelTest()"
+                    >
+                        {{
+                            modelTestRequest.processing
+                                ? 'Testing…'
+                                : 'Test connection'
+                        }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :disabled="
+                            modelTestRequest.processing ||
+                            addModelForm.processing ||
+                            !canTestSelectedModel ||
+                            isSelectedModelTestFailed
                         "
                         @click="submitAddModel"
                     >
-                        Add model
+                        {{
+                            modelTestRequest.processing
+                                ? 'Testing…'
+                                : addModelForm.processing
+                                  ? 'Adding…'
+                                  : 'Add model'
+                        }}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowDownIcon,
@@ -12,6 +12,8 @@ import {
     Trash2Icon,
     TriangleAlertIcon,
 } from '@lucide/vue';
+import { toast } from 'vue-sonner';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -74,6 +76,13 @@ const pageError = computed(
     () => pageErrors.value.stripe ?? pageErrors.value.plan ?? '',
 );
 
+/** Announce the server's success note after an action changes the catalogue. */
+function notifySuccess(): void {
+    if (flash.value.success) {
+        toast.success(flash.value.success);
+    }
+}
+
 /**
  * One editable list line. The id survives body edits so the drag list can
  * still identify its row while the admin is typing.
@@ -81,6 +90,14 @@ const pageError = computed(
 interface FeatureRow {
     id: string;
     body: string;
+}
+
+/** Which feature list a pending removal belongs to. */
+type RemovalList = 'shared' | 'plan';
+
+interface FeatureRemoval {
+    list: RemovalList;
+    row: FeatureRow;
 }
 
 let rowSequence = 0;
@@ -125,6 +142,7 @@ function saveBenefits(): void {
         preserveScroll: true,
         onSuccess: () => {
             benefitRows.value = benefitsForm.features.map(newRow);
+            notifySuccess();
         },
     });
 }
@@ -142,6 +160,7 @@ interface PlanFormShape {
 }
 
 const planDialogOpen = ref(false);
+const planDialogSnapshot = ref<string | null>(null);
 const editingPlan = ref<AdminPlanRow | null>(null);
 const planFeatureRows = ref<FeatureRow[]>([]);
 const newPlanFeature = ref('');
@@ -156,12 +175,38 @@ const planForm = useForm<PlanFormShape>({
     features: [],
 });
 
+function resetPlanForm(): void {
+    planForm.name = '';
+    planForm.label = '';
+    planForm.price = '';
+    planForm.credits = '';
+    planForm.credit_value = '';
+    planForm.description = '';
+    planForm.features = [];
+    planForm.defaults();
+    planForm.clearErrors();
+}
+
+function currentPlanSnapshot(): string {
+    return JSON.stringify({
+        name: planForm.name,
+        label: planForm.label,
+        price: planForm.price,
+        credits: planForm.credits,
+        creditValue: planForm.credit_value,
+        description: planForm.description,
+        features: planFeatureRows.value
+            .map((row) => row.body.trim())
+            .filter((body) => body !== ''),
+    });
+}
+
 function openCreatePlan(): void {
     editingPlan.value = null;
-    planForm.reset();
-    planForm.clearErrors();
+    resetPlanForm();
     planFeatureRows.value = [];
     newPlanFeature.value = '';
+    planDialogSnapshot.value = currentPlanSnapshot();
     planDialogOpen.value = true;
 }
 
@@ -175,8 +220,10 @@ function openEditPlan(plan: AdminPlanRow): void {
     planForm.credit_value = plan.credit_value;
     planForm.description = plan.description ?? '';
     planForm.features = [];
+    planForm.defaults();
     planFeatureRows.value = plan.features.map(newRow);
     newPlanFeature.value = '';
+    planDialogSnapshot.value = currentPlanSnapshot();
     planDialogOpen.value = true;
 }
 
@@ -205,6 +252,11 @@ function submitPlan(): void {
             onSuccess: () => {
                 if (Object.keys(planForm.errors).length === 0) {
                     planDialogOpen.value = false;
+                    planDialogSnapshot.value = null;
+                    resetPlanForm();
+                    planFeatureRows.value = [];
+                    newPlanFeature.value = '';
+                    notifySuccess();
                 }
             },
         },
@@ -216,6 +268,71 @@ function submitPlan(): void {
 const deletingPlan = ref<AdminPlanRow | null>(null);
 const switchingPlanId = ref<number | null>(null);
 const syncingPlanId = ref<number | null>(null);
+const featureRemovalOpen = ref(false);
+const featureRemovalTarget = ref<FeatureRemoval | null>(null);
+
+const featureRemovalTitle = computed(() =>
+    featureRemovalTarget.value?.list === 'shared'
+        ? 'Remove this shared benefit?'
+        : 'Remove this plan feature?',
+);
+
+const featureRemovalDescription = computed(() => {
+    const pending = featureRemovalTarget.value;
+
+    if (pending === null) {
+        return '';
+    }
+
+    const body = pending.row.body.trim();
+    const label = body === '' ? 'This feature' : `“${body}”`;
+    const saved =
+        pending.list === 'shared'
+            ? 'when you save the shared benefits.'
+            : 'when you save the plan.';
+
+    return `${label} will be removed ${saved}`;
+});
+
+const featureRemovalConfirmLabel = computed(() =>
+    featureRemovalTarget.value?.list === 'shared'
+        ? 'Remove benefit'
+        : 'Remove feature',
+);
+
+const featureRemovalCancelLabel = computed(() =>
+    featureRemovalTarget.value?.list === 'shared'
+        ? 'Keep benefit'
+        : 'Keep feature',
+);
+
+function requestFeatureRemoval(list: RemovalList, row: FeatureRow): void {
+    featureRemovalTarget.value = { list, row };
+    featureRemovalOpen.value = true;
+}
+
+function cancelFeatureRemoval(): void {
+    featureRemovalTarget.value = null;
+    featureRemovalOpen.value = false;
+}
+
+function confirmFeatureRemoval(): void {
+    const pending = featureRemovalTarget.value;
+
+    if (pending === null) {
+        return;
+    }
+
+    const rows =
+        pending.list === 'shared' ? benefitRows.value : planFeatureRows.value;
+    const index = rows.findIndex((row) => row.id === pending.row.id);
+
+    if (index !== -1) {
+        rows.splice(index, 1);
+    }
+
+    cancelFeatureRemoval();
+}
 
 const pendingMovesLabel = (plan: AdminPlanRow): string =>
     `${plan.pending_price_moves} ${
@@ -245,6 +362,7 @@ function retryPriceSync(plan: AdminPlanRow): void {
         {},
         {
             preserveScroll: true,
+            onSuccess: notifySuccess,
             onFinish: () => {
                 syncingPlanId.value = null;
             },
@@ -259,6 +377,7 @@ function flipActive(plan: AdminPlanRow, active: boolean): void {
         { is_active: active },
         {
             preserveScroll: true,
+            onSuccess: notifySuccess,
             onFinish: () => {
                 switchingPlanId.value = null;
             },
@@ -274,8 +393,137 @@ function confirmDelete(): void {
     }
 
     deletingPlan.value = null;
-    router.delete(deletePlan.url(plan.id), { preserveScroll: true });
+    router.delete(deletePlan.url(plan.id), {
+        preserveScroll: true,
+        onSuccess: notifySuccess,
+    });
 }
+
+const hasUnsavedPlanChanges = computed(() => {
+    if (!planDialogOpen.value || planDialogSnapshot.value === null) {
+        return false;
+    }
+
+    return (
+        newPlanFeature.value.trim() !== '' ||
+        currentPlanSnapshot() !== planDialogSnapshot.value
+    );
+});
+
+const hasUnsavedChanges = computed(() => {
+    if (newBenefit.value.trim() !== '') {
+        return true;
+    }
+
+    const benefits = benefitRows.value.map((row) => row.body.trim());
+    if (benefits.join('\u0000') !== props.commonFeatures.join('\u0000')) {
+        return true;
+    }
+
+    return hasUnsavedPlanChanges.value;
+});
+
+const discardPlanChangesOpen = ref(false);
+
+/** Ask before discarding edits made in the plan dialog. */
+function handlePlanDialogChange(open: boolean): void {
+    if (!open && planDialogOpen.value && hasUnsavedPlanChanges.value) {
+        discardPlanChangesOpen.value = true;
+        return;
+    }
+
+    planDialogOpen.value = open;
+}
+
+function cancelDiscardPlanChanges(): void {
+    discardPlanChangesOpen.value = false;
+}
+
+function confirmDiscardPlanChanges(): void {
+    discardPlanChangesOpen.value = false;
+    planDialogOpen.value = false;
+    planDialogSnapshot.value = null;
+    resetPlanForm();
+    planFeatureRows.value = [];
+    newPlanFeature.value = '';
+}
+
+function confirmDiscardChanges(): boolean {
+    return window.confirm('You have unsaved changes. Leave this page?');
+}
+
+/** Warn before an in-app visit or a full page exit discards edits. */
+const stopWatchingNavigation = router.on('before', (event) => {
+    const visit = event.detail.visit;
+
+    if (
+        visit.method !== 'get' ||
+        visit.prefetch ||
+        visit.only.length > 0 ||
+        !hasUnsavedChanges.value
+    ) {
+        return;
+    }
+
+    if (!confirmDiscardChanges()) {
+        return false;
+    }
+});
+
+let currentHistoryEntry: { state: unknown; url: string } | null = null;
+
+function rememberHistoryEntry(): void {
+    currentHistoryEntry = {
+        state: window.history.state,
+        url: window.location.href,
+    };
+}
+
+/**
+ * Inertia restores back/forward visits from cached history, so its `before`
+ * event never fires. Warn in the capture phase and put the URL back when the
+ * user declines.
+ */
+function guardPopstate(event: PopStateEvent): void {
+    if (!hasUnsavedChanges.value || confirmDiscardChanges()) {
+        rememberHistoryEntry();
+        return;
+    }
+
+    event.stopImmediatePropagation();
+
+    if (currentHistoryEntry !== null) {
+        window.history.pushState(
+            currentHistoryEntry.state,
+            '',
+            currentHistoryEntry.url,
+        );
+    }
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!hasUnsavedChanges.value) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+}
+
+onMounted(() => {
+    rememberHistoryEntry();
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    window.addEventListener('popstate', guardPopstate, true);
+});
+
+const stopWatchingHistory = router.on('success', rememberHistoryEntry);
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    window.removeEventListener('popstate', guardPopstate, true);
+    stopWatchingNavigation();
+    stopWatchingHistory();
+});
 </script>
 
 <template>
@@ -297,14 +545,6 @@ function confirmDelete(): void {
                 </Button>
             </template>
         </PageHeader>
-
-        <p
-            v-if="flash.success"
-            role="status"
-            class="rounded-lg bg-muted px-3 py-2 text-sm break-words"
-        >
-            {{ flash.success }}
-        </p>
 
         <Alert v-if="!offered" class="border-primary/30">
             <TriangleAlertIcon aria-hidden="true" />
@@ -503,7 +743,7 @@ function confirmDelete(): void {
                     </CardDescription>
                 </CardHeader>
                 <CardContent class="space-y-2">
-                    <form class="flex gap-2" @submit.prevent="addBenefit">
+                    <div class="flex gap-2">
                         <Label for="new-benefit" class="sr-only">
                             New benefit
                         </Label>
@@ -512,12 +752,17 @@ function confirmDelete(): void {
                             v-model="newBenefit"
                             placeholder="Add a benefit…"
                             maxlength="200"
+                            @keydown.enter.prevent="addBenefit"
                         />
-                        <Button type="submit" variant="outline">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="addBenefit"
+                        >
                             <PlusIcon aria-hidden="true" />
                             Add
                         </Button>
-                    </form>
+                    </div>
 
                     <Reorder
                         v-model="benefitRows"
@@ -578,9 +823,9 @@ function confirmDelete(): void {
                                         size="icon"
                                         :aria-label="'Remove benefit'"
                                         @click="
-                                            benefitRows.splice(
-                                                benefitRows.indexOf(item),
-                                                1,
+                                            requestFeatureRemoval(
+                                                'shared',
+                                                item,
                                             )
                                         "
                                     >
@@ -610,7 +855,7 @@ function confirmDelete(): void {
         </section>
 
         <!-- Create / edit dialog -->
-        <Dialog v-model:open="planDialogOpen">
+        <Dialog :open="planDialogOpen" @update:open="handlePlanDialogChange">
             <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>
@@ -762,10 +1007,7 @@ function confirmDelete(): void {
 
                     <div class="space-y-2">
                         <Label>Features, in order</Label>
-                        <form
-                            class="flex gap-2"
-                            @submit.prevent="addPlanFeature"
-                        >
+                        <div class="flex gap-2">
                             <Label for="new-plan-feature" class="sr-only">
                                 New feature
                             </Label>
@@ -774,12 +1016,17 @@ function confirmDelete(): void {
                                 v-model="newPlanFeature"
                                 maxlength="200"
                                 placeholder="500 practice credits each month"
+                                @keydown.enter.prevent="addPlanFeature"
                             />
-                            <Button type="submit" variant="outline">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                @click="addPlanFeature"
+                            >
                                 <PlusIcon aria-hidden="true" />
                                 Add
                             </Button>
-                        </form>
+                        </div>
 
                         <Reorder
                             v-model="planFeatureRows"
@@ -848,11 +1095,9 @@ function confirmDelete(): void {
                                             size="icon"
                                             aria-label="Remove feature"
                                             @click="
-                                                planFeatureRows.splice(
-                                                    planFeatureRows.indexOf(
-                                                        item,
-                                                    ),
-                                                    1,
+                                                requestFeatureRemoval(
+                                                    'plan',
+                                                    item,
                                                 )
                                             "
                                         >
@@ -888,6 +1133,40 @@ function confirmDelete(): void {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <!-- Discard plan edits confirmation -->
+        <ConfirmDialog
+            :open="discardPlanChangesOpen"
+            title="Discard unsaved changes?"
+            description="Your edits to this plan will be lost."
+            confirm-label="Discard changes"
+            cancel-label="Keep editing"
+            variant="warning"
+            @update:open="
+                (open: boolean) => {
+                    discardPlanChangesOpen = open;
+                }
+            "
+            @cancel="cancelDiscardPlanChanges"
+            @confirm="confirmDiscardPlanChanges"
+        />
+
+        <!-- Feature removal confirmation -->
+        <ConfirmDialog
+            :open="featureRemovalOpen"
+            :title="featureRemovalTitle"
+            :description="featureRemovalDescription"
+            :confirm-label="featureRemovalConfirmLabel"
+            :cancel-label="featureRemovalCancelLabel"
+            variant="warning"
+            @update:open="
+                (open: boolean) => {
+                    featureRemovalOpen = open;
+                }
+            "
+            @cancel="cancelFeatureRemoval"
+            @confirm="confirmFeatureRemoval"
+        />
 
         <!-- Delete confirmation -->
         <AlertDialog

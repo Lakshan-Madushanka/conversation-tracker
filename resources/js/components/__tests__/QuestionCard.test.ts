@@ -5,6 +5,7 @@ import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
+import RichTextEditor from '@/components/RichTextEditor.vue';
 import { emptyFeedbackValues, feedbackBoxes } from '@/lib/feedback';
 import { setRecorder, type RecordingHandlers } from '@/lib/recording';
 import { setSpeech, type SpeechRequest } from '@/lib/speech';
@@ -501,6 +502,25 @@ describe('the marking the AI wrote', () => {
                 .findAllComponents(FeedbackBox)
                 .every((box) => box.props('locked') === true),
         ).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('locks the AI question and overall feedback, but keeps the answer editable', () => {
+        const wrapper = mountCard(emptyFeedbackValues(), {
+            ai: premium,
+            aiLocked: true,
+            lockTarget,
+        });
+
+        const editor = (label: string) =>
+            wrapper
+                .findAllComponents(RichTextEditor)
+                .find((candidate) => candidate.props('label') === label);
+
+        expect(editor("Tutor's question")?.props('locked')).toBe(true);
+        expect(editor('Overall feedback')?.props('locked')).toBe(true);
+        expect(editor('My answer')?.props('locked')).toBe(false);
 
         wrapper.unmount();
     });

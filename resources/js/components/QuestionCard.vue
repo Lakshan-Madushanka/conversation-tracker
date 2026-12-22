@@ -1,11 +1,12 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Trash2Icon } from '@lucide/vue';
+import { LoaderCircleIcon, SparklesIcon, Trash2Icon } from '@lucide/vue';
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
+import UnlockQuestionButton from '@/components/UnlockQuestionButton.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AttentionFocus } from '@/lib/attention';
@@ -43,10 +44,19 @@ const props = withDefaults(
         topic?: string;
         /** The turns before this one, sent as the context the marking reads. */
         turns?: AiTurnContext[];
-        /** Whether the boxes hold words the AI wrote, and so stay locked. */
+        /** Whether the question and feedback hold words the AI wrote, and so stay locked. */
         aiLocked?: boolean;
         /** Saves the card and reports where it lives, for the lock the panel asks for. */
         lockTarget?: () => Promise<AiLockTarget>;
+        /** Whether the answer is waiting for feedback to be generated for it. */
+        generateFeedbackVisible?: boolean;
+        /** Whether a generation call cannot be started right now. */
+        generateFeedbackDisabled?: boolean;
+        /** Whether this card is waiting for its feedback to come back. */
+        generatingFeedback?: boolean;
+        /** What went wrong generating feedback, if anything. */
+        feedbackGenerateError?: string;
+        feedbackGeneratePlansUrl?: string | null;
     }>(),
     {
         ai: undefined,
@@ -55,6 +65,11 @@ const props = withDefaults(
         aiLocked: false,
         lockTarget: () =>
             Promise.resolve({ sessionId: null, questionId: undefined }),
+        generateFeedbackVisible: false,
+        generateFeedbackDisabled: false,
+        generatingFeedback: false,
+        feedbackGenerateError: '',
+        feedbackGeneratePlansUrl: null,
     },
 );
 
@@ -65,6 +80,7 @@ const emit = defineEmits<{
     (event: 'update:feedback', type: FeedbackType, value: FeedbackValue): void;
     (event: 'autofilled', values: FeedbackValues): void;
     (event: 'aiLock', locked: boolean): void;
+    (event: 'generateFeedback'): void;
     (event: 'remove'): void;
 }>();
 
@@ -141,15 +157,24 @@ function applyLiveTranscript(words: string): void {
                     >Question {{ props.number }}</CardTitle
                 >
 
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    :aria-label="`Remove question ${props.number}`"
-                    @click="emit('remove')"
-                >
-                    <Trash2Icon aria-hidden="true" />
-                </Button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <UnlockQuestionButton
+                        v-if="props.aiLocked || props.ai !== undefined"
+                        :locked="props.aiLocked"
+                        :lock-target="props.lockTarget"
+                        @lock="emit('aiLock', $event)"
+                    />
+
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        :aria-label="`Remove question ${props.number}`"
+                        @click="emit('remove')"
+                    >
+                        <Trash2Icon aria-hidden="true" />
+                    </Button>
+                </div>
             </div>
         </CardHeader>
 
@@ -173,6 +198,7 @@ function applyLiveTranscript(words: string): void {
                     :model-value="props.questionHtml"
                     label="Tutor's question"
                     placeholder="Paste the tutor's question here…"
+                    :locked="props.aiLocked"
                     @update:model-value="emit('update:questionHtml', $event)"
                 />
                 <p
@@ -193,10 +219,12 @@ function applyLiveTranscript(words: string): void {
                         My answer
                     </label>
 
-                    <SpeechPlayButton
-                        label="Read my answer aloud"
-                        :target="answerTarget"
-                    />
+                    <div class="flex flex-wrap items-center gap-2">
+                        <SpeechPlayButton
+                            label="Read my answer aloud"
+                            :target="answerTarget"
+                        />
+                    </div>
                 </div>
                 <RichTextEditor
                     :id="`answer-${props.uid}`"
@@ -212,13 +240,55 @@ function applyLiveTranscript(words: string): void {
                 >
                     {{ props.answerError }}
                 </p>
-                <AnswerRecorder
-                    :label="`Record an answer to question ${props.number}`"
-                    :storage-key="`answer-recorder-${props.uid}`"
-                    :can-transcribe="props.canTranscribe"
-                    @transcript="addSpokenWords"
-                    @transcript-live="applyLiveTranscript"
-                />
+                <p
+                    v-if="props.feedbackGenerateError !== ''"
+                    role="alert"
+                    class="text-xs font-medium text-destructive"
+                >
+                    {{ props.feedbackGenerateError }}
+                    <a
+                        v-if="props.feedbackGeneratePlansUrl !== null"
+                        :href="props.feedbackGeneratePlansUrl"
+                        class="font-medium underline underline-offset-2"
+                        >See plans</a
+                    >
+                </p>
+
+                <div class="flex flex-wrap items-center justify-between">
+                    <AnswerRecorder
+                        :label="`Record an answer to question ${props.number}`"
+                        :storage-key="`answer-recorder-${props.uid}`"
+                        :can-transcribe="props.canTranscribe"
+                        @transcript="addSpokenWords"
+                        @transcript-live="applyLiveTranscript"
+                    />
+
+                    <Button
+                        v-if="props.generateFeedbackVisible"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="min-h-11 md:min-h-9"
+                        :disabled="
+                            props.generateFeedbackDisabled ||
+                            props.generatingFeedback
+                        "
+                        data-generate-feedback
+                        @click="emit('generateFeedback')"
+                    >
+                        <LoaderCircleIcon
+                            v-if="props.generatingFeedback"
+                            class="animate-spin"
+                            aria-hidden="true"
+                        />
+                        <SparklesIcon v-else aria-hidden="true" />
+                        {{
+                            props.generatingFeedback
+                                ? 'Generating feedback…'
+                                : 'Generate Feedback'
+                        }}
+                    </Button>
+                </div>
             </div>
 
             <div class="space-y-1.5">
@@ -240,6 +310,7 @@ function applyLiveTranscript(words: string): void {
                     :model-value="props.feedbackHtml"
                     label="Overall feedback"
                     placeholder="Add an overall remark about this answer…"
+                    :locked="props.aiLocked"
                     @update:model-value="emit('update:feedbackHtml', $event)"
                 />
                 <p

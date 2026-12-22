@@ -23,8 +23,10 @@ const props = withDefaults(
         id?: string;
         placeholder?: string;
         variant?: 'full' | 'inline';
+        /** AI Mode: the words are the AI's, so they read as they stand. */
+        locked?: boolean;
     }>(),
-    { id: undefined, placeholder: '', variant: 'full' },
+    { id: undefined, placeholder: '', variant: 'full', locked: false },
 );
 
 const emit = defineEmits<{
@@ -68,11 +70,14 @@ const editor = useEditor({
         }),
     ],
     content: props.modelValue,
+    editable: !props.locked,
     editorProps: {
         attributes: {
             id: props.id ?? '',
             'aria-label': props.label,
             'aria-multiline': isInline.value ? 'false' : 'true',
+            'aria-readonly': props.locked ? 'true' : 'false',
+            tabindex: '0',
             class: isInline.value
                 ? 'min-h-9 px-3 py-2 text-sm outline-none'
                 : 'min-h-28 px-3 py-2 text-sm outline-none',
@@ -149,6 +154,23 @@ function syncActiveFormats(): void {
     active.orderedList = instance.isActive('orderedList');
 }
 
+/** Keep a locked box readable and focusable, but not writable. */
+function syncLocked(): void {
+    const instance = editor.value;
+
+    if (!instance) {
+        return;
+    }
+
+    instance.setEditable(!props.locked, false);
+    instance.view.dom.setAttribute(
+        'aria-readonly',
+        props.locked ? 'true' : 'false',
+    );
+}
+
+watch([() => props.locked, editor], syncLocked, { immediate: true });
+
 watch(
     () => props.modelValue,
     (value) => {
@@ -186,12 +208,13 @@ function toggleOrderedList(): void {
 
 <template>
     <div
-        class="rich-text-editor overflow-hidden rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+        class="rich-text-editor overflow-hidden rounded-lg border border-input transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+        :class="props.locked ? 'bg-muted/20' : 'bg-transparent'"
     >
         <!-- The inline variant has no toolbar: a correction is short and
             formatting is available via keyboard shortcuts. -->
         <div
-            v-if="!isInline"
+            v-if="!isInline && !props.locked"
             role="toolbar"
             :aria-label="`${label} formatting`"
             class="flex flex-wrap items-center gap-0.5 border-b border-input/60 bg-muted/40 p-1"

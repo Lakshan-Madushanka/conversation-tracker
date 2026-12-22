@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { LoaderCircleIcon, LockIcon, SparklesIcon } from '@lucide/vue';
+import { LoaderCircleIcon, SparklesIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { feedbackFromAi } from '@/lib/ai-feedback';
 import {
@@ -8,7 +8,6 @@ import {
     aiOffer,
     autofillQuestionFeedback,
     lockQuestion,
-    unlockQuestion,
 } from '@/lib/ai-mode';
 import type {
     AiLockTarget,
@@ -25,7 +24,8 @@ import type {
  * feature stays visible but disabled. What comes back goes to the page as the five
  * boxes the editor already holds, and the fields lock: the learner has to accept a
  * warning before the AI's words can be changed, which is the difference between a
- * marked answer and one quietly rewritten.
+ * marked answer and one quietly rewritten. Unlocking itself lives on the single
+ * question-level lock control beside the tutor's question.
  *
  * The lock lives on the saved question, so the panel asks the page to flush its save
  * first and is honest when that has not happened: the boxes stay locked for the visit
@@ -56,7 +56,6 @@ const refusal = ref('');
 const refusalPlansUrl = ref<string | null>(null);
 const cost = ref('');
 const lockNote = ref('');
-const warning = ref(false);
 
 const offer = computed(() => aiOffer(props.ai, 'feedback_autofill'));
 
@@ -126,40 +125,6 @@ async function holdLock(): Promise<void> {
     }
 }
 
-function askUnlock(): void {
-    reset();
-    warning.value = true;
-}
-
-function keepLocked(): void {
-    warning.value = false;
-}
-
-/** Release the lock only once the learner has read what unlocking lets them do. */
-async function release(): Promise<void> {
-    if (busy.value) {
-        return;
-    }
-
-    busy.value = true;
-    reset();
-
-    try {
-        const target = await props.lockTarget();
-
-        if (target.sessionId !== null && target.questionId !== undefined) {
-            await unlockQuestion(target.sessionId, target.questionId);
-        }
-
-        emit('lock', false);
-        warning.value = false;
-    } catch (caught) {
-        show(caught);
-    } finally {
-        busy.value = false;
-    }
-}
-
 function show(caught: unknown): void {
     if (caught instanceof AiModeError) {
         refusal.value = caught.message;
@@ -205,20 +170,6 @@ function show(caught: unknown): void {
                 <SparklesIcon v-else aria-hidden="true" />
                 Mark my answer
             </Button>
-
-            <Button
-                v-else
-                type="button"
-                variant="outline"
-                size="sm"
-                class="ml-auto min-h-11 md:min-h-9"
-                :disabled="busy"
-                data-ai-unlock
-                @click="askUnlock"
-            >
-                <LockIcon aria-hidden="true" />
-                Unlock to edit
-            </Button>
         </div>
 
         <p
@@ -235,46 +186,10 @@ function show(caught: unknown): void {
             Ask an administrator to configure this AI feature.
         </p>
 
-        <!-- The warning the learner has to accept before an AI-written box can be
-            changed, with the choice kept small enough to read on a phone. -->
-        <div v-if="warning" class="mt-2 space-y-2">
-            <p role="alert" class="text-xs text-muted-foreground">
-                Unlocking lets you change feedback the AI wrote for this
-                question. Your edits are saved as your own words, and the lock
-                is gone when you reload.
-            </p>
-
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    type="button"
-                    size="sm"
-                    class="min-h-11 md:min-h-9"
-                    :disabled="busy"
-                    data-ai-unlock-confirm
-                    @click="release"
-                >
-                    Unlock this question
-                </Button>
-
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="min-h-11 md:min-h-9"
-                    data-ai-unlock-cancel
-                    @click="keepLocked"
-                >
-                    Keep it locked
-                </Button>
-            </div>
-        </div>
-
-        <p
-            v-if="props.locked && !warning"
-            class="mt-2 text-xs text-muted-foreground"
-        >
-            The feedback on this question was written by the AI, so the boxes
-            are locked.
+        <p v-if="props.locked" class="mt-2 text-xs text-muted-foreground">
+            The feedback on this question was written by the AI, so the question
+            and boxes are locked. Use Unlock to edit beside the question to
+            change them.
         </p>
 
         <p v-if="cost !== ''" class="mt-2 text-xs text-muted-foreground">

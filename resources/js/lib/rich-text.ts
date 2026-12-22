@@ -52,6 +52,131 @@ export function escapeHtml(text: string): string {
 }
 
 /**
+ * The words of an answer as a plain-text field shows them, keeping paragraph
+ * breaks as newlines so the textarea and the rich editor mirror each other.
+ */
+export function richTextToPlainText(html: string): string {
+    if (html === null || html === undefined || html === '') {
+        return '';
+    }
+
+    const document = parseHtmlFragment(html);
+
+    if (document === null) {
+        return stripTagsToText(
+            html
+                .replaceAll(/<br\s*\/?>/giu, '\n')
+                .replaceAll(/<\/(?:p|div|li|h[1-6]|blockquote|pre)>/giu, '\n'),
+        )
+            .replace(/^\n+/u, '')
+            .replace(/\n+$/u, '');
+    }
+
+    return plainTextBlocks(document.body).join('\n');
+}
+
+function plainTextBlocks(root: Node): string[] {
+    const blocks: string[] = [];
+    let inline = '';
+
+    const flushInline = (): void => {
+        if (inline !== '') {
+            blocks.push(inline);
+            inline = '';
+        }
+    };
+
+    for (const child of Array.from(root.childNodes)) {
+        if (child.nodeType === Node.TEXT_NODE) {
+            inline += child.textContent ?? '';
+
+            continue;
+        }
+
+        if (child.nodeType !== Node.ELEMENT_NODE) {
+            continue;
+        }
+
+        const element = child as Element;
+        const tag = element.tagName.toLowerCase();
+
+        if (tag === 'br') {
+            inline += '\n';
+
+            continue;
+        }
+
+        if (INLINE_DROPPED.has(tag)) {
+            continue;
+        }
+
+        if (tag === 'ul' || tag === 'ol') {
+            flushInline();
+
+            for (const item of Array.from(element.children)) {
+                if (item.tagName.toLowerCase() === 'li') {
+                    blocks.push(plainTextOfNode(item).replace(/\n+$/u, ''));
+                }
+            }
+
+            continue;
+        }
+
+        if (INLINE_BLOCKS.has(tag)) {
+            flushInline();
+            blocks.push(plainTextOfNode(element).replace(/\n+$/u, ''));
+
+            continue;
+        }
+
+        inline += plainTextOfNode(element);
+    }
+
+    flushInline();
+
+    return blocks;
+}
+
+function plainTextOfNode(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent ?? '';
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+        return '';
+    }
+
+    const element = node as Element;
+    const tag = element.tagName.toLowerCase();
+
+    if (tag === 'br') {
+        return '\n';
+    }
+
+    if (INLINE_DROPPED.has(tag)) {
+        return '';
+    }
+
+    return Array.from(element.childNodes).map(plainTextOfNode).join('');
+}
+
+/** Writes plain text back as the editor's paragraphs, keeping every line. */
+export function plainTextToRichText(text: string): string {
+    const normalized = text.replaceAll(/\r\n?/gu, '\n');
+
+    if (normalized === '') {
+        return '';
+    }
+
+    return normalized
+        .split('\n')
+        .map((line) =>
+            line === '' ? '<p><br></p>' : `<p>${escapeHtml(line)}</p>`,
+        )
+        .join('');
+}
+
+/**
  * Adds words the learner spoke to an answer, as a paragraph of their own.
  *
  * What the speech model returns is text, so it is escaped rather than trusted as

@@ -164,6 +164,21 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
         );
     }
 
+    if (
+        typeof window !== 'undefined' &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'credits_used' in payload &&
+        'balance' in payload &&
+        typeof payload.balance === 'string'
+    ) {
+        window.dispatchEvent(
+            new CustomEvent('credit-balance-updated', {
+                detail: payload.balance,
+            }),
+        );
+    }
+
     return payload as T;
 }
 

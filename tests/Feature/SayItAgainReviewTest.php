@@ -548,9 +548,10 @@ describe('say-it-again at scale', function (): void {
         DB::disableQueryLog();
 
         // The real progress reads add three fixed queries, the daily
-        // activity card adds two more, and the premium offered check one; the
+        // activity card adds two more, the premium offered check one, and the
+        // sidebar credit balance one; the
         // total still does not grow with the number of questions.
-        expect($queries)->toBeLessThanOrEqual(26);
+        expect($queries)->toBeLessThanOrEqual(27);
 
         $this->get(route('home'))
             ->assertInertia(fn (Assert $page): Assert => $page

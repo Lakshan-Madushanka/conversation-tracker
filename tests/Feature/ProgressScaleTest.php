@@ -127,7 +127,7 @@ it('keeps Progress and Home query counts within a fixed budget with a large hist
         'month' => progressScaleQueries(fn (): mixed => $this->get(route('home', ['month' => '2026-10']))->assertOk()),
     ];
 
-    expect($counts['progress'])->toBeLessThan(13)
+    expect($counts['progress'])->toBeLessThan(14)
         ->and($counts['home'])->toBeLessThan(21)
         ->and($counts['month'])->toBeLessThan(21);
 });

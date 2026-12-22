@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from '@lucide/vue';
 import { cn } from 'cn';
 import AppLogo from '@/components/AppLogo.vue';
+import CreditBalanceIndicator from '@/components/CreditBalanceIndicator.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
@@ -15,6 +16,7 @@ import {
 } from '@/lib/navigation';
 
 const { collapsed, toggleSidebar } = useSidebar();
+const page = usePage<{ credit_balance?: string | null }>();
 
 const { activeWithin } = useActiveHref();
 
@@ -121,8 +123,14 @@ const sidebarClass = computed(() => {
 
         <div
             class="shrink-0 border-t p-3"
-            :class="collapsed ? 'flex justify-center' : ''"
+            :class="collapsed ? 'flex flex-col items-center gap-2' : ''"
         >
+            <CreditBalanceIndicator
+                v-if="page.props.credit_balance != null"
+                :balance="page.props.credit_balance"
+                :compact="collapsed"
+                :class="collapsed ? '' : 'mb-3'"
+            />
             <div
                 v-if="!collapsed"
                 class="flex min-w-0 items-center justify-between gap-2"

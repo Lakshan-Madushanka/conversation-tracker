@@ -82,8 +82,9 @@ export interface AiPhraseRow {
     example: string;
 }
 
-/** The five boxes for one answered question, as the model filled them. */
+/** The five boxes and the overall remark for one answered question. */
 export interface AiFeedbackResult extends AiCallCost {
+    overall_feedback?: string;
     mistakes: AiMistakeRow[];
     vocabulary: AiWordRow[];
     phrases: AiPhraseRow[];

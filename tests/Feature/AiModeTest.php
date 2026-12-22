@@ -288,11 +288,12 @@ it('refuses a role-play question with no topic, the same rule the button follows
     MeteredStructuredAgent::assertNeverPrompted();
 });
 
-it('fills the five feedback boxes from the question and the spoken answer', function (): void {
+it('fills the overall remark and five feedback boxes from the question and the spoken answer', function (): void {
     $user = User::factory()->premium()->create();
     $grant = CreditGrant::factory()->for($user)->trial()->create();
 
     MeteredStructuredAgent::fake([structuredAnswer([
+        'overall_feedback' => 'You got your idea across clearly. Watch the past tense next time.',
         'mistakes' => [[
             'original' => 'I go to beach last summer.',
             'correction' => 'I went to the beach last summer.',
@@ -321,6 +322,7 @@ it('fills the five feedback boxes from the question and the spoken answer', func
         ])
         ->assertOk()
         ->assertJson([
+            'overall_feedback' => 'You got your idea across clearly. Watch the past tense next time.',
             'mistakes' => [['original' => 'I go to beach last summer.']],
             'vocabulary' => [['word' => 'seaside']],
             'phrases' => [['phrase' => 'I felt right at home']],
@@ -366,10 +368,36 @@ it('drops the invented rows a provider adds to an empty answer', function (): vo
         ])
         ->assertOk()
         ->assertJsonCount(1, 'mistakes')
-        ->assertJson(['natural_version' => ''])
+        ->assertJson(['natural_version' => '', 'overall_feedback' => ''])
         ->assertJsonPath('vocabulary', [])
         ->assertJsonPath('phrases', [])
         ->assertJsonPath('grammar_notes', []);
+});
+
+it('keeps an overall remark when the model filled no boxes', function (): void {
+    $user = User::factory()->premium()->create();
+    CreditGrant::factory()->for($user)->trial()->create();
+
+    MeteredStructuredAgent::fake([structuredAnswer([
+        'overall_feedback' => '  Clear, friendly answer.  ',
+        'mistakes' => [],
+        'vocabulary' => [],
+        'phrases' => [],
+        'grammar_notes' => [],
+        'natural_version' => '',
+    ])]);
+
+    $this->actingAs($user)
+        ->postJson(route('ai.autofill'), [
+            'topic' => 'Holidays',
+            'question' => 'Where did you go?',
+            'answer' => 'I went to the beach.',
+        ])
+        ->assertOk()
+        ->assertJson([
+            'overall_feedback' => 'Clear, friendly answer.',
+            'natural_version' => '',
+        ]);
 });
 
 it('refuses feedback when there is no answer to mark', function (): void {

@@ -16,11 +16,11 @@ use Illuminate\JsonSchema\Types\Type;
  * The feedback the AI writes for one question of a role-play.
  *
  * The learner's spoken or typed answer goes up as text only — the audio never
- * leaves the browser — and the answer comes back as the five boxes the editor
- * already shows. Nothing is stored here: the client places the words in the form
- * and the normal save path writes them, then the fields are locked. A call that
- * returns nothing usable is refused rather than half-filled, so a learner never
- * has to work out which boxes the AI forgot.
+ * leaves the browser — and the answer comes back as the overall remark and the
+ * five boxes the editor already shows. Nothing is stored here: the client places
+ * the words in the form and the normal save path writes them, then the fields are
+ * locked. A call that returns nothing usable is refused rather than half-filled,
+ * so a learner never has to work out which boxes the AI forgot.
  */
 final readonly class AutofillQuestionFeedback
 {
@@ -37,6 +37,8 @@ final readonly class AutofillQuestionFeedback
 
     private const int MAX_NATURAL_LENGTH = 2000;
 
+    private const int MAX_OVERALL_LENGTH = 1000;
+
     private const string INSTRUCTIONS = <<<'TEXT'
         You are an English tutor marking one turn of a spoken role-play a learner has just answered. You
         are given the topic, the question asked, and what the learner said.
@@ -45,10 +47,12 @@ final readonly class AutofillQuestionFeedback
     public function __construct(private AiGateway $gateway) {}
 
     /**
-     * The five boxes, each row holding the fields named in `schema()`.
+     * The overall remark and the five boxes, each row holding the fields named
+     * in `schema()`.
      *
      * @param  list<array{question: string, answer: string}>  $priorTurns
      * @return array{
+     *     overall_feedback: string,
      *     mistakes: list<array<string, string>>,
      *     vocabulary: list<array<string, string>>,
      *     phrases: list<array<string, string>>,
@@ -75,6 +79,7 @@ final readonly class AutofillQuestionFeedback
         $data = $result->data;
 
         $autofill = [
+            'overall_feedback' => AiAnswers::text($data['overall_feedback'] ?? null, self::MAX_OVERALL_LENGTH),
             'mistakes' => AiAnswers::rows(
                 $data['mistakes'] ?? null,
                 required: ['original', 'correction'],
@@ -127,6 +132,10 @@ final readonly class AutofillQuestionFeedback
         $sentence = fn (): Type => $schema->string()->max(self::MAX_SENTENCE_LENGTH);
 
         return [
+            'overall_feedback' => $schema->string()
+                ->max(self::MAX_OVERALL_LENGTH)
+                ->required()
+                ->description('A short overall remark about the answer as a whole: what went well and the main thing to improve.'),
             'mistakes' => $schema->array()
                 ->items($schema->object([
                     'original' => $sentence()->required()->description('The learner wording that needs fixing, quoted.'),
@@ -164,7 +173,7 @@ final readonly class AutofillQuestionFeedback
      */
     private function isBlank(array $autofill): bool
     {
-        if ($autofill['natural_version'] !== '') {
+        if ($autofill['overall_feedback'] !== '' || $autofill['natural_version'] !== '') {
             return false;
         }
 
@@ -205,8 +214,11 @@ final readonly class AutofillQuestionFeedback
         return <<<'TEXT'
 
             Work only from what the learner actually said. If the answer is empty or unintelligible, return
-            empty lists and an empty natural version instead of inventing something to mark.
+            empty lists, an empty overall feedback and an empty natural version instead of inventing
+            something to mark.
 
+            overall_feedback: one or two plain sentences about the answer as a whole, naming one thing the
+            learner did well and the main thing to improve next. Keep it encouraging and specific.
             mistakes: quote the learner's own wording in "original", give the fixed wording in "correction",
             and say why in "reason". Skip trivial slips that a native speaker would not notice; three real
             mistakes are worth more than ten small ones.

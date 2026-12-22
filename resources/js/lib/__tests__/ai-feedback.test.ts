@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { feedbackFromAi } from '@/lib/ai-feedback';
+import { feedbackFromAi, overallFeedbackFromAi } from '@/lib/ai-feedback';
 import { emptyFeedbackValues } from '@/lib/feedback';
 import type { AiFeedbackResult } from '@/types';
 
@@ -130,6 +130,15 @@ describe('the boxes the model filled', () => {
         expect(values.natural_version).toBe(
             '<p>I would &lt;b&gt;have&lt;/b&gt; gone.</p>',
         );
+    });
+
+    it('writes the overall remark as escaped words in one paragraph', () => {
+        expect(
+            overallFeedbackFromAi(
+                answer({ overall_feedback: '  I would <b>go</b> again.  ' }),
+            ),
+        ).toBe('<p>I would &lt;b&gt;go&lt;/b&gt; again.</p>');
+        expect(overallFeedbackFromAi(answer())).toBe('');
     });
 
     it('gives every row an id of its own, as a paste does', () => {

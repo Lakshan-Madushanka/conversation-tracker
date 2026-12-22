@@ -20,6 +20,10 @@ enum SubscriberSort: string
 
     case IncomeLow = 'income_low';
 
+    case OutcomeHigh = 'outcome_high';
+
+    case OutcomeLow = 'outcome_low';
+
     case EndingSoon = 'ending_soon';
 
     case RecentAi = 'recent_ai';
@@ -36,6 +40,8 @@ enum SubscriberSort: string
             self::Oldest => 'Longest subscribers',
             self::IncomeHigh => 'Highest net income',
             self::IncomeLow => 'Lowest net income',
+            self::OutcomeHigh => 'Highest outcome',
+            self::OutcomeLow => 'Lowest outcome',
             self::EndingSoon => 'Ending soon',
             self::RecentAi => 'Recently used AI',
         };

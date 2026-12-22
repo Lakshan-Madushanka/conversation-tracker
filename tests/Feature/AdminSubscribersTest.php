@@ -9,6 +9,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\AuditLog;
 use App\Models\CreditGrant;
 use App\Models\FinancialTransaction;
+use App\Models\Usage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -160,7 +161,7 @@ it('resolves the plan from the Stripe price and shows the scheduled plan', funct
         ->and($row['scheduled_plan_name'])->toBe(billingPlan('starter')->name);
 });
 
-it('computes gross, refunds, fees and net income from the ledger', function (): void {
+it('computes gross, refunds, fees, net income and outcome from the ledger and usage', function (): void {
     $subscriber = directorySubscriber(['name' => 'Ivy Income', 'email' => 'ivy@example.test']);
 
     FinancialTransaction::factory()->create([
@@ -174,6 +175,21 @@ it('computes gross, refunds, fees and net income from the ledger', function (): 
     ledgerRow($subscriber, FinancialTransactionType::Refund, 300);
     ledgerRow($subscriber, FinancialTransactionType::Dispute, 100);
     ledgerRow($subscriber, FinancialTransactionType::StripeFee, 44);
+
+    Usage::factory()->for($subscriber)->create([
+        'ai_charge' => '1.23000000',
+        'created_at' => now(),
+    ]);
+    Usage::factory()->for($subscriber)->create([
+        'ai_charge' => '0.02000000',
+        'created_at' => now(),
+    ]);
+
+    // Another account's usage must not leak into this row.
+    Usage::factory()->create([
+        'ai_charge' => '99.00000000',
+        'created_at' => now(),
+    ]);
 
     // Ledger rows not attached to an account belong to no subscriber.
     FinancialTransaction::factory()->create([
@@ -193,6 +209,7 @@ it('computes gross, refunds, fees and net income from the ledger', function (): 
         ->and($row['refund_cents'])->toBe(400)
         ->and($row['fee_cents'])->toBe(44)
         ->and($row['net_cents'])->toBe(1300)
+        ->and($row['outcome_cents'])->toBe(125)
         ->and($row['last_paid_cents'])->toBe(500)
         ->and($response->json('props.summary.period_income_cents'))->toBe(1700)
         ->and($response->json('props.summary.period_net_cents'))->toBe(1300);
@@ -404,4 +421,22 @@ it('keeps the directory page within its query budget', function (): void {
     // One count and one page statement carry every aggregate; the summary
     // adds its fixed reads. Growth must stay per-plan, never per-row.
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(45);
+});
+
+it('sorts subscribers by outcome cost', function (): void {
+    $low = directorySubscriber(['email' => 'low-cost@example.test']);
+    $high = directorySubscriber(['email' => 'high-cost@example.test']);
+
+    \App\Models\Usage::factory()->for($low)->create(['ai_charge' => '0.10000000', 'created_at' => now()]);
+    \App\Models\Usage::factory()->for($high)->create(['ai_charge' => '9.50000000', 'created_at' => now()]);
+
+    $highFirst = collect(openDirectory(['status' => 'all', 'sort' => 'outcome_high'])->json('props.subscribers.data'));
+    $emails = $highFirst->pluck('email')->all();
+
+    expect($highFirst->firstWhere('email', 'high-cost@example.test')['outcome_cents'])->toBe(950)
+        ->and(array_search('high-cost@example.test', $emails, true))->toBeLessThan(array_search('low-cost@example.test', $emails, true));
+
+    $lowFirst = collect(openDirectory(['status' => 'all', 'sort' => 'outcome_low'])->json('props.subscribers.data'))->pluck('email')->all();
+
+    expect(array_search('low-cost@example.test', $lowFirst, true))->toBeLessThan(array_search('high-cost@example.test', $lowFirst, true));
 });

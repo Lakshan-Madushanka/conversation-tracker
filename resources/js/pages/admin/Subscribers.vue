@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { DownloadIcon, SearchIcon, UsersIcon } from '@lucide/vue';
+import { ArrowUpDownIcon, DownloadIcon, SearchIcon, UsersIcon } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -103,6 +103,14 @@ const narrowed = computed(
         props.filters.has_refund ||
         props.filters.sort !== 'newest',
 );
+
+function sortBy(
+    high: AdminSubscriberFilters['sort'],
+    low: AdminSubscriberFilters['sort'],
+): void {
+    sort.value = sort.value === high ? low : high;
+    visit();
+}
 
 const countLabel = computed(() => {
     if (props.subscribers.total === 0) {
@@ -632,6 +640,12 @@ function endsLabel(row: AdminSubscriberRow): string {
                             </dd>
                         </div>
                         <div>
+                            <dt class="text-muted-foreground">Outcome</dt>
+                            <dd class="tabular-nums">
+                                {{ money(row.outcome_cents) }}
+                            </dd>
+                        </div>
+                        <div>
                             <dt class="text-muted-foreground">Access</dt>
                             <dd>{{ endsLabel(row) }}</dd>
                         </div>
@@ -660,6 +674,18 @@ function endsLabel(row: AdminSubscriberRow): string {
                             <TableHead>Plan</TableHead>
                             <TableHead>Subscribed</TableHead>
                             <TableHead class="text-right">Net income</TableHead>
+                            <TableHead class="text-right">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="-me-3"
+                                    @click="sortBy('outcome_high', 'outcome_low')"
+                                >
+                                    Outcome
+                                    <ArrowUpDownIcon aria-hidden="true" />
+                                </Button>
+                            </TableHead>
                             <TableHead>Last paid</TableHead>
                             <TableHead>Access</TableHead>
                             <TableHead class="text-right">Actions</TableHead>
@@ -698,6 +724,9 @@ function endsLabel(row: AdminSubscriberRow): string {
                             </TableCell>
                             <TableCell class="text-right tabular-nums">
                                 {{ money(row.net_cents) }}
+                            </TableCell>
+                            <TableCell class="text-right tabular-nums">
+                                {{ money(row.outcome_cents) }}
                             </TableCell>
                             <TableCell>
                                 {{ dateLabel(row.last_paid_at) }}

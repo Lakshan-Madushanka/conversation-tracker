@@ -299,6 +299,7 @@ final readonly class AdminSubscribers
         $gross = $this->sumSql(self::INCOME_TYPES, $from, $to);
         $outcome = $this->sumSql(self::OUTCOME_TYPES, $from, $to);
         $fees = $this->sumSql([FinancialTransactionType::StripeFee->value], $from, $to);
+        $aiCost = $this->aiCostSql($from, $to);
         $nowString = $now->toDateTimeString();
         $priceSql = $this->effectiveSelectSql('s.stripe_price', $now);
 
@@ -307,6 +308,7 @@ final readonly class AdminSubscribers
             "({$outcome[0]}) as refund_cents,".
             "({$fees[0]}) as fee_cents,".
             "(({$gross[0]}) - ({$outcome[0]})) as net_cents,".
+            "({$aiCost[0]}) as outcome_cents,".
             "(select max(ft.occurred_at) from financial_transactions ft where ft.user_id = users.id and ft.type in ({$this->placeholders(self::INCOME_TYPES)}){$this->rangeSql($from, $to)}) as last_paid_at,".
             "(select ft.amount_cents from financial_transactions ft where ft.user_id = users.id and ft.type in ({$this->placeholders(self::INCOME_TYPES)}){$this->rangeSql($from, $to)} order by ft.occurred_at desc, ft.id desc limit 1) as last_paid_cents,".
             '(select coalesce(sum(cg.credits_remaining), 0) from credit_grants cg where cg.user_id = users.id and cg.expires_at > ?) as credit_balance,'.
@@ -326,6 +328,7 @@ final readonly class AdminSubscribers
             ...$fees[1],
             ...$gross[1],
             ...$outcome[1],
+            ...$aiCost[1],
             ...self::INCOME_TYPES,
             ...$this->rangeBindings($from, $to),
             ...self::INCOME_TYPES,
@@ -355,6 +358,8 @@ final readonly class AdminSubscribers
                 ->orderBy('users.id'),
             SubscriberSort::IncomeHigh => $query->orderByDesc('net_cents')->orderByDesc('users.id'),
             SubscriberSort::IncomeLow => $query->orderBy('net_cents')->orderBy('users.id'),
+            SubscriberSort::OutcomeHigh => $query->orderByDesc('outcome_cents')->orderByDesc('users.id'),
+            SubscriberSort::OutcomeLow => $query->orderBy('outcome_cents')->orderBy('users.id'),
             SubscriberSort::EndingSoon => $query
                 ->orderByRaw('coalesce(sub_ends_at, period_end_at) is null')
                 ->orderByRaw('coalesce(sub_ends_at, period_end_at)')
@@ -395,6 +400,34 @@ final readonly class AdminSubscribers
         return [
             "select coalesce(sum(ft.amount_cents), 0) from financial_transactions ft where ft.user_id = users.id and ft.type in ({$this->placeholders($types)}){$this->rangeSql($from, $to)}",
             [...$types, ...$this->rangeBindings($from, $to)],
+        ];
+    }
+
+    /**
+     * The AI cost a subscriber caused in the chosen window, in whole cents.
+     * The stored charges keep decimal precision; this rounds once at the
+     * boundary so the figure matches the rest of the money reporting.
+     *
+     * @return FilterFragment
+     */
+    private function aiCostSql(?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        $range = ($from instanceof CarbonImmutable ? ' and u.created_at >= ?' : '')
+            .($to instanceof CarbonImmutable ? ' and u.created_at <= ?' : '');
+
+        $bindings = [];
+
+        if ($from instanceof CarbonImmutable) {
+            $bindings[] = $from->toDateTimeString();
+        }
+
+        if ($to instanceof CarbonImmutable) {
+            $bindings[] = $to->endOfDay()->toDateTimeString();
+        }
+
+        return [
+            "select coalesce(round(sum(u.ai_charge) * 100), 0) from `usage` u where u.user_id = users.id{$range}",
+            $bindings,
         ];
     }
 

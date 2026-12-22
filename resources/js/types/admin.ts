@@ -80,6 +80,7 @@ export interface AdminSubscriberRow {
     refund_cents: number;
     fee_cents: number;
     net_cents: number;
+    outcome_cents: number;
     last_paid_at: string | null;
     last_paid_cents: number | null;
     credit_balance: string;
@@ -118,6 +119,8 @@ export interface AdminSubscriberFilters {
         | 'oldest'
         | 'income_high'
         | 'income_low'
+        | 'outcome_high'
+        | 'outcome_low'
         | 'ending_soon'
         | 'recent_ai';
 }

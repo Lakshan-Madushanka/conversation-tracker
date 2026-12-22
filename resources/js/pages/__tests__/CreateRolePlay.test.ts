@@ -163,7 +163,7 @@ describe('who is offered role-play', () => {
         expect(askButton()?.disabled).toBe(false);
     });
 
-    it('hides the surface for a feature the admin has not switched on', async () => {
+    it('shows a disabled option until the admin switches the feature on', async () => {
         await mountCreate({
             session: savedSession(),
             ai: config({
@@ -177,7 +177,10 @@ describe('who is offered role-play', () => {
             }),
         });
 
-        expect(askButton()).toBeUndefined();
+        expect(askButton()?.disabled).toBe(true);
+        expect(document.body.textContent).toContain(
+            'Ask an administrator to configure this AI feature.',
+        );
     });
 });
 

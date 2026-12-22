@@ -1,5 +1,5 @@
 /**
- * The AI's answer as the editor's five boxes hold it.
+ * The AI's answer as the editor's overall remark and five boxes hold it.
  *
  * The words come from a model reading the learner's answer, so they arrive the way
  * anything untrusted does: a formatted column is written as escaped markup, and
@@ -14,6 +14,11 @@ import { newPhraseEntry } from '@/lib/phrases';
 import { escapeHtml } from '@/lib/rich-text';
 import { newVocabularyEntry } from '@/lib/vocabulary';
 import type { AiFeedbackResult, FeedbackValues } from '@/types';
+
+/** The model's overall remark, as the question's overall feedback field holds it. */
+export function overallFeedbackFromAi(result: AiFeedbackResult): string {
+    return spokenParagraph(result.overall_feedback ?? '');
+}
 
 export function feedbackFromAi(result: AiFeedbackResult): FeedbackValues {
     return {

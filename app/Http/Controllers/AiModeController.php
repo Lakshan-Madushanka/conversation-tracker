@@ -78,7 +78,8 @@ class AiModeController extends Controller
     }
 
     /**
-     * The feedback for one answered question, as the editor's five boxes.
+     * The feedback for one answered question, as the editor's overall remark
+     * and five boxes.
      */
     public function autofill(
         AutofillQuestionFeedbackRequest $request,

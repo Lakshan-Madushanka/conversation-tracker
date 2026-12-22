@@ -13,6 +13,7 @@ import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import Create from '@/pages/sessions/Create.vue';
 import {
+    AiModeError,
     autofillQuestionFeedback,
     lockQuestion,
     unlockQuestion,
@@ -207,6 +208,24 @@ function lockedBoxes(wrapper: VueWrapper): boolean {
     );
 }
 
+function warningDialog(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(
+        '[data-slot="alert-dialog-content"]',
+    );
+}
+
+function buttonIn(root: ParentNode, text: string): HTMLButtonElement {
+    const found = Array.from(root.querySelectorAll('button')).find((button) =>
+        (button.textContent ?? '').includes(text),
+    );
+
+    if (found === undefined) {
+        throw new Error(`No button saying "${text}".`);
+    }
+
+    return found;
+}
+
 beforeEach(() => {
     // Every save the editor makes is confirmed, and the kept rows come back
     // with the ids the lock is asked for.
@@ -363,6 +382,37 @@ describe('a question that comes back locked', () => {
 
         expect(lockedBoxes(wrapper)).toBe(true);
         expect(document.body.textContent).toContain('written by the AI');
+        expect(wrapper.findAll('[data-question-unlock]')).toHaveLength(1);
+        expect(wrapper.find('[data-ai-unlock]').exists()).toBe(false);
+    });
+
+    it('warns before unlocking and changes nothing until the warning is accepted', async () => {
+        unlock.mockResolvedValue({ locked: false, ai_filled_at: null });
+
+        const wrapper = await mountCreate({
+            session: savedSession({
+                questions: [question({ ai_locked: true })],
+            }),
+        });
+
+        await wrapper.get('[data-question-unlock]').trigger('click');
+        await flushPromises();
+        await nextTick();
+
+        const warning = warningDialog();
+
+        expect(warning).not.toBeNull();
+        expect(warning?.textContent).toContain('Unlock this question?');
+        expect(unlock).not.toHaveBeenCalled();
+        expect(lockedBoxes(wrapper)).toBe(true);
+
+        buttonIn(warning!, 'Keep it locked').click();
+        await flushPromises();
+        await nextTick();
+
+        expect(warningDialog()).toBeNull();
+        expect(unlock).not.toHaveBeenCalled();
+        expect(lockedBoxes(wrapper)).toBe(true);
     });
 
     it('opens the boxes again once the learner accepts the warning', async () => {
@@ -374,14 +424,17 @@ describe('a question that comes back locked', () => {
             }),
         });
 
-        await wrapper.get('[data-ai-unlock]').trigger('click');
+        await wrapper.get('[data-question-unlock]').trigger('click');
         await flushPromises();
-        await wrapper.get('[data-ai-unlock-confirm]').trigger('click');
+        await nextTick();
+
+        buttonIn(warningDialog()!, 'Unlock this question').click();
         await flushPromises();
         await nextTick();
 
         expect(unlock).toHaveBeenCalledWith(7, 11);
         expect(lockedBoxes(wrapper)).toBe(false);
+        expect(wrapper.find('[data-question-lock]').exists()).toBe(true);
     });
 
     it('asks for the marking again once the boxes are open', async () => {
@@ -393,13 +446,41 @@ describe('a question that comes back locked', () => {
             }),
         });
 
-        await wrapper.get('[data-ai-unlock]').trigger('click');
+        await wrapper.get('[data-question-unlock]').trigger('click');
         await flushPromises();
-        await wrapper.get('[data-ai-unlock-confirm]').trigger('click');
+        await nextTick();
+
+        buttonIn(warningDialog()!, 'Unlock this question').click();
         await flushPromises();
         await nextTick();
 
         expect(panelOn(wrapper).find('[data-ai-autofill]').exists()).toBe(true);
+    });
+
+    it('keeps the lock when the server will not release it', async () => {
+        unlock.mockRejectedValue(
+            new AiModeError(
+                'unavailable',
+                'AI Mode is not answering right now.',
+            ),
+        );
+
+        const wrapper = await mountCreate({
+            session: savedSession({
+                questions: [question({ ai_locked: true })],
+            }),
+        });
+
+        await wrapper.get('[data-question-unlock]').trigger('click');
+        await flushPromises();
+        await nextTick();
+
+        buttonIn(warningDialog()!, 'Unlock this question').click();
+        await flushPromises();
+        await nextTick();
+
+        expect(unlock).toHaveBeenCalledWith(7, 11);
+        expect(lockedBoxes(wrapper)).toBe(true);
     });
 });
 

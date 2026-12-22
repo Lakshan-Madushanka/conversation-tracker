@@ -42,6 +42,10 @@ const props = defineProps<{
     label: string;
 }>();
 
+const emit = defineEmits<{
+    (event: 'readingEnded'): void;
+}>();
+
 /** A short delay before the estimate takes over from a silent boundary API. */
 const BOUNDARY_GRACE_MS = 600;
 
@@ -263,15 +267,15 @@ function endReading(): void {
     source.value = 'idle';
 }
 
-function play(): void {
+function play(): boolean {
     if (props.text.trim() === '') {
-        return;
+        return false;
     }
 
     if (!available.value) {
         notice.value = reason.value;
 
-        return;
+        return false;
     }
 
     if (phase.value !== 'idle') {
@@ -350,6 +354,7 @@ function play(): void {
                 }
 
                 endReading();
+                emit('readingEnded');
             },
             onError: (text): void => {
                 if (token !== session) {
@@ -358,9 +363,12 @@ function play(): void {
 
                 endReading();
                 notice.value = text;
+                emit('readingEnded');
             },
         },
     );
+
+    return true;
 }
 
 function togglePause(): void {

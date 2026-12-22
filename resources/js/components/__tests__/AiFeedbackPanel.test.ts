@@ -5,7 +5,6 @@ import {
     AiModeError,
     autofillQuestionFeedback,
     lockQuestion,
-    unlockQuestion,
 } from '@/lib/ai-mode';
 import type { AiFeedbackResult, AiModeConfig, AiTurnContext } from '@/types';
 
@@ -22,12 +21,10 @@ vi.mock('@/lib/ai-mode', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/ai-mode')>()),
     autofillQuestionFeedback: vi.fn(),
     lockQuestion: vi.fn(),
-    unlockQuestion: vi.fn(),
 }));
 
 const autofill = vi.mocked(autofillQuestionFeedback);
 const lock = vi.mocked(lockQuestion);
-const unlock = vi.mocked(unlockQuestion);
 
 function config(overrides: Partial<AiModeConfig> = {}): AiModeConfig {
     return {
@@ -109,7 +106,6 @@ afterEach(() => {
     document.body.innerHTML = '';
     autofill.mockReset();
     lock.mockReset();
-    unlock.mockReset();
     vi.restoreAllMocks();
 });
 
@@ -255,72 +251,18 @@ describe('asking for the marking', () => {
 });
 
 describe('a locked question', () => {
-    it('explains the lock and offers it as the only way to edit', () => {
+    it('explains the lock and leaves unlocking to the shared question control', () => {
         mountPanel({ locked: true });
 
         expect(document.body.textContent).toContain('written by the AI');
-        expect(document.querySelector('[data-ai-unlock]')).not.toBeNull();
+        expect(document.body.textContent).toContain('Unlock to edit');
+        expect(document.querySelector('[data-ai-unlock]')).toBeNull();
+        expect(document.querySelector('[data-question-unlock]')).toBeNull();
     });
 
-    it('warns before it unlocks, and changes nothing until the warning is accepted', async () => {
-        unlock.mockResolvedValue({ locked: false, ai_filled_at: null });
+    it('hides the marking button while the question is locked', () => {
+        mountPanel({ locked: true });
 
-        const panel = mountPanel({ locked: true });
-
-        document.querySelector<HTMLButtonElement>('[data-ai-unlock]')?.click();
-        await flushPromises();
-
-        expect(document.body.textContent).toContain(
-            'Unlocking lets you change',
-        );
-        expect(panel.emitted('lock')).toBeUndefined();
-        expect(unlock).not.toHaveBeenCalled();
-
-        document
-            .querySelector<HTMLButtonElement>('[data-ai-unlock-cancel]')
-            ?.click();
-        await flushPromises();
-
-        expect(panel.emitted('lock')).toBeUndefined();
-        expect(unlock).not.toHaveBeenCalled();
-    });
-
-    it('opens the boxes for editing once the learner accepts the warning', async () => {
-        unlock.mockResolvedValue({ locked: false, ai_filled_at: null });
-
-        const panel = mountPanel({ locked: true });
-
-        document.querySelector<HTMLButtonElement>('[data-ai-unlock]')?.click();
-        await flushPromises();
-        document
-            .querySelector<HTMLButtonElement>('[data-ai-unlock-confirm]')
-            ?.click();
-        await flushPromises();
-
-        expect(unlock).toHaveBeenCalledWith(7, 41);
-        expect(panel.emitted('lock')).toEqual([[false]]);
-    });
-
-    it('keeps the lock when the server will not release it', async () => {
-        unlock.mockRejectedValue(
-            new AiModeError(
-                'unavailable',
-                'AI Mode is not answering right now.',
-            ),
-        );
-
-        const panel = mountPanel({ locked: true });
-
-        document.querySelector<HTMLButtonElement>('[data-ai-unlock]')?.click();
-        await flushPromises();
-        document
-            .querySelector<HTMLButtonElement>('[data-ai-unlock-confirm]')
-            ?.click();
-        await flushPromises();
-
-        expect(panel.emitted('lock')).toBeUndefined();
-        expect(document.body.textContent).toContain(
-            'AI Mode is not answering right now.',
-        );
+        expect(askButton()).toBeNull();
     });
 });

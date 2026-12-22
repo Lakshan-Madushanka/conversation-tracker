@@ -190,7 +190,7 @@ export function nextRolePlayQuestion(
     return call<AiQuestionResult>(rolePlay.url(), { topic, asked });
 }
 
-/** Mark one answered question and return what its five boxes should hold. */
+/** Mark one answered question and return what its remark and boxes should hold. */
 export function autofillQuestionFeedback(request: {
     topic: string;
     question: string;

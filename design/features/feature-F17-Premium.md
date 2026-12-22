@@ -213,13 +213,15 @@ As a margin check, Pro's $25 of spend is roughly **$15.63 of real AI cost**, a g
 ### AI Mode
 
 35. **Suggest a topic.** The learner opens a popup with an optional description. The AI returns **N topics** as structured output (**configurable, default 5**). The learner picks one and it fills the topic field. The usage is recorded.
-36. **AI role-play.** The button is enabled only when the topic field is filled. A session has several questions, each stored separately.
+36. **AI role-play.** The button is enabled only when the topic field is filled. It opens a modal that asks the tutor's questions one at a time; a session can hold several questions, each stored separately. The modal's answer and the active card's answer are the same field, so edits in either place stay in sync. Each generated question lands on its own card and is **locked** immediately. Closing the modal preserves the answer and does not generate feedback. **Finish Conversation** appears only when the answer is non-empty, generates feedback for the active question, and closes the modal only after it succeeds; a failure keeps the answer in place for a retry.
 37. **Per question**, in order:
-    1. The AI generates one question from the topic and the earlier questions, without repeats.
-    2. The avatar speaks it with lip-sync and facial expressions, and the text is highlighted word by word in time with the speech.
-    3. The learner answers by typing or speaking, or later from the answer field, which has its own speak button.
-    4. The question, answer and context go to the AI, which returns structured JSON that fills that question's fields.
-    5. Filled fields are **locked**. Editing needs an explicit unlock with a warning.
+    1. The AI generates one question from the topic and the earlier questions, without repeats. It lands on a question card, locked at once.
+    2. The avatar speaks it with lip-sync and facial expressions, and the text is highlighted word by word in time with the speech. Focus moves to the modal answer once the reading ends.
+    3. The learner answers by typing or speaking, in the modal or in the card's answer field, which has its own speak button. The answer stays editable even when the question is locked.
+    4. The question, answer and context go to the AI, which returns structured JSON that fills that question's feedback fields, including the overall feedback. The modal's Finish Conversation and the card's **Generate Feedback** button share this path, and only one call runs at a time.
+    5. **Generate Feedback** appears when the answer is non-empty and no current feedback matches it, and hides after success. Editing the answer makes it available again. When feedback already exists, asking for it again first warns that replacing it will use extra credit.
+    6. AI-written question and feedback fields are **locked**. Editing needs an explicit **Unlock to edit** control behind a warning; an unlocked question offers **Lock** to protect it again, and both controls explain themselves with tooltips.
+    7. Once feedback lands, focus moves to that question's **Overall feedback** and scrolls it to the top.
 38. **Storage is text only.** Audio stays in the browser and is never uploaded or stored.
 
 ### AI Mode technology
@@ -333,6 +335,10 @@ The `/admin` landing overview — finance pulse, attention queue, recent activit
 - **The pricing sync fails or sees a large jump.** It logs and notifies, and leaves the old rates in place.
 - **An admin tries to select a model with no active price.** Refused; only priced models are selectable.
 - **The learner closes the tab during checkout.** The webhook, not the browser, decides whether the subscription exists.
+- **The learner closes the role-play modal before finishing.** The answer stays on the card and no feedback is generated.
+- **The learner edits an answer after feedback was generated.** Generate Feedback returns so the new answer can be marked; replacing the existing feedback asks for confirmation and warns that it will use extra credit.
+- **Feedback generation fails or is already running.** The answer stays in place, the modal stays open while finishing role-play, and the learner can retry; only one generation call runs at a time.
+- **The learner unlocks an AI-written question.** A warning explains their edits become their own words; the question and feedback become editable while the answer was always editable, and Lock restores the protection.
 - **The avatar GLB or its licence is unavailable.** The text role-play still works; the avatar is a swappable enhancement, not a hard dependency.
 - **The browser has no usable TTS boundary events.** The timing fallback keeps the word highlight and visemes roughly in step.
 - **The learner denies microphone access.** Speaking is unavailable, typing still works, and the reason is explained once.
@@ -354,7 +360,7 @@ This is a high-level implementation sequence, not a final file or schema design.
 8. **Add finance and audit.** Install `spatie/laravel-activitylog`, bind it to `App\Models\AuditLog` on the `audit_logs` table with the `actor_type` extension and append-only guards, then add `financial_transactions`, `daily_financials`, the nightly aggregation, the daily reconciliation job, and the finance dashboard, margin, credit-health, risk, audit-viewer and CSV screens.
 9. **Add the user's billing and credit history.** Cashier invoices, top-ups, plan changes, grants, usage by feature and expiry, in the existing Settings patterns.
 10. **Prototype the avatar path.** Prove TalkingHead + `speechSynthesis` word timing and the fallback in a small spike before committing to AI Mode. This can run in parallel with the earlier steps.
-11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill, and field locking with an explicit unlock warning.
+11. **Build AI Mode.** Topic suggestion, role-play question generation, avatar speech and word highlighting, typed and spoken answers, structured autofill including overall feedback, and question/field locking with explicit unlock and re-lock controls.
 12. **Add the Subscribers directory.** A query class, a FormRequest for the filters, a resource and a policy-protected Inertia page over the existing subscription, plan, credit, usage and financial tables — no new schema. Reuse the finance overview computations for MRR and per-subscriber income, and follow the existing guard-and-audit pattern for the CSV export.
 13. **Add billing notifications.** Publish Laravel's `notifications` table, replace the three mail-only billing classes with one `BillingNotice` that mails and databases from the same content builder, add the remaining event triggers to the existing actions and webhook handlers, then read the table back through one query class (`NotificationInbox`) with a page, a summary/preview/read API, a variant-filtered inbox, a bell and pinned alerts.
 14. **Verify and sync.** Test the webhook idempotency, credit races, expiry, overshoot, gating and reconciliation through the routes a learner and an admin use, then update the design documents and run the full checks.
@@ -441,10 +447,11 @@ These are ordered, reviewable phases, aligned with the suggested phases in the p
 **What it delivers:** Topic suggestion, role-play, autofill and locking.
 
 - Topic suggestion returns N structured topics and fills the field on selection; usage is recorded.
-- The role-play button is enabled only with a filled topic.
-- Each question is generated without repeats, spoken, highlighted and answered by typing or speaking.
-- The AI fills the question's fields as structured JSON, and the fields lock until an explicit unlock with a warning.
-- The lock is kept on the saved question, so a reload reads the marking back as the AI's words. A locked field renders as reading text with nothing to type into, and unlocking is only offered behind the warning.
+- The role-play button is enabled only with a filled topic and opens a modal; each question is generated without repeats, lands on its own card locked immediately, and is spoken and highlighted.
+- The modal answer and the card answer stay in sync, and the learner can type or speak an answer in either place; closing the modal keeps the answer and generates no feedback.
+- Finish Conversation (shown only with a non-empty answer) and each card's Generate Feedback share one generation path: duplicate calls are prevented, failures keep the answer for retry, and success focuses Overall feedback scrolled to the top.
+- The AI fills the question's feedback fields, including overall feedback, as structured JSON, and the fields lock until an explicit unlock with a warning. Generate Feedback hides after success and returns when the answer is edited; replacing existing feedback warns that it will use extra credit.
+- The lock is kept on the saved question, so a reload reads the marking back as the AI's words. A locked field renders as reading text with nothing to type into, the answer stays editable, and unlocking is only offered behind the warning. An unlocked question offers Lock to restore protection, and both controls explain themselves with tooltips.
 - A card whose session has not reached the server yet keeps its boxes locked for the visit and says that the lock only holds there, rather than promising one a reload would drop.
 - Audio is never uploaded or stored; only text is saved.
 - The on-device model id is configurable (`VITE_WHISPER_MODEL`), defaults to an English-only Whisper model, and leaves the bundle alone when the learner is not in AI Mode.

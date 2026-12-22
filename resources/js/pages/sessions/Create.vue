@@ -1,5 +1,13 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowLeftIcon,
@@ -9,12 +17,15 @@ import {
     EyeIcon,
     InfoIcon,
     ListOrderedIcon,
+    LoaderCircleIcon,
     PlusIcon,
+    SparklesIcon,
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import BackToLibrary from '@/components/BackToLibrary.vue';
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptySessionDialog from '@/components/EmptySessionDialog.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import FinishSessionSummary from '@/components/FinishSessionSummary.vue';
@@ -29,6 +40,7 @@ import SaveNotices from '@/components/SaveNotices.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import TopicField from '@/components/TopicField.vue';
 import TopicSuggestionControl from '@/components/TopicSuggestionControl.vue';
+import UnlockQuestionButton from '@/components/UnlockQuestionButton.vue';
 import { Separator } from '@/components/ui/separator';
 import {
     AlertDialog,
@@ -52,6 +64,7 @@ import { focusElementById } from '@/lib/dom';
 import {
     emptyFeedbackValues,
     feedbackBoxes,
+    isFeedbackValueBlank,
     questionHasContent,
     setFeedbackValue,
     toQuestionForm,
@@ -68,12 +81,21 @@ import {
     readGuidedLocation,
 } from '@/lib/guided';
 import type { GuidedView } from '@/lib/guided';
-import { aiOffer, inAiMode } from '@/lib/ai-mode';
+import { feedbackFromAi, overallFeedbackFromAi } from '@/lib/ai-feedback';
+import {
+    AiModeError,
+    aiOffer,
+    autofillQuestionFeedback,
+    inAiMode,
+    lockQuestion,
+} from '@/lib/ai-mode';
 import {
     appendSpokenAnswer,
     escapeHtml,
     isRichTextBlank,
+    plainTextToRichText,
     richTextPreview,
+    richTextToPlainText,
     richTextToText,
 } from '@/lib/rich-text';
 import {
@@ -246,6 +268,329 @@ function applyAutofill(
 /** The card holds the lock, so a reload reads it back from the saved row. */
 function applyAiLock(question: PracticeQuestionForm, locked: boolean): void {
     question.aiLocked = locked;
+}
+
+interface FeedbackGenerationFailure {
+    message: string;
+    plansUrl: string | null;
+}
+
+/** The answer as the modal textarea and the card's answer field both read it. */
+function answerText(question: PracticeQuestionForm): string {
+    return richTextToPlainText(question.answer_html);
+}
+
+/** Whether the question already has any feedback a new generation would replace. */
+function hasFeedback(question: PracticeQuestionForm): boolean {
+    if (!isRichTextBlank(question.feedback_html)) {
+        return true;
+    }
+
+    return Object.values(question.feedback).some(
+        (value) => !isFeedbackValueBlank(value),
+    );
+}
+
+/**
+ * The answer the current feedback belongs to, per question. A missing snapshot
+ * means no feedback yet; once feedback lands it records the answer it marked,
+ * so editing the answer makes the card offer generation again.
+ */
+const feedbackSnapshots = reactive<Record<string, string>>({});
+
+function seedFeedbackSnapshot(question: PracticeQuestionForm): void {
+    if (hasFeedback(question)) {
+        feedbackSnapshots[question.uid] = answerText(question);
+    } else {
+        delete feedbackSnapshots[question.uid];
+    }
+}
+
+function resetFeedbackSnapshots(list: PracticeQuestionForm[]): void {
+    for (const uid of Object.keys(feedbackSnapshots)) {
+        delete feedbackSnapshots[uid];
+    }
+
+    for (const question of list) {
+        seedFeedbackSnapshot(question);
+    }
+}
+
+resetFeedbackSnapshots(questions.value);
+
+const feedbackOffer = computed(() => aiOffer(props.ai, 'feedback_autofill'));
+
+/** The single feedback request in flight, or null when none is running. */
+const generatingFeedbackFor = ref<string | null>(null);
+const feedbackFailures = reactive<Record<string, FeedbackGenerationFailure>>(
+    {},
+);
+
+function canGenerateFeedback(question: PracticeQuestionForm): boolean {
+    const text = answerText(question);
+
+    if (text.trim() === '') {
+        return false;
+    }
+
+    if (!hasFeedback(question)) {
+        return true;
+    }
+
+    return feedbackSnapshots[question.uid] !== text;
+}
+
+function generateFeedbackDisabled(question: PracticeQuestionForm): boolean {
+    return (
+        feedbackOffer.value !== 'available' ||
+        (generatingFeedbackFor.value !== null &&
+            generatingFeedbackFor.value !== question.uid)
+    );
+}
+
+function feedbackFailureFor(
+    question: PracticeQuestionForm,
+): FeedbackGenerationFailure | null {
+    return feedbackFailures[question.uid] ?? null;
+}
+
+/**
+ * The active role-play question is the card the tutor's latest question landed
+ * on. Both the modal textarea and that card's answer field edit the same
+ * `answer_html`, so closing the modal never loses a word.
+ */
+const rolePlayOpen = ref(false);
+const rolePlayQuestionUid = ref<string | null>(null);
+const rolePlayQuestion = computed<PracticeQuestionForm | null>(() => {
+    const uid = rolePlayQuestionUid.value;
+
+    if (uid === null) {
+        return null;
+    }
+
+    return questions.value.find((question) => question.uid === uid) ?? null;
+});
+
+const rolePlayAnswerText = computed<string>({
+    get: () =>
+        rolePlayQuestion.value === null
+            ? ''
+            : answerText(rolePlayQuestion.value),
+    set: (value) => {
+        const question = rolePlayQuestion.value;
+
+        if (question === null) {
+            return;
+        }
+
+        question.answer_html = plainTextToRichText(value);
+    },
+});
+
+const rolePlayGeneratingFeedback = computed(
+    () =>
+        rolePlayQuestion.value !== null &&
+        generatingFeedbackFor.value === rolePlayQuestion.value.uid,
+);
+
+const rolePlayFeedbackFailure = computed(() =>
+    rolePlayQuestion.value === null
+        ? null
+        : feedbackFailureFor(rolePlayQuestion.value),
+);
+
+/** Saves the lock after generation, best effort, as the panel does. */
+async function holdAiLock(question: PracticeQuestionForm): Promise<void> {
+    try {
+        const target = await lockTargetFor(question);
+
+        if (target.sessionId !== null && target.questionId !== undefined) {
+            await lockQuestion(target.sessionId, target.questionId);
+        }
+    } catch {
+        // The boxes stay locked for this visit even when the saved lock fails.
+    }
+}
+
+/**
+ * The one feedback generation path for both the role-play modal and a card's
+ * Generate Feedback button. It never runs two calls at once, and a failure
+ * keeps the answer on screen so the learner can try again.
+ */
+async function generateFeedbackFor(
+    question: PracticeQuestionForm,
+): Promise<boolean> {
+    if (generatingFeedbackFor.value !== null) {
+        return false;
+    }
+
+    const answerSnapshot = answerText(question);
+    const answer = answerSnapshot.trim();
+    const questionText = richTextToText(question.question_html).trim();
+    const topicText = topic.value.trim();
+
+    if (answer === '') {
+        return false;
+    }
+
+    if (questionText === '') {
+        feedbackFailures[question.uid] = {
+            message: 'Add the tutor’s question before generating feedback.',
+            plansUrl: null,
+        };
+
+        return false;
+    }
+
+    if (topicText === '') {
+        feedbackFailures[question.uid] = {
+            message: 'Add a topic before generating feedback.',
+            plansUrl: null,
+        };
+
+        return false;
+    }
+
+    if (feedbackOffer.value !== 'available') {
+        feedbackFailures[question.uid] = {
+            message:
+                'AI feedback is not available right now. Check your plan or credits and try again.',
+            plansUrl: props.ai?.plans_url ?? null,
+        };
+
+        return false;
+    }
+
+    const index = questions.value.indexOf(question);
+    const turns = index >= 0 ? turnsBefore(index) : [];
+
+    generatingFeedbackFor.value = question.uid;
+    delete feedbackFailures[question.uid];
+
+    try {
+        const result = await autofillQuestionFeedback({
+            topic: topicText,
+            question: questionText,
+            answer,
+            turns,
+        });
+
+        if (!questions.value.includes(question)) {
+            return false;
+        }
+
+        if (answerText(question) !== answerSnapshot) {
+            feedbackFailures[question.uid] = {
+                message:
+                    'Your answer changed while feedback was being generated. Please try again.',
+                plansUrl: null,
+            };
+            toast.error(
+                'Your answer changed while feedback was being generated. Please try again.',
+            );
+
+            return false;
+        }
+
+        applyAutofill(question, feedbackFromAi(result));
+        question.feedback_html = overallFeedbackFromAi(result);
+        feedbackSnapshots[question.uid] = answerSnapshot;
+        applyAiLock(question, true);
+        void holdAiLock(question);
+
+        return true;
+    } catch (caught) {
+        const failure: FeedbackGenerationFailure =
+            caught instanceof AiModeError
+                ? { message: caught.message, plansUrl: caught.plansUrl }
+                : {
+                      message:
+                          'AI Mode is not answering right now. Please try again in a moment.',
+                      plansUrl: null,
+                  };
+
+        feedbackFailures[question.uid] = failure;
+        toast.error(failure.message);
+
+        return false;
+    } finally {
+        if (generatingFeedbackFor.value === question.uid) {
+            generatingFeedbackFor.value = null;
+        }
+    }
+}
+
+const pendingGenerateUid = ref<string | null>(null);
+const generateWarningOpen = ref(false);
+
+/** Move the learner to the overall feedback once it has been written. */
+function focusOverallFeedback(question: PracticeQuestionForm): void {
+    focusElementById(`overall-feedback-${question.uid}`, 10, {
+        block: 'start',
+    });
+}
+
+function startGenerateFeedback(question: PracticeQuestionForm): void {
+    void generateFeedbackFor(question).then((generated) => {
+        if (generated) {
+            focusOverallFeedback(question);
+        }
+    });
+}
+
+/**
+ * A card asks for feedback. When it already holds feedback, the learner first
+ * accepts that replacing it will use extra credit.
+ */
+function requestGenerateFeedback(question: PracticeQuestionForm): void {
+    if (generatingFeedbackFor.value !== null) {
+        return;
+    }
+
+    if (answerText(question).trim() === '') {
+        return;
+    }
+
+    if (hasFeedback(question)) {
+        pendingGenerateUid.value = question.uid;
+        generateWarningOpen.value = true;
+
+        return;
+    }
+
+    startGenerateFeedback(question);
+}
+
+function confirmGenerateFeedback(): void {
+    const uid = pendingGenerateUid.value;
+
+    pendingGenerateUid.value = null;
+    generateWarningOpen.value = false;
+
+    const question = questions.value.find((candidate) => candidate.uid === uid);
+
+    if (question !== undefined) {
+        startGenerateFeedback(question);
+    }
+}
+
+function cancelGenerateFeedback(): void {
+    pendingGenerateUid.value = null;
+}
+
+/** Finish the conversation: mark the active answer, then close when it lands. */
+async function finishRolePlay(): Promise<void> {
+    const question = rolePlayQuestion.value;
+
+    if (question === null || answerText(question).trim() === '') {
+        return;
+    }
+
+    if (await generateFeedbackFor(question)) {
+        rolePlayOpen.value = false;
+        await nextTick();
+        focusOverallFeedback(question);
+    }
 }
 
 /**
@@ -476,6 +821,7 @@ const {
     onLoadLatest: (session) => {
         topic.value = session.topic.name;
         questions.value = questionsFromPayload(session.questions);
+        resetFeedbackSnapshots(questions.value);
     },
     onSaved: (saved) => {
         // A card the server has just created gains the row it was kept in, which
@@ -591,11 +937,21 @@ function removeQuestion(index: number): void {
     // A session always keeps at least one question card.
     if (questions.value.length <= 1) {
         questions.value = [emptyQuestion()];
+        resetFeedbackSnapshots(questions.value);
 
         return;
     }
 
-    questions.value.splice(index, 1);
+    const [removed] = questions.value.splice(index, 1);
+
+    if (removed !== undefined) {
+        delete feedbackSnapshots[removed.uid];
+        delete feedbackFailures[removed.uid];
+
+        if (rolePlayQuestionUid.value === removed.uid) {
+            rolePlayQuestionUid.value = null;
+        }
+    }
 }
 
 function requestRemove(index: number): void {
@@ -659,6 +1015,12 @@ function applyGuidedLiveTranscript(words: string, final: boolean): void {
     }
 }
 
+/** An AI-written question is protected the moment it lands on a card. */
+function lockRolePlayQuestion(question: PracticeQuestionForm): void {
+    applyAiLock(question, true);
+    void holdAiLock(question);
+}
+
 /**
  * The tutor's question becomes a card the learner keeps, so the role-play surface can
  * go away with the words still in the session. An empty card is filled rather than
@@ -677,11 +1039,14 @@ function addRolePlayQuestion(question: string): void {
 
         if (!questionHasContent(current)) {
             current.question_html = html;
+            rolePlayQuestionUid.value = current.uid;
+            lockRolePlayQuestion(current);
 
             return;
         }
 
         if (atLimit.value) {
+            rolePlayQuestionUid.value = null;
             toast.error(
                 'This session already holds 50 questions, so nothing was added.',
             );
@@ -690,7 +1055,11 @@ function addRolePlayQuestion(question: string): void {
         }
 
         guidedAdd();
-        guidedQuestionForm.value.question_html = html;
+        const next = guidedQuestionForm.value;
+
+        next.question_html = html;
+        rolePlayQuestionUid.value = next.uid;
+        lockRolePlayQuestion(next);
 
         return;
     }
@@ -699,12 +1068,15 @@ function addRolePlayQuestion(question: string): void {
 
     if (last !== undefined && !questionHasContent(last)) {
         last.question_html = html;
+        rolePlayQuestionUid.value = last.uid;
+        lockRolePlayQuestion(last);
         focusElementById(`answer-${last.uid}`);
 
         return;
     }
 
     if (atLimit.value) {
+        rolePlayQuestionUid.value = null;
         toast.error(
             'This session already holds 50 questions, so nothing was added.',
         );
@@ -718,6 +1090,8 @@ function addRolePlayQuestion(question: string): void {
 
     if (created !== undefined) {
         created.question_html = html;
+        rolePlayQuestionUid.value = created.uid;
+        lockRolePlayQuestion(created);
         focusElementById(`answer-${created.uid}`);
     }
 }
@@ -752,6 +1126,7 @@ function applyFinished(result: FinishSummary): void {
     }
 
     questions.value = kept.length > 0 ? kept : [emptyQuestion()];
+    resetFeedbackSnapshots(questions.value);
 }
 
 /**
@@ -916,6 +1291,16 @@ const guidedQuestionForm = computed(
         questions.value[
             Math.min(guidedQuestion.value, questions.value.length - 1)
         ]!,
+);
+
+/** Whether this step's answer is the one waiting for feedback. */
+const guidedGeneratingFeedback = computed(
+    () => generatingFeedbackFor.value === guidedQuestionForm.value.uid,
+);
+
+/** What went wrong generating feedback for this step, if anything. */
+const guidedFeedbackFailure = computed(() =>
+    feedbackFailureFor(guidedQuestionForm.value),
 );
 
 /** The feedback box this step shows, or null for the topic and the review. */
@@ -1420,13 +1805,24 @@ onBeforeUnmount(() => {
                 <template v-else-if="guidedView === 'question'">
                     <RolePlayPanel
                         v-if="rolePlayOffer !== 'hidden'"
+                        v-model:open="rolePlayOpen"
+                        v-model:answer="rolePlayAnswerText"
+                        :answer-uid="rolePlayQuestion?.uid"
+                        :can-transcribe="spokenAnswers"
                         :ai="props.ai"
                         :topic="topic"
                         :asked="askedQuestions"
+                        :generating-feedback="rolePlayGeneratingFeedback"
+                        :feedback-error="rolePlayFeedbackFailure?.message ?? ''"
+                        :feedback-plans-url="
+                            rolePlayFeedbackFailure?.plansUrl ?? null
+                        "
                         @question="addRolePlayQuestion"
+                        @finish="finishRolePlay"
                     />
                     <RichTextEditor
                         :id="`question-${guidedQuestionForm.uid}`"
+                        :locked="guidedQuestionForm.aiLocked === true"
                         :model-value="guidedQuestionForm.question_html"
                         label="Tutor's question"
                         placeholder="Paste the tutor's question here¦"
@@ -1434,10 +1830,24 @@ onBeforeUnmount(() => {
                             guidedQuestionForm.question_html = $event
                         "
                     />
-                    <SpeechPlayButton
-                        label="Read the tutor's question aloud"
-                        :target="guidedQuestionTarget"
-                    />
+                    <div class="flex flex-wrap items-center gap-2">
+                        <UnlockQuestionButton
+                            v-if="
+                                guidedQuestionForm.aiLocked === true ||
+                                props.ai !== undefined
+                            "
+                            :id="`question-lock-${guidedQuestionForm.uid}`"
+                            :locked="guidedQuestionForm.aiLocked === true"
+                            :lock-target="
+                                () => lockTargetFor(guidedQuestionForm)
+                            "
+                            @lock="applyAiLock(guidedQuestionForm, $event)"
+                        />
+                        <SpeechPlayButton
+                            label="Read the tutor's question aloud"
+                            :target="guidedQuestionTarget"
+                        />
+                    </div>
                     <p
                         v-if="
                             errorFor(
@@ -1480,6 +1890,44 @@ onBeforeUnmount(() => {
                         label="Read my answer aloud"
                         :target="guidedAnswerTarget"
                     />
+                    <Button
+                        v-if="
+                            feedbackOffer !== 'hidden' &&
+                            canGenerateFeedback(guidedQuestionForm)
+                        "
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="min-h-11 md:min-h-9"
+                        :disabled="generateFeedbackDisabled(guidedQuestionForm)"
+                        data-generate-feedback
+                        @click="requestGenerateFeedback(guidedQuestionForm)"
+                    >
+                        <LoaderCircleIcon
+                            v-if="guidedGeneratingFeedback"
+                            class="animate-spin"
+                            aria-hidden="true"
+                        />
+                        <SparklesIcon v-else aria-hidden="true" />
+                        {{
+                            guidedGeneratingFeedback
+                                ? 'Generating feedback…'
+                                : 'Generate Feedback'
+                        }}
+                    </Button>
+                    <p
+                        v-if="guidedFeedbackFailure !== null"
+                        role="alert"
+                        class="text-xs font-medium text-destructive"
+                    >
+                        {{ guidedFeedbackFailure.message }}
+                        <a
+                            v-if="guidedFeedbackFailure.plansUrl !== null"
+                            :href="guidedFeedbackFailure.plansUrl"
+                            class="font-medium underline underline-offset-2"
+                            >See plans</a
+                        >
+                    </p>
                     <AnswerRecorder
                         label="Record an answer to this question"
                         :storage-key="`answer-recorder-${guidedQuestionForm.uid}`"
@@ -1503,6 +1951,7 @@ onBeforeUnmount(() => {
                         :turns="turnsBefore(guidedQuestion)"
                         :locked="guidedQuestionForm.aiLocked === true"
                         :lock-target="() => lockTargetFor(guidedQuestionForm)"
+                        :unlock-control-id="`question-lock-${guidedQuestionForm.uid}`"
                         @filled="applyAutofill(guidedQuestionForm, $event)"
                         @lock="applyAiLock(guidedQuestionForm, $event)"
                     />
@@ -1682,10 +2131,20 @@ onBeforeUnmount(() => {
 
                 <RolePlayPanel
                     v-if="rolePlayOffer !== 'hidden'"
+                    v-model:open="rolePlayOpen"
+                    v-model:answer="rolePlayAnswerText"
+                    :answer-uid="rolePlayQuestion?.uid"
+                    :can-transcribe="spokenAnswers"
                     :ai="props.ai"
                     :topic="topic"
                     :asked="askedQuestions"
+                    :generating-feedback="rolePlayGeneratingFeedback"
+                    :feedback-error="rolePlayFeedbackFailure?.message ?? ''"
+                    :feedback-plans-url="
+                        rolePlayFeedbackFailure?.plansUrl ?? null
+                    "
                     @question="addRolePlayQuestion"
+                    @finish="finishRolePlay"
                 />
 
                 <div class="grid grid-cols-1 gap-4">
@@ -1770,6 +2229,24 @@ onBeforeUnmount(() => {
                                     :turns="turnsBefore(index)"
                                     :ai-locked="question.aiLocked === true"
                                     :lock-target="() => lockTargetFor(question)"
+                                    :generate-feedback-visible="
+                                        feedbackOffer !== 'hidden' &&
+                                        canGenerateFeedback(question)
+                                    "
+                                    :generate-feedback-disabled="
+                                        generateFeedbackDisabled(question)
+                                    "
+                                    :generating-feedback="
+                                        generatingFeedbackFor === question.uid
+                                    "
+                                    :feedback-generate-error="
+                                        feedbackFailureFor(question)?.message ??
+                                        ''
+                                    "
+                                    :feedback-generate-plans-url="
+                                        feedbackFailureFor(question)
+                                            ?.plansUrl ?? null
+                                    "
                                     @update:feedback="
                                         (type, value) =>
                                             setFeedbackValue(
@@ -1782,6 +2259,9 @@ onBeforeUnmount(() => {
                                         applyAutofill(question, $event)
                                     "
                                     @ai-lock="applyAiLock(question, $event)"
+                                    @generate-feedback="
+                                        requestGenerateFeedback(question)
+                                    "
                                     @remove="requestRemove(index)"
                                 />
 
@@ -1828,6 +2308,22 @@ onBeforeUnmount(() => {
                             :turns="turnsBefore(index)"
                             :ai-locked="question.aiLocked === true"
                             :lock-target="() => lockTargetFor(question)"
+                            :generate-feedback-visible="
+                                feedbackOffer !== 'hidden' &&
+                                canGenerateFeedback(question)
+                            "
+                            :generate-feedback-disabled="
+                                generateFeedbackDisabled(question)
+                            "
+                            :generating-feedback="
+                                generatingFeedbackFor === question.uid
+                            "
+                            :feedback-generate-error="
+                                feedbackFailureFor(question)?.message ?? ''
+                            "
+                            :feedback-generate-plans-url="
+                                feedbackFailureFor(question)?.plansUrl ?? null
+                            "
                             @update:feedback="
                                 (type, value) =>
                                     setFeedbackValue(
@@ -1838,6 +2334,9 @@ onBeforeUnmount(() => {
                             "
                             @autofilled="applyAutofill(question, $event)"
                             @ai-lock="applyAiLock(question, $event)"
+                            @generate-feedback="
+                                requestGenerateFeedback(question)
+                            "
                             @remove="requestRemove(index)"
                         />
                     </div>
@@ -1889,6 +2388,19 @@ onBeforeUnmount(() => {
         <EmptySessionDialog
             v-model:open="emptyOpen"
             @discard="discardEmptySession"
+        />
+
+        <!-- Replacing existing feedback spends credits again, so the learner
+            confirms it first. Only this confirmation starts the call. -->
+        <ConfirmDialog
+            v-model:open="generateWarningOpen"
+            variant="warning"
+            title="Generate feedback again?"
+            description="This question already has feedback. Generating it again will replace the current feedback and use extra credit."
+            confirm-label="Generate Feedback"
+            cancel-label="Cancel"
+            @confirm="confirmGenerateFeedback"
+            @cancel="cancelGenerateFeedback"
         />
     </div>
 </template>

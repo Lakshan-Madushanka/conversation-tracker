@@ -1,8 +1,11 @@
+import { nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import RolePlayPanel from '@/components/RolePlayPanel.vue';
 import { AiModeError, nextRolePlayQuestion } from '@/lib/ai-mode';
-import { setSpeech } from '@/lib/speech';
+import { setRecorder } from '@/lib/recording';
+import { setSpeech, type SpeechHandlers } from '@/lib/speech';
 import type { AiModeConfig } from '@/types';
 
 /**
@@ -38,7 +41,12 @@ let mounted: VueWrapper | undefined;
 
 function render(
     ai: AiModeConfig | undefined,
-    options: { topic?: string; asked?: string[] } = {},
+    options: {
+        topic?: string;
+        asked?: string[];
+        answer?: string;
+        canTranscribe?: boolean;
+    } = {},
 ): VueWrapper {
     mounted = mount(RolePlayPanel, {
         attachTo: document.body,
@@ -46,6 +54,8 @@ function render(
             ai,
             topic: options.topic ?? 'cafés',
             asked: options.asked ?? [],
+            answer: options.answer ?? '',
+            canTranscribe: options.canTranscribe ?? false,
         },
     });
 
@@ -74,6 +84,7 @@ function spokenText(): string | null {
 }
 
 const spoken: { text: string }[] = [];
+const speechHandlers: SpeechHandlers[] = [];
 
 function fakeSpeech(): void {
     setSpeech({
@@ -88,8 +99,9 @@ function fakeSpeech(): void {
                 default: true,
             },
         ],
-        speak: (request): void => {
+        speak: (request, handlers): void => {
             spoken.push({ text: request.text });
+            speechHandlers.push(handlers);
         },
         pause: (): void => {},
         resume: (): void => {},
@@ -98,13 +110,38 @@ function fakeSpeech(): void {
     });
 }
 
+function fakeRecorder(): void {
+    setRecorder({
+        isSupported: () => true,
+        isSecureContext: () => true,
+        hasMicrophone: () => true,
+        isRecording: () => false,
+        isPaused: () => false,
+        start: (): void => {},
+        pause: (): void => {},
+        resume: (): void => {},
+        stop: (): void => {},
+        discard: (): void => {},
+        snapshot: () => null,
+        permissionState: () => Promise.resolve('granted'),
+    });
+}
+
+function answerBox(): HTMLTextAreaElement | null {
+    return document.querySelector<HTMLTextAreaElement>(
+        '[data-role-play-answer]',
+    );
+}
+
 afterEach(() => {
     mounted?.unmount();
     mounted = undefined;
     document.body.innerHTML = '';
     setSpeech(null);
+    setRecorder(null);
     asked.mockReset();
     spoken.length = 0;
+    speechHandlers.length = 0;
 });
 
 describe('what the panel offers', () => {
@@ -291,5 +328,106 @@ describe('a call that did not answer', () => {
         );
 
         expect(link?.getAttribute('href')).toBe('http://localhost/plans');
+    });
+});
+
+describe('answering inside the modal', () => {
+    it('offers the same record control beside the answer', async () => {
+        asked.mockResolvedValue({
+            role: 'a barista',
+            question: 'What did you order?',
+            credits_used: '6',
+            balance: '240.00000000',
+        });
+        fakeSpeech();
+        fakeRecorder();
+
+        const wrapper = render(config(), { canTranscribe: true });
+        await pressAsk();
+
+        expect(
+            document.querySelector('[data-recorder-control="record"]'),
+        ).not.toBeNull();
+        expect(
+            wrapper.findComponent(AnswerRecorder).props('canTranscribe'),
+        ).toBe(true);
+    });
+
+    it('keeps the spoken words beside what was already typed', async () => {
+        asked.mockResolvedValue({
+            role: 'a barista',
+            question: 'What did you order?',
+            credits_used: '6',
+            balance: '240.00000000',
+        });
+        fakeSpeech();
+        fakeRecorder();
+
+        const wrapper = render(config(), {
+            answer: 'I went to the market.',
+            canTranscribe: true,
+        });
+        await pressAsk();
+
+        wrapper
+            .findComponent(AnswerRecorder)
+            .vm.$emit('transcript', 'They had no lemons.');
+        await nextTick();
+
+        expect(wrapper.emitted('update:answer')?.at(-1)).toEqual([
+            'I went to the market.\nThey had no lemons.',
+        ]);
+    });
+
+    it('replaces the live words instead of adding them twice', async () => {
+        asked.mockResolvedValue({
+            role: 'a barista',
+            question: 'What did you order?',
+            credits_used: '6',
+            balance: '240.00000000',
+        });
+        fakeSpeech();
+        fakeRecorder();
+
+        const wrapper = render(config(), {
+            answer: 'I went to the market.',
+            canTranscribe: true,
+        });
+        await pressAsk();
+
+        const recorder = wrapper.findComponent(AnswerRecorder);
+
+        recorder.vm.$emit('transcriptLive', 'They had');
+        await nextTick();
+        recorder.vm.$emit('transcriptLive', 'They had no lemons.');
+        await nextTick();
+        recorder.vm.$emit('transcript', 'They had no lemons.');
+        await nextTick();
+
+        expect(wrapper.emitted('update:answer')?.at(-1)).toEqual([
+            'I went to the market.\nThey had no lemons.',
+        ]);
+    });
+
+    it('puts focus in the answer once the tutor has finished reading', async () => {
+        asked.mockResolvedValue({
+            role: 'a barista',
+            question: 'What did you order?',
+            credits_used: '6',
+            balance: '240.00000000',
+        });
+        fakeSpeech();
+
+        render(config());
+        await pressAsk();
+
+        const box = answerBox();
+
+        expect(box).not.toBeNull();
+        speechHandlers.at(-1)?.onEnd?.();
+        await flushPromises();
+        await nextTick();
+
+        expect(document.activeElement).toBe(box);
     });
 });

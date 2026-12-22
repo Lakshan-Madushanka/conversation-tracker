@@ -20,7 +20,11 @@ final readonly class Money
         return (int) bcadd(bcmul(NumericString::of($dollars), '100', 4), '0.5', 0);
     }
 
-    /** The dollars a cent amount represents, as a decimal string. */
+    /**
+     * The dollars a cent amount represents, as a decimal string.
+     *
+     * @return numeric-string
+     */
     public static function toDollars(int $cents, int $scale = 8): string
     {
         return bcdiv((string) $cents, '100', $scale);

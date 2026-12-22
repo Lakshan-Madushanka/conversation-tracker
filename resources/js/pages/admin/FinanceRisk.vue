@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ShieldAlertIcon } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TrialAcquisitionCost from '@/components/finance/TrialAcquisitionCost.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -73,6 +74,13 @@ function money(cents: number): string {
                 </Link>
             </Button>
         </nav>
+
+        <div class="mb-4">
+            <TrialAcquisitionCost
+                :cents="props.trial_ai_cost_cents"
+                :currency="props.currency"
+            />
+        </div>
 
         <Card>
             <CardHeader>

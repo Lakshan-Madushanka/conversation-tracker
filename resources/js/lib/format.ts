@@ -116,6 +116,21 @@ export function formatCurrency(cents: number, currency = 'usd'): string {
     }).format(cents / 100);
 }
 
+/** Shows small recorded costs without rounding them to zero cents. */
+export function formatDollarCurrency(
+    dollars: string,
+    currency = 'usd',
+): string {
+    const amount = Number(dollars);
+
+    return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency.toUpperCase(),
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 8,
+    }).format(amount);
+}
+
 /**
  * A credit amount stored as a decimal string, shown with grouping and at most
  * two decimals. Credits are precision-preserving in the database; the screen

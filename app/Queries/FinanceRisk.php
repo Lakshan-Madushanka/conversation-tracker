@@ -52,7 +52,7 @@ final readonly class FinanceRisk
             ->get(['user_id', 'ai_charge'])
             ->each(function (Usage $usage) use (&$cost): void {
                 $key = (int) $usage->user_id;
-                $cost[$key] = ($cost[$key] ?? 0) + Money::toCents(NumericString::of($usage->ai_charge));
+                $cost[$key] = bcadd($cost[$key] ?? '0.00000000', NumericString::of($usage->ai_charge), 8);
             });
 
         $users = User::query()
@@ -63,7 +63,7 @@ final readonly class FinanceRisk
         $rows = [];
 
         foreach ($revenue as $userId => $revenueCents) {
-            $costCents = $cost[$userId] ?? 0;
+            $costCents = Money::toCents($cost[$userId] ?? '0');
 
             if ($costCents <= $revenueCents) {
                 continue;

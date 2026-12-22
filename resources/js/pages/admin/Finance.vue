@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { DownloadIcon, TrendingUpIcon } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import FinanceRangePicker from '@/components/finance/FinanceRangePicker.vue';
+import TrialAcquisitionCost from '@/components/finance/TrialAcquisitionCost.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +17,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import {
+    formatCurrency,
+    formatDollarCurrency,
+    formatPercent,
+} from '@/lib/format';
 import { index as financeIndex } from '@/routes/admin/finance';
 import {
     daily as dailyExport,
@@ -221,11 +226,22 @@ function money(cents: number): string {
                 </CardHeader>
                 <CardContent>
                     <p class="text-2xl font-semibold tabular-nums">
-                        {{ money(props.totals.outcome_cents) }}
+                        {{
+                            formatDollarCurrency(
+                                props.totals.outcome_dollars,
+                                props.currency,
+                            )
+                        }}
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        AI cost {{ money(props.totals.ai_cost_cents) }}, fees
-                        {{ money(props.totals.stripe_fee_cents) }}, refunds
+                        AI cost
+                        {{
+                            formatDollarCurrency(
+                                props.totals.ai_cost_dollars,
+                                props.currency,
+                            )
+                        }}, fees {{ money(props.totals.stripe_fee_cents) }},
+                        refunds
                         {{ money(props.totals.refund_cents) }}
                     </p>
                 </CardContent>
@@ -244,12 +260,12 @@ function money(cents: number): string {
                                 : undefined
                         "
                     >
-                        {{ money(props.totals.net_cents) }}
-                    </p>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Trial AI cost
-                        {{ money(props.totals.trial_ai_cost_cents) }}
-                        is acquisition, not counted here
+                        {{
+                            formatDollarCurrency(
+                                props.totals.net_dollars,
+                                props.currency,
+                            )
+                        }}
                     </p>
                 </CardContent>
             </Card>
@@ -271,6 +287,19 @@ function money(cents: number): string {
                     </p>
                 </CardContent>
             </Card>
+        </div>
+
+        <div class="mt-4">
+            <TrialAcquisitionCost
+                :cents="props.totals.trial_ai_cost_cents"
+                :dollars="props.totals.trial_ai_cost_dollars"
+                :credits="props.totals.trial_credits_used"
+                :currency="props.currency"
+            />
+            <p class="mt-2 text-xs text-muted-foreground">
+                Income and fees use nightly statements. Today’s AI cost updates
+                when you refresh this report.
+            </p>
         </div>
 
         <Card class="mt-4">
@@ -332,6 +361,7 @@ function money(cents: number): string {
                         <TableHead>{{ props.trend_label }}</TableHead>
                         <TableHead>Income</TableHead>
                         <TableHead>Outcome</TableHead>
+                        <TableHead>Trial AI cost</TableHead>
                         <TableHead>Net</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -356,7 +386,20 @@ function money(cents: number): string {
                             </div>
                         </TableCell>
                         <TableCell class="tabular-nums">
-                            {{ money(point.outcome_cents) }}
+                            {{
+                                formatDollarCurrency(
+                                    point.outcome_dollars,
+                                    props.currency,
+                                )
+                            }}
+                        </TableCell>
+                        <TableCell class="tabular-nums">
+                            {{
+                                formatDollarCurrency(
+                                    point.trial_ai_cost_dollars,
+                                    props.currency,
+                                )
+                            }}
                         </TableCell>
                         <TableCell
                             class="tabular-nums"
@@ -366,7 +409,12 @@ function money(cents: number): string {
                                     : undefined
                             "
                         >
-                            {{ money(point.net_cents) }}
+                            {{
+                                formatDollarCurrency(
+                                    point.net_dollars,
+                                    props.currency,
+                                )
+                            }}
                         </TableCell>
                     </TableRow>
                 </TableBody>

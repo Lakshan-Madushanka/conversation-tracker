@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { CoinsIcon } from '@lucide/vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TrialAcquisitionCost from '@/components/finance/TrialAcquisitionCost.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -98,6 +99,10 @@ function submit(): void {
         </nav>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <TrialAcquisitionCost
+                :cents="props.trial_ai_cost_cents"
+                :currency="props.currency"
+            />
             <Card>
                 <CardHeader><CardTitle>Granted</CardTitle></CardHeader>
                 <CardContent>

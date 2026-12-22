@@ -27,6 +27,7 @@ final class CreditHealthResource extends JsonResource
      */
     public function __construct(
         private array $summary,
+        private readonly int $trialCost,
         private readonly CarbonImmutable $from,
         private readonly CarbonImmutable $to,
     ) {
@@ -47,6 +48,7 @@ final class CreditHealthResource extends JsonResource
             'summary' => array_merge($this->summary, [
                 'breakage_rate' => round($this->summary['breakage_rate'], 4),
             ]),
+            'trial_ai_cost_cents' => $this->trialCost,
         ];
     }
 }

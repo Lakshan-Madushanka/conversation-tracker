@@ -13,6 +13,7 @@ use App\Http\Resources\CreditHealthResource;
 use App\Models\FinancialTransaction;
 use App\Models\User;
 use App\Queries\CreditHealth;
+use App\Queries\FinanceStatement;
 use App\Support\NumericString;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +32,7 @@ final class AdminCreditHealthController extends Controller
     public function __invoke(
         Request $request,
         CreditHealth $health,
+        FinanceStatement $statement,
         RecordAudit $recordAudit,
     ): Response {
         Gate::authorize('viewAny', FinancialTransaction::class);
@@ -53,6 +55,7 @@ final class AdminCreditHealthController extends Controller
 
         return Inertia::render('admin/CreditHealth', (new CreditHealthResource(
             summary: $health->summary($from, $to),
+            trialCost: $statement->trialCost($from, $to),
             from: $from,
             to: $to,
         ))->resolve() + [

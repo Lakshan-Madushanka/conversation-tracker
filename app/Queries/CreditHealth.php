@@ -7,7 +7,6 @@ namespace App\Queries;
 use App\Enums\FinancialDirection;
 use App\Enums\FinancialTransactionType;
 use App\Models\CreditGrant;
-use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
 use App\Support\NumericString;
 use Carbon\CarbonImmutable;
@@ -22,6 +21,8 @@ use Carbon\CarbonImmutable;
  */
 final readonly class CreditHealth
 {
+    public function __construct(private FinanceStatement $statement) {}
+
     /**
      * @return array{
      *     granted: numeric-string,
@@ -39,10 +40,8 @@ final readonly class CreditHealth
         $used = '0.000000';
         $expired = '0.000000';
 
-        DailyFinancial::query()
-            ->betweenDates($from, $to)
-            ->get(['credits_granted', 'credits_used', 'credits_expired'])
-            ->each(function (DailyFinancial $row) use (&$granted, &$used, &$expired): void {
+        $this->statement->rows($from, $to)
+            ->each(function ($row) use (&$granted, &$used, &$expired): void {
                 $granted = bcadd($granted, NumericString::of($row->credits_granted), 6);
                 $used = bcadd($used, NumericString::of($row->credits_used), 6);
                 $expired = bcadd($expired, NumericString::of($row->credits_expired), 6);

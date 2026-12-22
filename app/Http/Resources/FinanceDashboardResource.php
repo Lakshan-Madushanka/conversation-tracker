@@ -20,14 +20,19 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *     refund_cents: int,
  *     outcome_cents: int,
  *     net_cents: int,
- *     trial_ai_cost_cents: int
+ *     trial_ai_cost_cents: int,
+ *     trial_ai_cost_dollars: numeric-string,
+ *     ai_cost_dollars: numeric-string,
+ *     outcome_dollars: numeric-string,
+ *     net_dollars: numeric-string,
+ *     trial_credits_used: numeric-string
  * }
  */
 final class FinanceDashboardResource extends JsonResource
 {
     /**
      * @param  Totals  $totals
-     * @param  list<array{key: string, label: string, income_cents: int, outcome_cents: int, net_cents: int}>  $series
+     * @param  list<array{key: string, label: string, income_cents: int, outcome_cents: int, net_cents: int, trial_ai_cost_cents: int, trial_ai_cost_dollars: numeric-string, outcome_dollars: numeric-string, net_dollars: numeric-string}>  $series
      * @param  array{mrr_cents: int, active_subscribers: int, on_trial: int, trials_started: int, trials_converted: int, conversion_rate: float, as_of: string, history_starts_at: string|null}  $subscriptions
      */
     public function __construct(

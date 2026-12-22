@@ -18,6 +18,11 @@ function financeDashboard(
             label: '1–31 Dec 2026',
         },
         totals: {
+            trial_credits_used: '10.000000',
+            trial_ai_cost_dollars: '1.00000000',
+            ai_cost_dollars: '3.00000000',
+            outcome_dollars: '3.35000000',
+            net_dollars: '8.65000000',
             income_cents: 1200,
             ai_cost_cents: 300,
             platform_charge_cents: 180,
@@ -29,11 +34,15 @@ function financeDashboard(
         },
         series: [
             {
+                trial_ai_cost_dollars: '1.00000000',
+                outcome_dollars: '3.35000000',
+                net_dollars: '8.65000000',
                 key: '2026-12-01',
                 label: '1 Dec',
                 income_cents: 1200,
                 outcome_cents: 335,
                 net_cents: 865,
+                trial_ai_cost_cents: 100,
             },
         ],
         subscriptions: {
@@ -58,6 +67,20 @@ function linkByText(
 }
 
 describe('the finance dashboard', () => {
+    it('shows sub-cent trial costs and outcomes', () => {
+        const props = financeDashboard();
+        props.totals.trial_ai_cost_dollars = '0.00012500';
+        props.totals.outcome_dollars = '0.00012500';
+        props.series[0].trial_ai_cost_dollars = '0.00012500';
+        props.series[0].outcome_dollars = '0.00012500';
+
+        const wrapper = mount(Finance, { props });
+
+        expect(wrapper.text()).toContain('0.000125');
+        expect(wrapper.find('tbody').text()).toContain('0.000125');
+        wrapper.unmount();
+    });
+
     it('shows the range, trend label, as-of caption and trend row key', () => {
         const props = financeDashboard();
         const wrapper = mount(Finance, { props });
@@ -67,6 +90,7 @@ describe('the finance dashboard', () => {
         expect(wrapper.text()).toContain('As of');
         expect(wrapper.text()).toContain('Trials started and converted within');
         expect(wrapper.text()).toContain('1 Dec');
+        expect(wrapper.text()).toContain('Trial AI cost');
         expect(wrapper.text()).not.toContain('Subscription history begins');
 
         wrapper.unmount();

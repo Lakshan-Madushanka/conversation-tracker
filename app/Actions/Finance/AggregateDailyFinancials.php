@@ -13,14 +13,11 @@ use App\Models\AuditLog;
 use App\Models\CreditGrant;
 use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
-use App\Models\Usage;
-use App\Queries\PlanPriceLookup;
-use App\Support\Money;
+use App\Queries\FinanceUsage;
 use App\Support\NumericString;
 use App\Support\RevenueAccrual;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Laravel\Cashier\Subscription;
 
 /**
  * Rebuilds one date of the finance report from the ledgers.
@@ -51,7 +48,7 @@ final readonly class AggregateDailyFinancials
     public function __construct(
         private RevenueAccrual $accrual,
         private RecordAudit $recordAudit,
-        private PlanPriceLookup $lookup,
+        private FinanceUsage $usage,
     ) {}
 
     public function handle(CarbonImmutable $date): void
@@ -64,7 +61,7 @@ final readonly class AggregateDailyFinancials
         $buckets = [];
 
         $this->addTransactions($buckets, $day, $from, $to);
-        $this->addUsage($buckets, $from, $to);
+        $this->addUsage($buckets, $from);
         $expired = $this->addCreditMovement($buckets, $from, $to);
 
         DB::transaction(function () use ($buckets, $day): void {
@@ -170,34 +167,14 @@ final readonly class AggregateDailyFinancials
     private function addUsage(
         array &$buckets,
         CarbonImmutable $from,
-        CarbonImmutable $to,
     ): void {
-        $plansByPrice = $this->lookup->plansByPrice();
-
-        Usage::query()
-            ->with('subscription')
-            ->whereBetween('created_at', [$from, $to])
-            ->each(function (Usage $usage) use (&$buckets, $plansByPrice): void {
-                $plan = $usage->subscription instanceof Subscription
-                    ? $plansByPrice->get((string) $usage->subscription->stripe_price)?->slug
-                    : null;
-                $key = $this->key($plan, $usage->feature->value, $usage->ai_model_id);
-                $buckets[$key] ??= $this->emptyBucket($plan, $usage->feature->value, $usage->ai_model_id);
-
-                $aiCost = Money::toCents(NumericString::of($usage->ai_charge));
-
-                $buckets[$key]['ai_cost_cents'] += $aiCost;
-                $buckets[$key]['platform_charge_cents'] += Money::toCents(NumericString::of($usage->platform_charge));
-                $buckets[$key]['credits_used'] = bcadd(
-                    $buckets[$key]['credits_used'],
-                    NumericString::of($usage->credits_used),
-                    6,
-                );
-
-                if ($usage->subscription_id === null) {
-                    $buckets[$key]['trial_ai_cost_cents'] += $aiCost;
-                }
-            });
+        foreach ($this->usage->forDay($from) as $key => $usage) {
+            $buckets[$key] ??= $this->emptyBucket($usage['plan'], $usage['feature'], $usage['ai_model_id']);
+            $buckets[$key]['ai_cost_cents'] = $usage['ai_cost_cents'];
+            $buckets[$key]['trial_ai_cost_cents'] = $usage['trial_ai_cost_cents'];
+            $buckets[$key]['platform_charge_cents'] = $usage['platform_charge_cents'];
+            $buckets[$key]['credits_used'] = $usage['credits_used'];
+        }
     }
 
     /**

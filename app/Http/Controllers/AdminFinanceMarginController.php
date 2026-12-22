@@ -11,6 +11,7 @@ use App\Http\Resources\FinanceMarginResource;
 use App\Models\FinancialTransaction;
 use App\Models\User;
 use App\Queries\FinanceMargin;
+use App\Queries\FinanceStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,7 @@ final class AdminFinanceMarginController extends Controller
     public function __invoke(
         Request $request,
         FinanceMargin $margin,
+        FinanceStatement $statement,
         RecordAudit $recordAudit,
     ): Response {
         Gate::authorize('viewAny', FinancialTransaction::class);
@@ -54,6 +56,7 @@ final class AdminFinanceMarginController extends Controller
             byFeature: $margin->byFeature($from, $to),
             byModel: $margin->byModel($from, $to),
             byProvider: $margin->byProvider($from, $to),
+            trialCost: $statement->trialCost($from, $to),
             from: $from,
             to: $to,
         ))->resolve());

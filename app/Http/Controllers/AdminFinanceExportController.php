@@ -8,9 +8,9 @@ use App\Actions\Audit\RecordAudit;
 use App\Enums\AuditAction;
 use App\Enums\AuditActorType;
 use App\Models\AiModel;
-use App\Models\DailyFinancial;
 use App\Models\FinancialTransaction;
 use App\Models\User;
+use App\Queries\FinanceStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -72,19 +72,15 @@ final class AdminFinanceExportController extends Controller
         }, $this->filename('financial-transactions', $from, $to), ['Content-Type' => 'text/csv']);
     }
 
-    public function daily(Request $request, RecordAudit $recordAudit): StreamedResponse
+    public function daily(Request $request, RecordAudit $recordAudit, FinanceStatement $statement): StreamedResponse
     {
         Gate::authorize('export', FinancialTransaction::class);
 
         [$from, $to] = $this->range($request);
 
-        $rows = DailyFinancial::query()
-            ->with('aiModel')
-            ->betweenDates($from, $to)
-            ->orderBy('date')
-            ->orderBy('plan')
-            ->orderBy('feature')
-            ->get();
+        $rows = $statement->rows($from, $to)->sortBy([
+            ['date', 'asc'], ['plan', 'asc'], ['feature', 'asc'],
+        ]);
 
         $this->audit($request, $recordAudit, 'daily', $from, $to);
 

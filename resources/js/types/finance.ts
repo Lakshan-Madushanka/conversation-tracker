@@ -1,5 +1,10 @@
 /** Income, outcome and the net between them for one reporting window. */
 export interface FinanceTotals {
+    trial_credits_used: string;
+    trial_ai_cost_dollars: string;
+    ai_cost_dollars: string;
+    outcome_dollars: string;
+    net_dollars: string;
     income_cents: number;
     ai_cost_cents: number;
     platform_charge_cents: number;
@@ -38,11 +43,15 @@ export type FinanceSelection =
 
 /** One point on the dashboard's day, week or month trend. */
 export interface FinanceSeriesPoint {
+    trial_ai_cost_dollars: string;
+    outcome_dollars: string;
+    net_dollars: string;
     key: string;
     label: string;
     income_cents: number;
     outcome_cents: number;
     net_cents: number;
+    trial_ai_cost_cents: number;
 }
 
 /** The subscription measures the dashboard watches alongside the money. */
@@ -104,6 +113,7 @@ export interface FinanceProviderMargin extends FinanceUsageMargin {
 /** The margin screen payload: one table per dimension. */
 export interface FinanceMargin {
     currency: string;
+    trial_ai_cost_cents: number;
     range: { from: string; to: string };
     by_plan: FinancePlanMargin[];
     by_feature: FinanceFeatureMargin[];
@@ -125,6 +135,7 @@ export interface CreditHealthSummary {
 /** The credit health payload. */
 export interface CreditHealth {
     currency: string;
+    trial_ai_cost_cents: number;
     range: { from: string; to: string };
     summary: CreditHealthSummary;
 }
@@ -152,6 +163,7 @@ export interface UsageSpikeRow {
 /** The risk screen payload. */
 export interface FinanceRisk {
     currency: string;
+    trial_ai_cost_cents: number;
     range: { from: string; to: string };
     negative_margin: NegativeMarginRow[];
     usage_spikes: UsageSpikeRow[];

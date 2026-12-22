@@ -11,6 +11,7 @@ use App\Http\Resources\FinanceRiskResource;
 use App\Models\FinancialTransaction;
 use App\Models\User;
 use App\Queries\FinanceRisk;
+use App\Queries\FinanceStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +27,7 @@ final class AdminFinanceRiskController extends Controller
     public function __invoke(
         Request $request,
         FinanceRisk $risk,
+        FinanceStatement $statement,
         RecordAudit $recordAudit,
     ): Response {
         Gate::authorize('viewAny', FinancialTransaction::class);
@@ -49,6 +51,7 @@ final class AdminFinanceRiskController extends Controller
         return Inertia::render('admin/FinanceRisk', (new FinanceRiskResource(
             negativeMargin: $risk->negativeMargin($from, $now),
             usageSpikes: $risk->usageSpikes($now),
+            trialCost: $statement->trialCost($from, $now),
             from: $from,
             to: $now,
         ))->resolve());

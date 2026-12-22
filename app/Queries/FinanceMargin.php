@@ -24,6 +24,8 @@ use Illuminate\Support\Collection;
  */
 final readonly class FinanceMargin
 {
+    public function __construct(private FinanceStatement $statement) {}
+
     /**
      * @return list<array{plan: string, label: string, income_cents: int, ai_cost_cents: int, platform_charge_cents: int, net_cents: int}>
      */
@@ -140,10 +142,7 @@ final readonly class FinanceMargin
      */
     private function rows(CarbonImmutable $from, CarbonImmutable $to): Collection
     {
-        return DailyFinancial::query()
-            ->with('aiModel')
-            ->betweenDates($from, $to)
-            ->get();
+        return $this->statement->rows($from, $to);
     }
 
     /**

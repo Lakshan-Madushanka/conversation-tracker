@@ -21,6 +21,7 @@ final class FinanceRiskResource extends JsonResource
     public function __construct(
         private readonly array $negativeMargin,
         private readonly array $usageSpikes,
+        private readonly int $trialCost,
         private readonly CarbonImmutable $from,
         private readonly CarbonImmutable $to,
     ) {
@@ -40,6 +41,7 @@ final class FinanceRiskResource extends JsonResource
             ],
             'negative_margin' => $this->negativeMargin,
             'usage_spikes' => $this->usageSpikes,
+            'trial_ai_cost_cents' => $this->trialCost,
         ];
     }
 }

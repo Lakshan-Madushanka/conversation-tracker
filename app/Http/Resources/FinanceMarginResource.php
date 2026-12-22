@@ -25,6 +25,7 @@ final class FinanceMarginResource extends JsonResource
         private readonly array $byFeature,
         private readonly array $byModel,
         private readonly array $byProvider,
+        private readonly int $trialCost,
         private readonly CarbonImmutable $from,
         private readonly CarbonImmutable $to,
     ) {
@@ -46,6 +47,7 @@ final class FinanceMarginResource extends JsonResource
             'by_feature' => $this->byFeature,
             'by_model' => $this->byModel,
             'by_provider' => $this->byProvider,
+            'trial_ai_cost_cents' => $this->trialCost,
         ];
     }
 }

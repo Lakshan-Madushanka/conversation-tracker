@@ -16,7 +16,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
 
 - **The overview is the `/admin` landing page.** The account list moves to `/admin/accounts` and keeps its route name (`admin.accounts.index`), so existing links and actions are unaffected. There is no redirect alias for old `/admin?page=…` bookmarks: `/admin` still exists and now opens the overview, ignoring the old list query.
 - **Admins land on `/admin`.** After any sign-in, an admin lands on the overview, and opening Home or a guest screen as an admin also sends them to `/admin`. A safe remembered address still wins, so a guest sent to sign in from a deeper screen returns there. Learners keep Home as their landing page.
-- **One window everywhere: Last 30 days.** Finance pulse, subscriber counts and every attention link use the directory's own Last 30 days window (`SubscriberPeriod::Last30`), so the dashboard and the filtered screens it opens always agree. Finance totals come from the nightly statement, exactly as on the Finance screen; the dashboard does not invent live figures or add up raw ledgers separately.
+- **One window everywhere: Last 30 days.** Finance pulse, subscriber counts and every attention link use the directory's own Last 30 days window (`SubscriberPeriod::Last30`), so the dashboard and the filtered screens it opens use the same dates. Finance totals use the shared Finance overview query, including today's recorded AI usage and nightly income and fees. The overview displays money in cents.
 - **Gated and audited like the money screens.** Opening the overview asks the same finance-view policy as the other finance reports, not only the admin middleware, and writes one `finance.report.viewed` audit row with report `admin_dashboard` and window `last30`. No new audit action case is added. A refused request writes nothing, and nothing else on the read path writes.
 - **Recent activity shows changes, not views.** The activity feed excludes read-only report-view events (`FinanceReportViewed`, `FinanceSubscribersViewed`), so the dashboard's own view rows — and those from opening Finance or Subscribers — cannot crowd out real changes. The full trail in the Audit log still contains every view.
 - **Needs attention is a short, honest queue.** It covers past-due subscribers, canceled-in-grace subscribers, net-negative subscribers over the window, negative-margin accounts over the window, and the live outstanding credit balance. The first four are alerts and appear only when their count is above zero; when all four are zero the card shows a calm all-clear state. The outstanding balance is a neutral informational row and is always shown.
@@ -29,7 +29,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
 ### Assumptions
 
 - A small operator team runs one installation, as [F16](feature-Admin%20account%20management.md) assumes. Account, audit and transaction volumes are small enough that the fixed set of summary queries stays quick; the query count must not grow with rows.
-- The nightly statement may not yet include today. The dashboard shows the statement's figures as they are — zero for an unaggregated day — rather than presenting a different live figure that would disagree with Finance.
+- Today's income and fees may not yet appear in the nightly statement. Today's AI usage is included through the shared Finance query. The Finance screen can show fractional-cent costs from recorded usage.
 - The existing subscriber, finance, risk and credit queries are the source of truth for their measures. The overview reuses them instead of defining parallel formulas.
 - Report views are informational, not changes. Treating them as activity-feed noise is a presentation choice; the audit trail remains complete.
 
@@ -64,7 +64,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
 ### Finance pulse
 
 6. Five stat tiles sit at the top: **MRR**, **Active subscribers**, **Trials running**, **Income · last 30 days** and **Net profit · last 30 days**.
-7. The figures use the same computations as the Finance screen for the same window: income, outcome and net come from the nightly statement; MRR, active subscribers and trials running come from the finance overview's subscription measure. MRR is computed once per request.
+7. The figures use the same Finance overview query for the same window. Income and fees come from nightly statements, while today's AI usage contributes to outcome and net. MRR, active subscribers and trials running come from the finance overview's subscription measure. MRR is computed once per request.
 8. The window is named on the page with its dates, and the section links to Finance.
 9. A negative net profit is shown as a negative value with destructive styling; no state relies on colour alone.
 
@@ -118,7 +118,7 @@ The line this feature never crosses is the same one [F16](feature-Admin%20accoun
 - **An admin opens the dashboard repeatedly.** Each view adds its audit row, but view rows are excluded from the activity feed; the Audit log still shows them.
 - **An old `/admin?page=2` bookmark.** It opens the overview; the stale query is ignored. No redirect is kept for the former account-list address.
 - **A learner or guest opens `/admin`.** The learner receives 403; the guest signs in and lands on the overview.
-- **Today's statement has not run yet.** Income, outcome and net cover the days already aggregated and may read zero for today, exactly as on the Finance screen.
+- **Today's statement has not run yet.** Income and fees cover the days already aggregated. Today's AI usage contributes to outcome and net through the shared Finance query, with the overview displaying whole cents.
 - **A count and its linked list look different.** They must not. A mismatch is a defect in the link filters or the shared computation, not an accepted rounding difference.
 - **Data grows.** More accounts and audit rows change the values, never the number of queries.
 

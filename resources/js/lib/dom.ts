@@ -26,7 +26,9 @@ export function focusElementById(
 
                         const target =
                             (options.scrollTargetId !== undefined
-                                ? document.getElementById(options.scrollTargetId)
+                                ? document.getElementById(
+                                      options.scrollTargetId,
+                                  )
                                 : null) ?? element;
                         const topOffset = options.topOffset ?? 16;
 

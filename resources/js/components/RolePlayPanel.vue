@@ -373,15 +373,14 @@ async function ask(): Promise<void> {
                         :disabled="offer !== 'available' || !hasTopic"
                         @click="ask"
                     >
-                        <SparklesIcon
-                            class="text-primary"
-                            aria-hidden="true"
-                        />
+                        <SparklesIcon class="text-primary" aria-hidden="true" />
                         Try again
                     </Button>
 
                     <div v-if="askedOne" class="space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
                             <span
                                 class="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground"
                             >

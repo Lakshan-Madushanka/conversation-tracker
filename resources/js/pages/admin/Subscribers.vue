@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowUpDownIcon, DownloadIcon, SearchIcon, UsersIcon } from '@lucide/vue';
+import {
+    ArrowUpDownIcon,
+    DownloadIcon,
+    SearchIcon,
+    UsersIcon,
+} from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +36,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { formatCredits, formatCurrency, formatDollarCurrency, shortDate } from '@/lib/format';
+import {
+    formatCredits,
+    formatCurrency,
+    formatDollarCurrency,
+    shortDate,
+} from '@/lib/format';
 import { jsonRequest } from '@/lib/http';
 import {
     exportMethod,
@@ -694,7 +704,9 @@ function endsLabel(row: AdminSubscriberRow): string {
                                     variant="ghost"
                                     size="sm"
                                     class="-me-3"
-                                    @click="sortBy('outcome_high', 'outcome_low')"
+                                    @click="
+                                        sortBy('outcome_high', 'outcome_low')
+                                    "
                                 >
                                     Outcome
                                     <ArrowUpDownIcon aria-hidden="true" />

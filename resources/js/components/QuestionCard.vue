@@ -160,6 +160,7 @@ function applyLiveTranscript(words: string): void {
                 <div class="flex flex-wrap items-center gap-2">
                     <UnlockQuestionButton
                         v-if="props.aiLocked || props.ai !== undefined"
+                        :id="`question-lock-${props.uid}`"
                         :locked="props.aiLocked"
                         :lock-target="props.lockTarget"
                         @lock="emit('aiLock', $event)"
@@ -333,6 +334,7 @@ function applyLiveTranscript(words: string): void {
                     :turns="props.turns"
                     :locked="props.aiLocked"
                     :lock-target="props.lockTarget"
+                    :unlock-control-id="`question-lock-${props.uid}`"
                     @filled="emit('autofilled', $event)"
                     @lock="emit('aiLock', $event)"
                 />

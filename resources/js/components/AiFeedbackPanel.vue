@@ -44,6 +44,8 @@ const props = defineProps<{
     locked: boolean;
     /** Saves the card and reports where it lives on the server. */
     lockTarget: () => Promise<AiLockTarget>;
+    /** The unlock control to jump to from the locked notice. */
+    unlockControlId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -188,8 +190,14 @@ function show(caught: unknown): void {
 
         <p v-if="props.locked" class="mt-2 text-xs text-muted-foreground">
             The feedback on this question was written by the AI, so the question
-            and boxes are locked. Use Unlock to edit beside the question to
-            change them.
+            and boxes are locked. Use
+            <a
+                v-if="props.unlockControlId"
+                :href="`#${props.unlockControlId}`"
+                class="font-medium underline underline-offset-2"
+                >Unlock to edit</a
+            ><template v-else>Unlock to edit</template>
+            beside the question to change them.
         </p>
 
         <p v-if="cost !== ''" class="mt-2 text-xs text-muted-foreground">

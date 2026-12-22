@@ -1836,6 +1836,7 @@ onBeforeUnmount(() => {
                                 guidedQuestionForm.aiLocked === true ||
                                 props.ai !== undefined
                             "
+                            :id="`question-lock-${guidedQuestionForm.uid}`"
                             :locked="guidedQuestionForm.aiLocked === true"
                             :lock-target="
                                 () => lockTargetFor(guidedQuestionForm)
@@ -1950,6 +1951,7 @@ onBeforeUnmount(() => {
                         :turns="turnsBefore(guidedQuestion)"
                         :locked="guidedQuestionForm.aiLocked === true"
                         :lock-target="() => lockTargetFor(guidedQuestionForm)"
+                        :unlock-control-id="`question-lock-${guidedQuestionForm.uid}`"
                         @filled="applyAutofill(guidedQuestionForm, $event)"
                         @lock="applyAiLock(guidedQuestionForm, $event)"
                     />

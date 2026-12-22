@@ -26,8 +26,10 @@ const props = withDefaults(
         locked?: boolean;
         /** Saves the card and reports where it lives on the server. */
         lockTarget: () => Promise<AiLockTarget>;
+        /** Stable id for hash links that should move focus to this control. */
+        id?: string;
     }>(),
-    { locked: false },
+    { locked: false, id: undefined },
 );
 
 const emit = defineEmits<{
@@ -111,14 +113,15 @@ async function lock(): Promise<void> {
                     </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                    Lock this question to protect the question and
-                    feedback from edits
+                    Lock this question to protect the question and feedback from
+                    edits
                 </TooltipContent>
             </Tooltip>
 
             <Tooltip v-else>
                 <TooltipTrigger as-child>
                     <Button
+                        :id="props.id"
                         type="button"
                         variant="outline"
                         size="sm"
@@ -132,8 +135,7 @@ async function lock(): Promise<void> {
                     </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                    Unlock this question to edit the question and
-                    feedback
+                    Unlock this question to edit the question and feedback
                 </TooltipContent>
             </Tooltip>
         </TooltipProvider>

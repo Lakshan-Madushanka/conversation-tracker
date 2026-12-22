@@ -34,10 +34,18 @@ it('shows the learner their balance, grants, use and payments', function (): voi
         'expires_at' => now()->addMonth(),
     ]);
 
-    Usage::factory()->create([
+    $older = Usage::factory()->create([
         'user_id' => $learner->id,
         'feature' => AiFeature::RolePlayQuestion,
-        'credits_used' => '40.000000',
+        'credits_used' => '15.000000',
+        'created_at' => now()->subMinutes(5),
+    ]);
+
+    $newer = Usage::factory()->create([
+        'user_id' => $learner->id,
+        'feature' => AiFeature::FeedbackAutofill,
+        'credits_used' => '25.000000',
+        'created_at' => now(),
     ]);
 
     FinancialTransaction::factory()->create([
@@ -61,11 +69,15 @@ it('shows the learner their balance, grants, use and payments', function (): voi
             ->where('grants.0.type_label', 'Plan')
             ->where('grants.0.credits', '100.00000000')
             ->where('grants.0.remaining', '60.00000000')
-            ->has('usage', 1)
-            ->where('usage.0.feature', 'role_play_question')
-            ->where('usage.0.label', 'Role-play question')
-            ->where('usage.0.credits', '40.000000')
-            ->where('usage.0.calls', 1)
+            ->has('usage', 2)
+            ->where('usage.0.feature', 'feedback_autofill')
+            ->where('usage.0.label', 'Answer feedback')
+            ->where('usage.0.credits', '25.00000000')
+            ->where('usage.0.created_at', $newer->created_at?->toIso8601String())
+            ->where('usage.1.feature', 'role_play_question')
+            ->where('usage.1.label', 'Role-play question')
+            ->where('usage.1.credits', '15.00000000')
+            ->where('usage.1.created_at', $older->created_at?->toIso8601String())
             ->has('payments', 1)
             ->where('payments.0.type', 'topup')
             ->where('payments.0.type_label', 'Top-up')

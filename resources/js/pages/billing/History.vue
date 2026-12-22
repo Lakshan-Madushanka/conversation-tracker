@@ -16,7 +16,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { formatCredits, formatCurrency, shortDate } from '@/lib/format';
+import {
+    formatCredits,
+    formatCurrency,
+    shortDate,
+    shortDateTime,
+} from '@/lib/format';
 import { index as plansIndex } from '@/routes/plans';
 import type { BillingHistory } from '@/types';
 
@@ -187,24 +192,25 @@ function money(cents: number): string {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Feature</TableHead>
-                                <TableHead>Calls</TableHead>
                                 <TableHead>Credits used</TableHead>
+                                <TableHead>When</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow
-                                v-for="row in props.usage"
-                                :key="row.feature"
-                            >
+                            <TableRow v-for="row in props.usage" :key="row.id">
                                 <TableCell class="font-medium">{{
                                     row.label
                                 }}</TableCell>
                                 <TableCell class="tabular-nums">{{
-                                    row.calls
-                                }}</TableCell>
-                                <TableCell class="tabular-nums">{{
                                     formatCredits(row.credits)
                                 }}</TableCell>
+                                <TableCell class="whitespace-nowrap">
+                                    {{
+                                        row.created_at === null
+                                            ? '�?"'
+                                            : shortDateTime(row.created_at)
+                                    }}
+                                </TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>

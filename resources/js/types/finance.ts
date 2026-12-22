@@ -207,12 +207,13 @@ export interface BillingGrant {
     created_at: string | null;
 }
 
-/** What one AI feature drew from the learner's credits. */
+/** One AI call the learner spent credits on. */
 export interface BillingUsageRow {
+    id: number;
     feature: string;
     label: string;
     credits: string;
-    calls: number;
+    created_at: string | null;
 }
 
 /** One money movement the ledger recorded for the learner. */

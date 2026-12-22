@@ -82,6 +82,30 @@ export function shortDate(iso: string): string {
 }
 
 /**
+ * Turns an ISO timestamp into a local date and time such as "12 Oct, 14:30",
+ * keeping the year only when it is not the current one. Returns an empty
+ * string when the timestamp cannot be read.
+ */
+export function shortDateTime(iso: string): string {
+    const time = Date.parse(iso);
+
+    if (Number.isNaN(time)) {
+        return '';
+    }
+
+    const date = new Date(time);
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+
+    return new Intl.DateTimeFormat(undefined, {
+        day: 'numeric',
+        month: 'short',
+        ...(sameYear ? {} : { year: 'numeric' }),
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(date);
+}
+
+/**
  * A money amount the reports store as integer cents, shown as currency.
  * The default currency matches the one billing configures.
  */

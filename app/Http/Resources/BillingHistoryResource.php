@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Enums\AiFeature;
 use App\Models\CreditGrant;
 use App\Models\FinancialTransaction;
+use App\Models\Usage;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 
 /**
  * The learner's billing screen: plan and trial state, the credit balance, the
- * recent grants, use by feature and the money the ledger recorded.
+ * recent grants, each AI call's credit spend, and the money the ledger recorded.
  *
  * Credits are shown as credits. The AI cost and platform-charge split stays in
  * the admin reports, because it is the operator's margin rather than something
@@ -24,7 +24,7 @@ use Illuminate\Support\Collection;
 final class BillingHistoryResource extends JsonResource
 {
     /**
-     * @param  array{balance: numeric-string, subscription: array{plan: string|null, scheduled_plan: string|null, subscribed: bool, on_trial: bool, trial_ends_at: CarbonInterface|null, ends_at: CarbonInterface|null, on_grace_period: bool}, grants: Collection<int, CreditGrant>, usage: list<array{feature: AiFeature, credits: numeric-string, calls: int}>, payments: Collection<int, FinancialTransaction>}  $history
+     * @param  array{balance: numeric-string, subscription: array{plan: string|null, scheduled_plan: string|null, subscribed: bool, on_trial: bool, trial_ends_at: CarbonInterface|null, ends_at: CarbonInterface|null, on_grace_period: bool}, grants: Collection<int, CreditGrant>, usage: Collection<int, Usage>, payments: Collection<int, FinancialTransaction>}  $history
      */
     public function __construct(User $user, private array $history)
     {
@@ -57,12 +57,13 @@ final class BillingHistoryResource extends JsonResource
                 'expires_at' => $grant->expires_at->toIso8601String(),
                 'created_at' => $grant->created_at?->toIso8601String(),
             ])->values()->all(),
-            'usage' => array_map(fn (array $row): array => [
-                'feature' => $row['feature']->value,
-                'label' => $row['feature']->label(),
-                'credits' => $row['credits'],
-                'calls' => $row['calls'],
-            ], $this->history['usage']),
+            'usage' => $this->history['usage']->map(fn (Usage $usage): array => [
+                'id' => $usage->id,
+                'feature' => $usage->feature->value,
+                'label' => $usage->feature->label(),
+                'credits' => $usage->credits_used,
+                'created_at' => $usage->created_at?->toIso8601String(),
+            ])->values()->all(),
             'payments' => $this->history['payments']->map(fn (FinancialTransaction $payment): array => [
                 'id' => $payment->id,
                 'type' => $payment->type->value,

@@ -37,7 +37,7 @@ const offer = computed(() => aiOffer(props.ai, 'topic_suggestion'));
             class="min-h-11 md:min-h-9"
             @click="open = true"
         >
-            <SparklesIcon aria-hidden="true" />
+            <SparklesIcon aria-hidden="true" class="text-primary"/>
             Suggest a topic
         </Button>
 

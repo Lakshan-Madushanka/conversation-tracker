@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { CheckIcon, LoaderCircleIcon, SparklesIcon } from '@lucide/vue';
+import {
+    AlertCircleIcon,
+    BotIcon,
+    CheckIcon,
+    CoinsIcon,
+    LoaderCircleIcon,
+    MessageSquareTextIcon,
+    SparklesIcon,
+    UserRoundIcon,
+    WandSparklesIcon,
+} from '@lucide/vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import AvatarNarrator from '@/components/AvatarNarrator.vue';
 import { Button } from '@/components/ui/button';
@@ -213,15 +223,54 @@ async function ask(): Promise<void> {
 
 <template>
     <div v-if="offer !== 'hidden'">
-        <div class="rounded-lg border bg-muted/20 p-3 sm:p-4">
-            <div class="flex flex-wrap items-center gap-2">
-                <p class="text-sm font-medium">AI role-play</p>
+        <div
+            class="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/5 via-background to-muted/30 p-3.5 shadow-xs transition-colors sm:p-4"
+        >
+            <div class="flex flex-wrap items-center gap-3">
+                <div
+                    class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15"
+                    aria-hidden="true"
+                >
+                    <BotIcon class="size-5" />
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <p class="text-sm font-semibold tracking-tight">
+                            AI role-play
+                        </p>
+                        <SparklesIcon
+                            class="size-3.5 text-primary"
+                            aria-hidden="true"
+                        />
+                    </div>
+                    <p
+                        v-if="offer === 'available' && hasTopic"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Practise a spoken turn with an AI tutor on this topic.
+                    </p>
+                    <p
+                        v-else-if="offer === 'available' && !hasTopic"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Add a topic first — the tutor writes the question from
+                        it.
+                    </p>
+                    <p
+                        v-else-if="offer === 'unavailable'"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Ask an administrator to configure this AI feature.
+                    </p>
+                </div>
 
                 <a
                     v-if="offer === 'out_of_credits'"
                     :href="props.ai?.plans_url ?? '#'"
-                    class="ml-auto text-sm font-medium underline underline-offset-2"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-warning-border bg-warning-muted px-3 py-1.5 text-xs font-medium text-warning-foreground underline-offset-2 hover:underline md:min-h-9"
                 >
+                    <CoinsIcon class="size-3.5 shrink-0" aria-hidden="true" />
                     You are out of AI credits — see plans
                 </a>
 
@@ -230,122 +279,155 @@ async function ask(): Promise<void> {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="ml-auto min-h-11 md:min-h-9"
+                    class="min-h-11 shrink-0 border-primary/30 bg-background/80 hover:bg-primary/5 hover:text-primary md:min-h-9"
                     :disabled="offer !== 'available' || !hasTopic || asking"
                     data-role-play-ask
                     @click="openRolePlay"
                 >
                     <LoaderCircleIcon
                         v-if="asking"
-                        class="animate-spin"
+                        class="animate-spin text-primary"
                         aria-hidden="true"
                     />
-                    <SparklesIcon v-else aria-hidden="true" />
+                    <WandSparklesIcon
+                        v-else
+                        class="text-primary"
+                        aria-hidden="true"
+                    />
                     {{ askedOne ? 'Continue role-play' : 'Ask a question' }}
                 </Button>
             </div>
-
-            <p
-                v-if="offer === 'available' && !hasTopic"
-                class="mt-2 text-xs text-muted-foreground"
-            >
-                Add a topic first — the tutor writes the question from it.
-            </p>
-
-            <p
-                v-if="offer === 'unavailable'"
-                class="mt-2 text-xs text-muted-foreground"
-            >
-                Ask an administrator to configure this AI feature.
-            </p>
         </div>
 
         <Dialog :open="open" @update:open="changeOpen">
             <DialogContent
-                class="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+                class="max-h-[90dvh] gap-5 overflow-y-auto p-5 sm:max-w-xl sm:p-6"
                 data-role-play-dialog
             >
                 <DialogHeader>
-                    <DialogTitle>AI role-play</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            askedOne
-                                ? `You are practising with ${role}.`
-                                : 'Your tutor is getting ready to ask a question.'
-                        }}
-                    </DialogDescription>
+                    <div class="flex items-start gap-3 pr-6">
+                        <div
+                            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20"
+                            aria-hidden="true"
+                        >
+                            <BotIcon class="size-5" />
+                        </div>
+                        <div class="space-y-1 text-left">
+                            <DialogTitle class="flex items-center gap-1.5">
+                                AI role-play
+                                <SparklesIcon
+                                    class="size-4 text-primary"
+                                    aria-hidden="true"
+                                />
+                            </DialogTitle>
+                            <DialogDescription>
+                                {{
+                                    askedOne
+                                        ? `You are practising with ${role}.`
+                                        : 'Your tutor is getting ready to ask a question.'
+                                }}
+                            </DialogDescription>
+                        </div>
+                    </div>
                 </DialogHeader>
 
                 <div class="space-y-4">
                     <div
                         v-if="asking"
                         role="status"
-                        class="flex items-center gap-2 text-sm text-muted-foreground"
+                        class="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-medium text-foreground"
                     >
                         <LoaderCircleIcon
-                            class="size-4 animate-spin"
+                            class="size-4 shrink-0 animate-spin text-primary"
                             aria-hidden="true"
                         />
-                        Asking the tutor…
+                        <span>Asking the tutor…</span>
                     </div>
 
-                    <p
+                    <div
                         v-if="refusal !== ''"
                         role="alert"
-                        class="text-xs text-muted-foreground"
+                        class="flex items-start gap-2.5 rounded-xl border border-destructive-border bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive"
                     >
-                        {{ refusal }}
-                        <a
-                            v-if="refusalPlansUrl !== null"
-                            :href="refusalPlansUrl"
-                            class="font-medium underline underline-offset-2"
-                            >See plans</a
-                        >
-                    </p>
+                        <AlertCircleIcon
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <p class="leading-relaxed">
+                            {{ refusal }}
+                            <a
+                                v-if="refusalPlansUrl !== null"
+                                :href="refusalPlansUrl"
+                                class="ml-1 font-semibold underline underline-offset-2"
+                                >See plans</a
+                            >
+                        </p>
+                    </div>
 
                     <Button
                         v-if="!askedOne && !asking && refusal !== ''"
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="min-h-11 md:min-h-9"
+                        class="min-h-11 border-primary/30 md:min-h-9"
                         :disabled="offer !== 'available' || !hasTopic"
                         @click="ask"
                     >
-                        <SparklesIcon aria-hidden="true" />
+                        <SparklesIcon
+                            class="text-primary"
+                            aria-hidden="true"
+                        />
                         Try again
                     </Button>
 
-                    <div v-if="askedOne" class="space-y-3">
-                        <p class="text-xs text-muted-foreground">
-                            You are talking with {{ role }}.
-                        </p>
+                    <div v-if="askedOne" class="space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span
+                                class="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground"
+                            >
+                                <UserRoundIcon
+                                    class="size-3.5 text-primary"
+                                    aria-hidden="true"
+                                />
+                                You are talking with {{ role }}.
+                            </span>
 
-                        <AvatarNarrator
-                            ref="narrator"
-                            :text="question"
-                            label="the tutor’s question"
-                            @reading-ended="focusAnswer"
-                        />
+                            <span
+                                v-if="cost !== ''"
+                                class="inline-flex items-center gap-1.5 rounded-full border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground"
+                            >
+                                <CoinsIcon
+                                    class="size-3 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                {{ cost }}
+                            </span>
+                        </div>
 
-                        <p
-                            v-if="cost !== ''"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ cost }}
-                        </p>
+                        <div class="rounded-xl border bg-muted/25 p-3.5 sm:p-4">
+                            <AvatarNarrator
+                                ref="narrator"
+                                :text="question"
+                                label="the tutor’s question"
+                                @reading-ended="focusAnswer"
+                            />
+                        </div>
 
-                        <div class="space-y-1.5">
+                        <div class="space-y-2">
                             <label
                                 for="role-play-answer"
-                                class="text-sm font-medium"
+                                class="flex items-center gap-1.5 text-sm font-medium"
                             >
+                                <MessageSquareTextIcon
+                                    class="size-4 text-primary"
+                                    aria-hidden="true"
+                                />
                                 My answer
                             </label>
                             <Textarea
                                 id="role-play-answer"
                                 data-role-play-answer
-                                class="min-h-28"
+                                class="min-h-28 resize-y bg-background"
                                 placeholder="Type your answer…"
                                 :model-value="props.answer"
                                 :disabled="props.generatingFeedback"
@@ -361,25 +443,31 @@ async function ask(): Promise<void> {
                             />
                         </div>
 
-                        <p
+                        <div
                             v-if="props.feedbackError !== ''"
                             role="alert"
-                            class="text-xs font-medium text-destructive"
+                            class="flex items-start gap-2.5 rounded-xl border border-destructive-border bg-destructive-muted px-3.5 py-2.5 text-xs font-medium text-destructive"
                         >
-                            {{ props.feedbackError }}
-                            <a
-                                v-if="props.feedbackPlansUrl !== null"
-                                :href="props.feedbackPlansUrl"
-                                class="font-medium underline underline-offset-2"
-                                >See plans</a
-                            >
-                        </p>
+                            <AlertCircleIcon
+                                class="mt-0.5 size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <p class="leading-relaxed">
+                                {{ props.feedbackError }}
+                                <a
+                                    v-if="props.feedbackPlansUrl !== null"
+                                    :href="props.feedbackPlansUrl"
+                                    class="ml-1 font-semibold underline underline-offset-2"
+                                    >See plans</a
+                                >
+                            </p>
+                        </div>
 
                         <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            class="min-h-11 md:min-h-9"
+                            class="min-h-11 border-primary/25 hover:bg-primary/5 hover:text-primary md:min-h-9"
                             :disabled="
                                 offer !== 'available' ||
                                 asking ||
@@ -390,16 +478,20 @@ async function ask(): Promise<void> {
                         >
                             <LoaderCircleIcon
                                 v-if="asking"
-                                class="animate-spin"
+                                class="animate-spin text-primary"
                                 aria-hidden="true"
                             />
-                            <SparklesIcon v-else aria-hidden="true" />
+                            <WandSparklesIcon
+                                v-else
+                                class="text-primary"
+                                aria-hidden="true"
+                            />
                             {{ asking ? 'Asking…' : 'Ask another question' }}
                         </Button>
                     </div>
                 </div>
 
-                <DialogFooter>
+                <DialogFooter class="border-t pt-4">
                     <Button
                         type="button"
                         variant="outline"

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { shortDate } from '@/lib/format';
-import { download } from '@/routes/settings/export';
+import { download } from '@/routes/data/export';
 
 /**
  * The export, offered as one honest download.
@@ -58,7 +58,7 @@ const CONFIRM_TIMEOUT_MS = 120_000;
 const MARKER = 'session_export_done';
 
 /** The path the marker is scoped to, needed to clear it again. */
-const MARKER_PATH = '/settings/export';
+const MARKER_PATH = '/data/export';
 
 const props = defineProps<{
     /** The scopes the download accepts, in the order they are offered. */

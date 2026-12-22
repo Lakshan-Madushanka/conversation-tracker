@@ -31,10 +31,9 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { index as sessionsIndex } from '@/routes/sessions';
 
-defineOptions({ layout: [AppLayout, SettingsLayout] });
+defineOptions({ layout: AppLayout });
 
 const steps = ['File', 'Match', 'Preview', 'Done'];
 const activeStep = ref(0);

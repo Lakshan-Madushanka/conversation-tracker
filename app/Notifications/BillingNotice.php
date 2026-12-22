@@ -226,7 +226,7 @@ final class BillingNotice extends Notification implements ShouldQueueAfterCommit
         return match ($this->event) {
             BillingEvent::SubscriptionStarted,
             BillingEvent::PaymentReceived,
-            BillingEvent::TopupPurchased => ['label' => 'View billing history', 'url' => route('settings.billing')],
+            BillingEvent::TopupPurchased => ['label' => 'View billing history', 'url' => route('billing.index')],
 
             default => ['label' => 'Manage your plan', 'url' => route('plans.index')],
         };

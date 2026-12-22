@@ -409,18 +409,18 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('settings.avatar.update');
     Route::patch('/settings/reminders', [ReminderPreferenceController::class, 'update'])
         ->name('settings.reminders.update');
-    Route::inertia('/settings/import', 'settings/Import')->name('settings.import');
+    Route::inertia('/data/import', 'data/Import')->name('data.import');
 
     // The learner's own billing and credit history: the balance they hold,
     // what they were granted, what each AI feature drew and what the ledger
     // recorded for them.
-    Route::get('/settings/billing', BillingHistoryController::class)->name('settings.billing');
+    Route::get('/billing', BillingHistoryController::class)->name('billing.index');
 
     // The export screen and the workbook it hands over. A download is posted, not
     // link-clicked, because a successful one is remembered as this learner's last
     // export rather than as a backup of anything wider.
-    Route::get('/settings/export', ExportController::class)->name('settings.export');
-    Route::post('/settings/export/download', [ExportController::class, 'download'])->name('settings.export.download');
+    Route::get('/data/export', ExportController::class)->name('data.export');
+    Route::post('/data/export/download', [ExportController::class, 'download'])->name('data.export.download');
 
     // A database backup is its own action, not a scope of the export: it dumps
     // the whole database, stores the copy privately, and downloads that same

@@ -77,7 +77,7 @@ it('keeps the free screens open without premium access', function (): void {
         ->assertOk();
 
     $this->actingAs($user)
-        ->get(route('settings.export'))
+        ->get(route('data.export'))
         ->assertOk();
 });
 

@@ -46,7 +46,7 @@ class ExportController extends Controller
 
     public function __invoke(Request $request, LastExportAt $lastExportAt): Response
     {
-        return Inertia::render('settings/Export', [
+        return Inertia::render('data/Export', [
             // The screen offers exactly the choices the download accepts, so a
             // scope can never be asked for that the file cannot honour. Every
             // scope carries the copy its file will state, so the panel and the
@@ -86,7 +86,7 @@ class ExportController extends Controller
             report($exception);
 
             return redirect()
-                ->route('settings.export')
+                ->route('data.export')
                 ->with('export_error', 'We could not create your export, so nothing was saved. Try again.');
         }
 
@@ -121,7 +121,7 @@ class ExportController extends Controller
             self::DONE_COOKIE,
             $file['name'],
             0,
-            '/settings/export',
+            '/data/export',
             null,
             null,
             false,

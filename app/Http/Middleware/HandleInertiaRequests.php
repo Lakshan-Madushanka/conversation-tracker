@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Queries\AvatarStyleStatus;
+use App\Queries\CreditBalance;
 use App\Queries\PlanCatalogue;
 use App\Queries\ReadAloudPreferenceStatus;
 use App\Support\SocialProviders;
@@ -15,6 +16,7 @@ class HandleInertiaRequests extends Middleware
         private readonly ReadAloudPreferenceStatus $readAloudPreference,
         private readonly AvatarStyleStatus $avatarStyle,
         private readonly PlanCatalogue $plans,
+        private readonly CreditBalance $creditBalance,
     ) {}
 
     /**
@@ -53,6 +55,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            'credit_balance' => $user === null
+                ? null
+                : fn (): string => $this->creditBalance->displayed($user),
             // Only the public site key is shared; the secret never leaves the
             // server. Auth forms show the widget only when it is present.
             'turnstile' => [

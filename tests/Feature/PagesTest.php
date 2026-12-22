@@ -20,8 +20,8 @@ it('renders each static screen', function (string $routeName, string $component)
     'preferences' => ['settings.index', 'settings/Preferences'],
     'account' => ['settings.account', 'settings/Account'],
     'security' => ['settings.security', 'settings/Security'],
-    'import' => ['settings.import', 'settings/Import'],
-    'export' => ['settings.export', 'settings/Export'],
+    'import' => ['data.import', 'data/Import'],
+    'export' => ['data.export', 'data/Export'],
 ]);
 
 it('renders a session detail page', function (): void {

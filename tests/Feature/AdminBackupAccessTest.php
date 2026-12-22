@@ -110,10 +110,10 @@ it('keeps every backup prop out of what the export screen shares with a learner'
     $copy = DatabaseBackup::factory()->create();
     Storage::disk('backups')->put($copy->path, 'stand-in-backup-bytes');
 
-    $response = $this->get(route('settings.export'));
+    $response = $this->get(route('data.export'));
 
     $response->assertInertia(fn (Assert $page): Assert => $page
-        ->component('settings/Export')
+        ->component('data/Export')
         ->missing('stored_backups')
         ->missing('backup_schedule')
         ->missing('backup_retention_limit')

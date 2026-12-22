@@ -324,7 +324,7 @@ The finance screens report on money and AI cost from the local ledgers, not from
     - `php artisan finance:reconcile` runs daily at 05:10. It asks Stripe for the day's balance transactions, records the fees Stripe charged, and compares the day's income, fees and refunds with the ledger. A mismatch notifies every admin through `ReconciliationAlert`; it does not rewrite history.
 - Pass `--date=YYYY-MM-DD` when back-filling after an outage: `php artisan finance:aggregate --date=2026-12-01` and `php artisan finance:reconcile --date=2026-12-01`.
 - The admin screens read the aggregate: `/admin/finance` (income, outcome, net, the trend and subscriptions), `/admin/finance/margin` (plan, feature, model and provider margin), `/admin/finance/credit-health` (granted, drawn, expired, live balance, top-up revenue and the manual adjustment form) and `/admin/finance/risk` (negative-margin learners and use spikes). The transaction and daily statement can be downloaded as CSV from the same area. Each view and download is written to the audit log.
-- A learner sees only their own credits and payments at `/settings/billing`. Another learner's grants, use and payments never appear.
+- A learner sees only their own credits and payments at `/billing`. Another learner's grants, use and payments never appear.
 - A manual adjustment needs a learner email, a non-zero signed credit amount and a reason. It writes a `CreditGrant` of type `adjustment` and an audit row; nothing is edited in place.
 
 ### Behaviour when configuration is missing

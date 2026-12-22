@@ -263,7 +263,7 @@ it('announces the plan a first payment opened', function (): void {
 
     expect($row['type'])->toBe(BillingEvent::SubscriptionStarted->value)
         ->and($row['variant'])->toBe('success')
-        ->and($row['action'])->toBe(['label' => 'View billing history', 'url' => route('settings.billing')])
+        ->and($row['action'])->toBe(['label' => 'View billing history', 'url' => route('billing.index')])
         ->and($row['lines'])->toBe([
             'Your Starter plan is active at $5.00 per month.',
             'Premium stays open while the payment renews each month.',

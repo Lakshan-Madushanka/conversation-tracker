@@ -55,7 +55,7 @@ function exportEntry(PracticeQuestion $question, FeedbackType $type, array $attr
 /** The sessions-only download, posted the way the panel posts it. */
 function downloadSessions(): TestResponse
 {
-    return test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+    return test()->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 }
 
 /** The export date the signed-in learner's own settings row remembers. */
@@ -71,10 +71,10 @@ it('opens the export screen with its own date and none of the admin backup props
     app(RecordExportSuccess::class)->handle(CarbonImmutable::parse('2026-12-01 09:00:00'));
     app(RecordBackupSuccess::class)->handle(CarbonImmutable::parse('2026-11-20 08:00:00'));
 
-    $this->get(route('settings.export'))
+    $this->get(route('data.export'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
-            ->component('settings/Export')
+            ->component('data/Export')
             ->where('last_export_at', '2026-12-01T09:00:00+00:00')
             // The whole-database copy is the admin's, and its date stays on the
             // backup screen rather than being handed to every learner.
@@ -90,7 +90,7 @@ it('downloads a real spreadsheet file named for the day it was made', function (
     $session = PracticeSession::factory()->finished()->create(['session_date' => '2026-11-20 10:00:00']);
     exportQuestion($session, 1);
 
-    $response = $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+    $response = $this->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
     expect($response->headers->get('Content-Type'))
         ->toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -316,7 +316,7 @@ it('records this learner\'s own export date once the file is ready', function ()
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
 
-    $response = $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+    $response = $this->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
     expect($response->headers->get('Set-Cookie'))
         ->toContain('session_export_done')
@@ -326,7 +326,7 @@ it('records this learner\'s own export date once the file is ready', function ()
         ->and(storedExportDate())
         ->toBe('2026-12-01 09:00:00');
 
-    $this->get(route('settings.export'))
+    $this->get(route('data.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('last_export_at', '2026-12-01T09:00:00+00:00'));
 });
@@ -342,7 +342,7 @@ it('leaves the installation backup date alone when a learner exports', function 
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
 
-    $this->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+    $this->post(route('data.export.download'), ['scope' => 'all_data'])->assertOk();
 
     expect(DB::table('system_settings')->pluck('value', 'key')->all())->toBe($before);
 });
@@ -353,10 +353,10 @@ it('keeps one learner\'s export date off another learner\'s screen', function ()
     $session = PracticeSession::factory()->finished()->create();
     exportQuestion($session, 1);
 
-    $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+    $this->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
     $this->actingAs(User::factory()->create())
-        ->get(route('settings.export'))
+        ->get(route('data.export'))
         ->assertInertia(fn (Assert $page): Assert => $page->where('last_export_at', null));
 });
 
@@ -376,8 +376,8 @@ it('leaves no workbook behind and keeps this learner\'s export date when the exp
     Event::listen($listener, fn (): bool => throw new RuntimeException('the read stopped'));
 
     try {
-        $this->post(route('settings.export.download'), ['scope' => 'sessions_only'])
-            ->assertRedirect(route('settings.export'))
+        $this->post(route('data.export.download'), ['scope' => 'sessions_only'])
+            ->assertRedirect(route('data.export'))
             ->assertSessionHas('export_error');
     } finally {
         Event::forget($listener);
@@ -388,7 +388,7 @@ it('leaves no workbook behind and keeps this learner\'s export date when the exp
         ->and(storedExportDate())
         ->toBe('2026-11-30 08:00:00');
 
-    $this->get(route('settings.export'))
+    $this->get(route('data.export'))
         ->assertInertia(fn (Assert $page): Assert => $page->where(
             'export_error',
             'We could not create your export, so nothing was saved. Try again.',
@@ -412,7 +412,7 @@ it('performs no writes to learning data while exporting', function (): void {
         $before[$table] = DB::table($table)->get()->map(fn (object $row): string => (string) json_encode($row))->all();
     }
 
-    $this->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+    $this->post(route('data.export.download'), ['scope' => 'all_data'])->assertOk();
 
     foreach ($tables as $table) {
         expect($before[$table])->toBe(
@@ -431,11 +431,11 @@ it('hands over an honest workbook when nothing is saved yet', function (): void 
 });
 
 it('only hands the file over through a posted request', function (): void {
-    $this->get(route('settings.export.download'))->assertMethodNotAllowed();
+    $this->get(route('data.export.download'))->assertMethodNotAllowed();
 });
 
 it('offers the learner a choice of how much one file covers', function (): void {
-    $this->get(route('settings.export'))
+    $this->get(route('data.export'))
         ->assertInertia(fn (Assert $page): Assert => $page
             // The screen can only offer what the download honours, so the
             // choices come from the same list the request validates against.
@@ -461,8 +461,8 @@ it('offers the learner a choice of how much one file covers', function (): void 
 });
 
 it('refuses a download that does not name a scope the app understands', function (): void {
-    $this->post(route('settings.export.download'))->assertSessionHasErrors('scope');
-    $this->post(route('settings.export.download'), ['scope' => 'everything'])->assertSessionHasErrors('scope');
+    $this->post(route('data.export.download'))->assertSessionHasErrors('scope');
+    $this->post(route('data.export.download'), ['scope' => 'everything'])->assertSessionHasErrors('scope');
 
     expect(ExportFileReader::tempFiles())->toBe([])
         ->and(DB::table('system_settings')->count())->toBe(0);

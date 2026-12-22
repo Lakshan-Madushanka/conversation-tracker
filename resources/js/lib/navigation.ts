@@ -34,7 +34,12 @@ import { index as adminAuditLogIndex } from '@/routes/admin/auditLog';
 import { index as adminFinanceIndex } from '@/routes/admin/finance';
 import { index as adminPlansIndex } from '@/routes/admin/plans';
 import { index as adminSubscribersIndex } from '@/routes/admin/subscribers';
+import { index as billingIndex } from '@/routes/billing';
 import { index as collectionsIndex } from '@/routes/collections';
+import {
+    exportMethod as dataExport,
+    importMethod as dataImport,
+} from '@/routes/data';
 import { index as notebooksIndex } from '@/routes/notebooks';
 import { index as notificationsIndex } from '@/routes/notifications';
 import { index as plansIndex } from '@/routes/plans';
@@ -47,9 +52,6 @@ import {
 import {
     account as settingsAccount,
     backup as settingsBackup,
-    billing as settingsBilling,
-    exportMethod as settingsExport,
-    importMethod as settingsImport,
     index as settingsIndex,
     security as settingsSecurity,
 } from '@/routes/settings';
@@ -93,6 +95,7 @@ export const sidebarNav: NavItem[] = [
     },
     { label: 'Settings', href: settingsIndex.url(), icon: SettingsIcon },
     { label: 'Plans', href: plansIndex.url(), icon: SparklesIcon },
+    { label: 'Billing', href: billingIndex.url(), icon: ReceiptTextIcon },
 ];
 
 /** The four destinations always visible on the mobile bottom bar. */
@@ -111,15 +114,18 @@ export const mobileMoreNav: NavItem[] = [
     sidebarNav[7],
     sidebarNav[8],
     sidebarNav[9],
+    sidebarNav[10],
 ];
 
 export const settingsNav: NavItem[] = [
     { label: 'Account', href: settingsAccount.url(), icon: UserIcon },
     { label: 'Security', href: settingsSecurity.url(), icon: ShieldCheckIcon },
     { label: 'Preferences', href: settingsIndex.url(), icon: SettingsIcon },
-    { label: 'Billing', href: settingsBilling.url(), icon: ReceiptTextIcon },
-    { label: 'Import', href: settingsImport.url(), icon: UploadIcon },
-    { label: 'Export', href: settingsExport.url(), icon: DownloadIcon },
+];
+
+const dataNav: NavItem[] = [
+    { label: 'Import', href: dataImport.url(), icon: UploadIcon },
+    { label: 'Export', href: dataExport.url(), icon: DownloadIcon },
 ];
 
 /** The whole-database backup, which belongs to an admin rather than a learner. */
@@ -220,31 +226,27 @@ export function useSettingsNav(): ComputedRef<NavItem[]> {
 }
 
 /**
- * Puts the admin entries in their own heading group just before Settings,
- * where they belong on every nav. A learner's nav stays one unheaded list.
+ * Groups Admin and Data before Settings in both navigation surfaces.
  */
-function withAdminSections(items: NavItem[], isAdmin: boolean): NavSection[] {
-    if (!isAdmin) {
-        return [{ items }];
-    }
-
+function withSidebarSections(items: NavItem[], isAdmin: boolean): NavSection[] {
     const settingsPosition = items.findIndex(
         (item) => item.label === 'Settings',
     );
 
-    if (settingsPosition === -1) {
-        return [{ items }, { heading: 'Admin', items: adminNav }];
-    }
-
-    const before = items.slice(0, settingsPosition);
-    const after = items.slice(settingsPosition);
+    const before =
+        settingsPosition === -1 ? items : items.slice(0, settingsPosition);
+    const after = settingsPosition === -1 ? [] : items.slice(settingsPosition);
     const sections: NavSection[] = [];
 
     if (before.length > 0) {
         sections.push({ items: before });
     }
 
-    sections.push({ heading: 'Admin', items: adminNav });
+    if (isAdmin) {
+        sections.push({ heading: 'Admin', items: adminNav });
+    }
+
+    sections.push({ heading: 'Data', items: dataNav });
 
     if (after.length > 0) {
         sections.push({ items: after });
@@ -301,7 +303,7 @@ export function useSidebarNavSections(): ComputedRef<NavSection[]> {
             isAdmin.value,
         );
 
-        return withAdminSections(items, isAdmin.value);
+        return withSidebarSections(items, isAdmin.value);
     });
 }
 
@@ -324,7 +326,7 @@ export function useMobileMoreNavSections(): ComputedRef<NavSection[]> {
             isAdmin.value,
         );
 
-        return withAdminSections(items, isAdmin.value);
+        return withSidebarSections(items, isAdmin.value);
     });
 }
 
@@ -348,9 +350,7 @@ function pathMatches(href: string, path: string): boolean {
  * single nav's hrefs.
  *
  * Scoping keeps each nav independent: on `/sessions/create` the sidebar
- * highlights "New session" rather than "Library", and on `/settings/import`
- * the sidebar highlights "Settings" while the settings nav highlights
- * "Import".
+ * highlights "New session" rather than "Library".
  */
 export function useActiveHref() {
     const page = usePage();

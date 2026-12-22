@@ -104,7 +104,7 @@ function exportCollectionDownload(
         $payload['include_archived'] = '1';
     }
 
-    return test()->post(route('settings.export.download'), $payload)->assertOk();
+    return test()->post(route('data.export.download'), $payload)->assertOk();
 }
 
 /**
@@ -396,12 +396,12 @@ it('exports a long collection whole, across more than one page', function (): vo
 });
 
 it('refuses session-state options for a scope that already carries every session', function (): void {
-    $this->post(route('settings.export.download'), [
+    $this->post(route('data.export.download'), [
         'scope' => 'all_data',
         'include_unfinished' => '1',
     ])->assertSessionHasErrors('include_unfinished');
 
-    $this->post(route('settings.export.download'), [
+    $this->post(route('data.export.download'), [
         'scope' => 'sessions_only',
         'include_archived' => '1',
     ])->assertSessionHasErrors('include_archived');

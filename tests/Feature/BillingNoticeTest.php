@@ -113,6 +113,6 @@ it('points admin notices at the admin plans screen and learner notices at the ca
     expect($admin['action'])->toBe(['label' => 'Open plans', 'url' => route('admin.plans.index')])
         ->and($admin['alert_key'])->toBe('plan_sync_failed:7')
         ->and($admin['lines'])->not->toBe([])
-        ->and($learner['action'])->toBe(['label' => 'View billing history', 'url' => route('settings.billing')])
+        ->and($learner['action'])->toBe(['label' => 'View billing history', 'url' => route('billing.index')])
         ->and($learner['lines'][0])->toBe('We received $25.00 for Pro.');
 });

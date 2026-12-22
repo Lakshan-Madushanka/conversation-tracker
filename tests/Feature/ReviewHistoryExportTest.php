@@ -44,7 +44,7 @@ afterEach(function (): void {
 /** The all-data download, posted the way the panel posts it. */
 function historyDownload(): TestResponse
 {
-    return test()->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+    return test()->post(route('data.export.download'), ['scope' => 'all_data'])->assertOk();
 }
 
 /** One board, with one saved word, and that word's scoped identity. */
@@ -518,7 +518,7 @@ describe('the wider export still changes nothing', function (): void {
             ->and(ExportFileReader::info($all)['Custom reviews'])->toBe('1')
             ->and(ExportFileReader::info($all)['Custom review attempts'])->toBe('1');
 
-        $sessionsOnly = test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+        $sessionsOnly = test()->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
         expect(ExportFileReader::sheetNames($sessionsOnly))
             ->toBe(['Export info', 'Sessions', 'Feedback'])

@@ -16,12 +16,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout.vue';
-import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { formatCredits, formatCurrency, shortDate } from '@/lib/format';
 import { index as plansIndex } from '@/routes/plans';
 import type { BillingHistory } from '@/types';
 
-defineOptions({ layout: [AppLayout, SettingsLayout] });
+defineOptions({ layout: AppLayout });
 
 const props = defineProps<BillingHistory>();
 

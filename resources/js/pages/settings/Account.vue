@@ -28,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { useThrottleCountdown } from '@/lib/throttle';
-import { exportMethod as exportRoute } from '@/routes/settings';
+import { exportMethod as exportRoute } from '@/routes/data';
 import {
     destroy as destroyAccount,
     email as emailChange,

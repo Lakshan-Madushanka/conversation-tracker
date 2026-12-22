@@ -180,12 +180,12 @@ afterEach(() => {
 });
 
 /**
- * The real marker arrives scoped to /settings/export, which a test page at `/`
+ * The real marker arrives scoped to /data/export, which a test page at `/`
  * never reads, so the tests leave it at the default path and clear both.
  */
 function clearMarkerCookie(): void {
     document.cookie = `${MARKER}=; max-age=0`;
-    document.cookie = `${MARKER}=; path=/settings/export; max-age=0`;
+    document.cookie = `${MARKER}=; path=/data/export; max-age=0`;
 }
 
 describe('what the panel promises', () => {
@@ -395,7 +395,7 @@ describe('the download action', () => {
         const form = wrapper.get('form');
 
         expect(form.attributes('method')).toBe('post');
-        expect(form.attributes('action')).toBe('/settings/export/download');
+        expect(form.attributes('action')).toBe('/data/export/download');
         expect(wrapper.get('input[name="_token"]').attributes('value')).toBe(
             'test-token',
         );

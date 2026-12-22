@@ -42,7 +42,7 @@ afterEach(function (): void {
 /** The all-data download, posted the way the panel posts it. */
 function allDataDownload(): TestResponse
 {
-    return test()->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+    return test()->post(route('data.export.download'), ['scope' => 'all_data'])->assertOk();
 }
 
 /**
@@ -201,7 +201,7 @@ describe('the all-data workbook', function (): void {
         Notebook::factory()->for(Topic::factory()->create(['name' => 'Reading']))
             ->create(['name' => 'Nature reading']);
 
-        $response = test()->post(route('settings.export.download'), ['scope' => 'all_data'])->assertOk();
+        $response = test()->post(route('data.export.download'), ['scope' => 'all_data'])->assertOk();
 
         expect($response->headers->get('Content-Disposition'))
             ->toContain('spoken-english-all-data-2026-12-01.xlsx')
@@ -575,7 +575,7 @@ describe('a wider export changes nothing the learner did', function (): void {
         $notebook = Notebook::factory()->create(['name' => 'Nature reading']);
         allDataRow($notebook, 'bank');
 
-        $response = test()->post(route('settings.export.download'), ['scope' => 'sessions_only'])->assertOk();
+        $response = test()->post(route('data.export.download'), ['scope' => 'sessions_only'])->assertOk();
 
         expect(ExportFileReader::sheetNames($response))->toBe(['Export info', 'Sessions', 'Feedback'])
             ->and(ExportFileReader::info($response)['Not included'])

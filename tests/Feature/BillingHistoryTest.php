@@ -21,7 +21,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 it('sends a guest to sign in before showing billing', function (): void {
     asGuest();
 
-    $this->get(route('settings.billing'))->assertRedirect(route('login'));
+    $this->get(route('billing.index'))->assertRedirect(route('login'));
 });
 
 it('shows the learner their balance, grants, use and payments', function (): void {
@@ -50,10 +50,10 @@ it('shows the learner their balance, grants, use and payments', function (): voi
     ]);
 
     $this->actingAs($learner)
-        ->get(route('settings.billing'))
+        ->get(route('billing.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
-            ->component('settings/Billing')
+            ->component('billing/History')
             ->where('balance', '60.00000000')
             ->where('subscription.subscribed', false)
             ->has('grants', 1)
@@ -92,7 +92,7 @@ it('never shows another learner their credits or payments', function (): void {
     ]);
 
     $this->actingAs($learner)
-        ->get(route('settings.billing'))
+        ->get(route('billing.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->where('balance', '0.000000')

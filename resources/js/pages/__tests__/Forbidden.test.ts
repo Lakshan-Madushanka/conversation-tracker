@@ -19,6 +19,6 @@ describe('a page the account may not open', () => {
 
         expect(
             wrapper.findAll('a').map((link) => link.attributes('href')),
-        ).toEqual(['/settings/export', '/']);
+        ).toEqual(['/data/export', '/']);
     });
 });

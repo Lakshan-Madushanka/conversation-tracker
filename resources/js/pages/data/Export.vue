@@ -2,9 +2,8 @@
 import { Head } from '@inertiajs/vue3';
 import ExportPanel from '@/components/ExportPanel.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import SettingsLayout from '@/layouts/SettingsLayout.vue';
 
-defineOptions({ layout: [AppLayout, SettingsLayout] });
+defineOptions({ layout: AppLayout });
 
 /** One coverage variant, keyed by the session states the learner chose. */
 type Coverage = {

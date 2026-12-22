@@ -26,7 +26,7 @@ final class BillingHistoryController extends Controller
         $user = $request->user();
 
         return Inertia::render(
-            'settings/Billing',
+            'billing/History',
             (new BillingHistoryResource($user, $history->for($user)))->resolve(),
         );
     }

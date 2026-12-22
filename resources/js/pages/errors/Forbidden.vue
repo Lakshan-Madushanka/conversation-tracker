@@ -4,7 +4,7 @@ import { ShieldBanIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { home } from '@/routes';
-import { exportMethod as settingsExport } from '@/routes/settings';
+import { exportMethod as dataExport } from '@/routes/data';
 
 defineOptions({ layout: AppLayout });
 </script>
@@ -23,13 +23,13 @@ defineOptions({ layout: AppLayout });
         </h1>
 
         <p class="mt-2 max-w-md text-sm text-muted-foreground">
-            Your own data is still here. You can export it from Settings
-            whenever you like.
+            Your own data is still here. You can export it from Data whenever
+            you like.
         </p>
 
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button as-child>
-                <Link :href="settingsExport.url()">Export your data</Link>
+                <Link :href="dataExport.url()">Export your data</Link>
             </Button>
 
             <Button variant="outline" as-child>

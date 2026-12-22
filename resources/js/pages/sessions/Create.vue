@@ -930,7 +930,11 @@ function addQuestion(): void {
     opened.value.add(question.uid);
     collapsed.value.delete(question.uid);
 
-    focusElementById(`question-${question.uid}`);
+    focusElementById(`question-${question.uid}`, 10, {
+        block: 'start',
+        scrollTargetId: `question-card-${question.uid}`,
+        topOffset: 0,
+    });
 }
 
 function removeQuestion(index: number): void {
@@ -1092,7 +1096,11 @@ function addRolePlayQuestion(question: string): void {
         created.question_html = html;
         rolePlayQuestionUid.value = created.uid;
         lockRolePlayQuestion(created);
-        focusElementById(`answer-${created.uid}`);
+        focusElementById(`answer-${created.uid}`, 10, {
+            block: 'start',
+            scrollTargetId: `question-card-${created.uid}`,
+            topOffset: 0,
+        });
     }
 }
 

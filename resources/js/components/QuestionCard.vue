@@ -150,7 +150,7 @@ function applyLiveTranscript(words: string): void {
 </script>
 
 <template>
-    <Card>
+    <Card :id="`question-card-${props.uid}`">
         <CardHeader>
             <div class="flex items-center justify-between gap-2">
                 <CardTitle class="text-base"

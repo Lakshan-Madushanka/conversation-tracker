@@ -1,6 +1,11 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from 'vue';
-import { LoaderCircleIcon, SparklesIcon, Trash2Icon } from '@lucide/vue';
+import {
+    BracesIcon,
+    LoaderCircleIcon,
+    SparklesIcon,
+    Trash2Icon,
+} from '@lucide/vue';
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
@@ -9,8 +14,9 @@ import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import UnlockQuestionButton from '@/components/UnlockQuestionButton.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { inAiMode } from '@/lib/ai-mode';
 import type { AttentionFocus } from '@/lib/attention';
-import { feedbackBoxes } from '@/lib/feedback';
+import { feedbackBoxes, questionHasContent } from '@/lib/feedback';
 import { appendSpokenAnswer, richTextToText } from '@/lib/rich-text';
 import type {
     AiLockTarget,
@@ -81,6 +87,7 @@ const emit = defineEmits<{
     (event: 'autofilled', values: FeedbackValues): void;
     (event: 'aiLock', locked: boolean): void;
     (event: 'generateFeedback'): void;
+    (event: 'parseJson'): void;
     (event: 'remove'): void;
 }>();
 
@@ -90,6 +97,19 @@ const answerText = computed(() => richTextToText(props.answerHtml));
 
 /** Only a page that put this card in AI Mode may spend credits on it. */
 const aiAsked = computed(() => props.ai !== undefined);
+
+/** Parse from JSON follows Premium access and only fills a question with nothing in it. */
+const canParseJson = computed(
+    () =>
+        inAiMode(props.ai) &&
+        !questionHasContent({
+            uid: props.uid,
+            question_html: props.questionHtml,
+            answer_html: props.answerHtml,
+            feedback_html: props.feedbackHtml,
+            feedback: props.feedback,
+        }),
+);
 
 const liveBaseHtml = ref<string | null>(null);
 
@@ -153,9 +173,24 @@ function applyLiveTranscript(words: string): void {
     <Card :id="`question-card-${props.uid}`">
         <CardHeader>
             <div class="flex items-center justify-between gap-2">
-                <CardTitle class="text-base"
-                    >Question {{ props.number }}</CardTitle
-                >
+                <div class="flex items-center gap-2">
+                    <CardTitle class="text-base"
+                        >Question {{ props.number }}</CardTitle
+                    >
+
+                    <Button
+                        v-if="canParseJson"
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        :aria-label="`Parse question ${props.number} from JSON`"
+                        :title="`Parse question ${props.number} from JSON`"
+                        data-parse-question-json
+                        @click="emit('parseJson')"
+                    >
+                        <BracesIcon aria-hidden="true" />
+                    </Button>
+                </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <UnlockQuestionButton

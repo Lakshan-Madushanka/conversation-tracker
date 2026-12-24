@@ -29,6 +29,7 @@ return new class extends Migration
             'Speak or type your answers, whichever feels comfortable',
             'Smart session notes that turn practice into saved feedback',
             'A face-to-face style speaking partner for natural practice',
+            'AI-Assisted Roleplay – Free Template-Based Roleplay Creation',
         ];
 
         foreach ($commonBenefits as $order => $body) {

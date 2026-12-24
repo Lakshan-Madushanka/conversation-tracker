@@ -542,6 +542,11 @@ export const FAQ_ITEMS: FaqItem[] = [
         answer: 'New accounts can try Premium free for 7 days with 250 practice credits and no credit card required (once per account). Paid plans grant monthly credits for AI calls. If your credits hit zero, only AI Mode pauses—your sessions, notebooks, Collections, and export keep working, and optional $1.00 (75-credit) top-ups are available at your plan limit.',
     },
     {
+        id: 'ai-without-cost',
+        question: 'Can I use AI without spending credits?',
+        answer: 'Yes! With Premium, you can use AI Template (AI-Assisted Creation) next to Add question at no credit cost—even if your AI credits run out. It generates a ready-to-copy prompt for your own AI tool (such as ChatGPT, Gemini, or Claude). Paste the JSON response or upload the downloaded file back into the app to automatically fill your questions, answers, feedback, mistakes, vocabulary, phrases, grammar notes, and even set or refine your session topic.',
+    },
+    {
         id: 'cancel-anytime',
         question:
             'Can I upgrade, downgrade, or cancel my subscription anytime?',

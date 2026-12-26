@@ -106,8 +106,9 @@ it('starts with the documented catalogue, deactivated and in order', function ()
             ->where('plans.0.is_active', false)
             ->where('plans.0.features.0', '500 practice credits each month')
             ->where('plans.2.slug', 'pro')
-            ->has('commonFeatures', 9)
-            ->where('commonFeatures.0', 'Everything in Free: sessions, notebooks, Collections, and your data export'));
+            ->has('commonFeatures', 10)
+            ->where('commonFeatures.0', 'Everything in Free: sessions, notebooks, Collections, and your data export')
+            ->where('commonFeatures.9', 'AI-Assisted Roleplay – Free Template-Based Roleplay Creation'));
 });
 
 it('refuses the screen to a learner', function (): void {

@@ -56,6 +56,7 @@ const emit = defineEmits<{
 
 const generatedPrompt = ref('');
 const promptOpen = ref(false);
+const responseOpen = ref(true);
 const copyStatus = ref<'idle' | 'copied' | 'failed'>('idle');
 const copyMessage = ref('');
 const responseText = ref('');
@@ -64,9 +65,41 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const isApplying = ref(false);
 const errorMessage = ref('');
 
+const LONG_RESPONSE_CHAR_THRESHOLD = 500;
+const LONG_RESPONSE_LINE_THRESHOLD = 6;
+
 const canGenerateFields = computed(
     () => responseText.value.trim().length > 0 && !isApplying.value,
 );
+
+const canCollapseResponse = computed(() => isLongResponse(responseText.value));
+
+function isLongResponse(value: string): boolean {
+    return (
+        value.length > LONG_RESPONSE_CHAR_THRESHOLD ||
+        value.split(/\r?\n/).length > LONG_RESPONSE_LINE_THRESHOLD
+    );
+}
+
+let responsePastePending = false;
+
+function handleResponsePaste(): void {
+    responsePastePending = true;
+}
+
+function handleResponseInput(event: Event): void {
+    errorMessage.value = '';
+    uploadedFileName.value = '';
+
+    if (!responsePastePending) {
+        return;
+    }
+
+    responsePastePending = false;
+
+    const value = (event.target as HTMLTextAreaElement).value;
+    responseOpen.value = !isLongResponse(value);
+}
 
 const promptTextareaId = computed(() => `ai-prompt-${props.uid}`);
 const responseTextareaId = computed(() => `ai-response-${props.uid}`);
@@ -117,6 +150,7 @@ async function handleFileUpload(event: Event): Promise<void> {
     try {
         responseText.value = await file.text();
         uploadedFileName.value = file.name;
+        responseOpen.value = !isLongResponse(responseText.value);
     } catch {
         errorMessage.value =
             'Could not read the selected file. Please check the file and try again.';
@@ -139,6 +173,7 @@ async function generateFields(): Promise<void> {
 
         if (!result.ok) {
             errorMessage.value = result.error;
+            responseOpen.value = true;
 
             return;
         }
@@ -309,19 +344,47 @@ async function generateFields(): Promise<void> {
                         >. Click &ldquo;Generate Fields&rdquo; to apply.
                     </p>
 
-                    <Textarea
-                        :id="responseTextareaId"
-                        v-model="responseText"
-                        rows="6"
-                        class="font-mono text-xs"
-                        placeholder="Paste the contents of question-N.json or conversation.json…"
-                        aria-label="AI JSON response"
-                        data-ai-response-textarea
-                        @input="
-                            errorMessage = '';
-                            uploadedFileName = '';
-                        "
-                    />
+                    <Collapsible v-model:open="responseOpen" class="space-y-2">
+                        <CollapsibleTrigger v-if="canCollapseResponse" as-child>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                                data-ai-response-toggle
+                            >
+                                <ChevronUpIcon
+                                    v-if="responseOpen"
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                <ChevronDownIcon
+                                    v-else
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                {{
+                                    responseOpen
+                                        ? 'Collapse pasted response'
+                                        : 'Show pasted response'
+                                }}
+                            </Button>
+                        </CollapsibleTrigger>
+
+                        <CollapsibleContent>
+                            <Textarea
+                                :id="responseTextareaId"
+                                v-model="responseText"
+                                rows="6"
+                                class="font-mono text-xs"
+                                placeholder="Paste the contents of question-N.json or conversation.json…"
+                                aria-label="AI JSON response"
+                                data-ai-response-textarea
+                                @paste="handleResponsePaste"
+                                @input="handleResponseInput"
+                            />
+                        </CollapsibleContent>
+                    </Collapsible>
 
                     <Alert
                         v-if="errorMessage !== ''"

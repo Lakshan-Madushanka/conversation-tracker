@@ -83,10 +83,18 @@ async function click(selector: string): Promise<void> {
     await flushPromises();
 }
 
+async function openResponseField(): Promise<void> {
+    if (control('[data-ai-response-textarea]') === null) {
+        await click('[data-ai-response-toggle]');
+    }
+}
+
 async function pasteResponse(value: string): Promise<void> {
+    await openResponseField();
     const textarea = element<HTMLTextAreaElement>(
         '[data-ai-response-textarea]',
     );
+    textarea.dispatchEvent(new Event('paste', { bubbles: true }));
     textarea.value = value;
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
     await flushPromises();
@@ -150,6 +158,25 @@ describe('AiAssistedCreationPanel', () => {
         expect(element('[data-ai-copy-status]').textContent).toContain(
             'copy it manually',
         );
+    });
+
+    it('collapses long pasted responses and lets the user show them again', async () => {
+        await mountDialog();
+
+        expect(control('[data-ai-response-textarea]')).not.toBeNull();
+        expect(control('[data-ai-response-toggle]')).toBeNull();
+
+        await pasteResponse('{}');
+        expect(control('[data-ai-response-textarea]')).not.toBeNull();
+        expect(control('[data-ai-response-toggle]')).toBeNull();
+
+        await pasteResponse(validResponseJson);
+        expect(control('[data-ai-response-textarea]')).toBeNull();
+
+        await click('[data-ai-response-toggle]');
+        expect(
+            element<HTMLTextAreaElement>('[data-ai-response-textarea]').value,
+        ).toBe(validResponseJson);
     });
 
     it('keeps Generate Fields disabled until response textarea has non-empty content', async () => {
@@ -219,6 +246,7 @@ describe('AiAssistedCreationPanel', () => {
         expect(element('[data-ai-upload-status]').textContent).toContain(
             'question-1.json',
         );
+        await openResponseField();
         expect(
             element<HTMLTextAreaElement>('[data-ai-response-textarea]').value,
         ).toBe(validResponseJson);

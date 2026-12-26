@@ -43,6 +43,25 @@ describe('cleanFeedback', () => {
         expect(cleaned.grammar_note).toHaveLength(2);
     });
 
+    it('saves a grammar note without its transient needs-bold flag', () => {
+        const feedback = {
+            ...emptyFeedbackValues(),
+            grammar_note: [
+                {
+                    id: 'n1',
+                    html: '<p>Use the past tense.</p>',
+                    needsBold: true,
+                },
+            ],
+        };
+
+        const cleaned = cleanFeedback(feedback);
+
+        expect(cleaned.grammar_note).toEqual([
+            { id: 'n1', html: '<p>Use the past tense.</p>' },
+        ]);
+    });
+
     it('removes a grammar note left empty', () => {
         const feedback = {
             ...emptyFeedbackValues(),

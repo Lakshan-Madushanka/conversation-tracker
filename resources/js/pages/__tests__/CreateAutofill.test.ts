@@ -11,6 +11,7 @@ import {
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import FeedbackBox from '@/components/FeedbackBox.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
+import { toast } from 'vue-sonner';
 import Create from '@/pages/sessions/Create.vue';
 import {
     AiModeError,
@@ -34,6 +35,16 @@ import type {
  * boxes shut, the saved question is the one locked, and only an accepted warning
  * opens them again.
  */
+
+vi.mock('vue-sonner', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('vue-sonner')>()),
+    toast: {
+        warning: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+        success: vi.fn(),
+    },
+}));
 
 vi.mock('@/lib/ai-mode', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/ai-mode')>()),
@@ -261,6 +272,31 @@ describe('marking an answer in the editor', () => {
         expect(document.body.textContent).toContain('I went yesterday');
         expect(document.body.textContent).toContain('Past tense');
         expect(document.body.textContent).toContain('I went there yesterday.');
+    });
+
+    it('tags and warns about an AI grammar note that still needs a bold key part', async () => {
+        autofill.mockResolvedValue(
+            marked({
+                grammar_notes: [
+                    {
+                        html: '<p>Use the past simple.</p><p>Examples:</p><ul><li>I went yesterday.</li></ul>',
+                        needs_bold: true,
+                    },
+                ],
+            }),
+        );
+        lock.mockResolvedValue({ locked: true, ai_filled_at: null });
+
+        const wrapper = await mountCreate();
+
+        await panelOn(wrapper).get('[data-ai-autofill]').trigger('click');
+        await flushPromises();
+        await nextTick();
+
+        expect(document.body.textContent).toContain('Bold key part for Review');
+        expect(toast.warning).toHaveBeenCalledWith(
+            'AI feedback added. 1 grammar note needs a bold key part before it can be used in Review.',
+        );
     });
 
     it('shuts every box on the card the moment the words land', async () => {

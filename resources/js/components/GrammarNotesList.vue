@@ -4,6 +4,7 @@ import { PlusIcon, Trash2Icon } from '@lucide/vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
 import UndoNotice from '@/components/UndoNotice.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { focusElementById } from '@/lib/dom';
 import { newNote } from '@/lib/feedback';
@@ -106,7 +107,9 @@ onMounted(() => {
  */
 function updateNote(id: string, html: string): void {
     replaceNotes(
-        props.notes.map((note) => (note.id === id ? { ...note, html } : note)),
+        props.notes.map((note) =>
+            note.id === id ? { ...note, html, needsBold: false } : note,
+        ),
     );
 }
 
@@ -196,8 +199,17 @@ function handleKeyDown(event: KeyboardEvent): void {
             class="space-y-1.5"
         >
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-muted-foreground">
-                    Note {{ index + 1 }}
+                <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-medium text-muted-foreground">
+                        Note {{ index + 1 }}
+                    </span>
+                    <Badge
+                        v-if="note.needsBold"
+                        variant="warning"
+                        title="Bold 1–4 words in this note so it can be used in Review."
+                    >
+                        Bold key part for Review
+                    </Badge>
                 </span>
                 <span class="flex items-center gap-1">
                     <SpeechPlayButton

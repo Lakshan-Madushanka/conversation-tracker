@@ -31,9 +31,9 @@ function cleanQuestions(questions: PracticeQuestionForm[]) {
 export function cleanFeedback(feedback: FeedbackValues): FeedbackValues {
     return {
         ...feedback,
-        grammar_note: feedback.grammar_note.filter(
-            (note: GrammarNote) => !isRichTextBlank(note.html),
-        ),
+        grammar_note: feedback.grammar_note
+            .filter((note: GrammarNote) => !isRichTextBlank(note.html))
+            .map((note) => ({ id: note.id, html: note.html })),
     };
 }
 

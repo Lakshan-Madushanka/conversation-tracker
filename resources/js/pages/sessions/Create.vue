@@ -271,6 +271,20 @@ function applyAutofill(
     values: FeedbackValues,
 ): void {
     question.feedback = values;
+
+    const needingBold = values.grammar_note.filter(
+        (note) => note.needsBold === true,
+    ).length;
+
+    if (needingBold === 1) {
+        toast.warning(
+            'AI feedback added. 1 grammar note needs a bold key part before it can be used in Review.',
+        );
+    } else if (needingBold > 1) {
+        toast.warning(
+            `AI feedback added. ${needingBold} grammar notes need a bold key part before they can be used in Review.`,
+        );
+    }
 }
 
 /** The card holds the lock, so a reload reads it back from the saved row. */

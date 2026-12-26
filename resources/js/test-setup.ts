@@ -14,6 +14,9 @@ import { vi } from 'vite-plus/test';
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
     Head: { name: 'Head', render: () => null },
+    // A page mounted on its own has no Inertia app behind it, so the shared
+    // props start empty. Tests that care about them mock `usePage` themselves.
+    usePage: () => ({ props: {} }),
 }));
 
 /**

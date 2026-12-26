@@ -38,6 +38,8 @@ export interface ReadingEntry {
     text: ReadingPart;
     /** The columns that explain it, as the editor names them. */
     details: ReadingDetail[];
+    /** Set on a just-filled AI grammar note whose key part still needs bolding. */
+    needsBold?: boolean;
 }
 
 /** One explained column of an entry: a label and the pieces that fill it. */
@@ -144,6 +146,7 @@ export function readingEntries(
         return (value as GrammarNote[]).map((note) => ({
             text: asMarkup(note.html),
             details: [],
+            ...(note.needsBold === true ? { needsBold: true } : {}),
         }));
     }
 

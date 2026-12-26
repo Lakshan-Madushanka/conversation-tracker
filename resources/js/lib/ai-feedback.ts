@@ -43,9 +43,10 @@ export function feedbackFromAi(result: AiFeedbackResult): FeedbackValues {
                 example_html: escapeHtml(row.example),
             }),
         ),
-        grammar_note: result.grammar_notes.map((note) =>
-            newNote(escapeHtml(note)),
-        ),
+        grammar_note: result.grammar_notes.map((note) => ({
+            ...newNote(note.html),
+            needsBold: note.needs_bold,
+        })),
         natural_version: spokenParagraph(result.natural_version),
     };
 }

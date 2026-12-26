@@ -8,6 +8,12 @@
  */
 
 import { newNote } from '@/lib/feedback';
+import {
+    buildGrammarNoteHtml,
+    GRAMMAR_NOTE_MAX_EXAMPLES,
+    GRAMMAR_NOTE_MAX_EXAMPLE_LENGTH,
+    isValidGrammarKey,
+} from '@/lib/grammar-note';
 import { newMistakeEntry } from '@/lib/mistakes';
 import { newPhraseEntry } from '@/lib/phrases';
 import { escapeHtml, richTextToText } from '@/lib/rich-text';
@@ -39,7 +45,9 @@ export interface AiPhrasePayload {
 }
 
 export interface AiGrammarNotePayload {
-    html: string;
+    text: string;
+    key: string;
+    examples: string[];
 }
 
 export interface AiSessionQuestionPayload {
@@ -100,7 +108,7 @@ const FEEDBACK_KEYS = [
 ] as const;
 const MISTAKE_KEYS = ['text', 'correction_html', 'reason'] as const;
 const EXAMPLE_ITEM_KEYS = ['text', 'meaning', 'example_html'] as const;
-const GRAMMAR_NOTE_KEYS = ['html'] as const;
+const GRAMMAR_NOTE_KEYS = ['text', 'key', 'examples'] as const;
 const ROOT_KEYS = ['topic', 'topic_tag', 'questions'] as const;
 
 const AI_ROLE_PLAY_PROMPT = `# English Conversation Tutor — Interactive Role-Play
@@ -213,6 +221,8 @@ Include useful conversational phrases related to the role-play situation.
 
 Explain relevant grammar rules or sentence patterns that would help the user improve.
 
+Each grammar note needs a short plain-text explanation, a key of 1 to 4 exact words copied from the explanation that names the grammar point (so the app can bold it for Review), and 3 to 5 short natural example sentences using the point.
+
 Keep the feedback practical, clear, and appropriate to the user's English level.
 
 ### 2.2 — Generate an Individual Question JSON File
@@ -290,7 +300,13 @@ Use this structure without adding, removing, renaming, or changing fields:
         ],
         "grammar_note": [
           {
-            "html": "Always capitalize the first-person singular pronoun 'I' in English."
+            "text": "Always capitalize the first-person singular pronoun 'I' in English.",
+            "key": "I",
+            "examples": [
+              "I am looking for a new phone.",
+              "I usually walk to work.",
+              "I think this one is better."
+            ]
           }
         ],
         "natural_version": "I'm looking for a new phone."
@@ -519,9 +535,15 @@ Each item must contain exactly:
 
 \`\`\`json
 {
-  "html": "string"
+  "text": "string",
+  "key": "string",
+  "examples": ["string", "string", "string"]
 }
 \`\`\`
+
+- \`text\` is a short plain-text grammar explanation.
+- \`key\` is 1 to 4 exact words copied from \`text\` that name the grammar point; it must not be the whole note.
+- \`examples\` is an array of 3 to 5 short natural example sentences using the point.
 
 **natural_version**
 
@@ -549,7 +571,8 @@ Must be a string containing the complete improved version of the user's answer.
 
 ### F. HTML and formatting restrictions
 
-Despite property names ending in \`_html\`, all values must contain plain text only.
+Despite property names ending in \`_html\`, all values must contain plain text only. The app itself
+wraps the grammar note key in bold.
 
 - Do not include HTML tags.
 - Do not include Markdown formatting.
@@ -730,6 +753,94 @@ export type ParseAiTemplateListResult =
     | { ok: true; data: MappedQuestionFields[]; topicUpdate?: AiTopicUpdate }
     | { ok: false; error: string };
 
+function validateGrammarNotes(
+    container: Record<string, unknown>,
+    key: string,
+    path: string,
+): string | null {
+    if (!(key in container)) {
+        return `Missing required field "${path}".`;
+    }
+
+    const list = container[key];
+
+    if (!Array.isArray(list)) {
+        return `Field "${path}" must be an array.`;
+    }
+
+    if (list.length > AI_TEMPLATE_MAX_ROWS) {
+        return `Field "${path}" cannot contain more than ${AI_TEMPLATE_MAX_ROWS} items.`;
+    }
+
+    for (let index = 0; index < list.length; index += 1) {
+        const item = list[index];
+        const itemPath = `${path}[${index}]`;
+
+        if (!isPlainObject(item)) {
+            return `Item "${itemPath}" must be an object.`;
+        }
+
+        const keysError = assertOnlyKeys(item, GRAMMAR_NOTE_KEYS, itemPath);
+
+        if (keysError !== null) {
+            return keysError;
+        }
+
+        const textError =
+            assertStringField(item, 'text', `${itemPath}.text`, {
+                allowEmpty: false,
+            }) ??
+            assertStringField(item, 'key', `${itemPath}.key`, {
+                allowEmpty: false,
+            });
+
+        if (textError !== null) {
+            return textError;
+        }
+
+        if (!('examples' in item)) {
+            return `Missing required field "${itemPath}.examples".`;
+        }
+
+        const examples = item.examples;
+
+        if (!Array.isArray(examples)) {
+            return `Field "${itemPath}.examples" must be an array.`;
+        }
+
+        if (examples.length > GRAMMAR_NOTE_MAX_EXAMPLES) {
+            return `Field "${itemPath}.examples" cannot contain more than ${GRAMMAR_NOTE_MAX_EXAMPLES} items.`;
+        }
+
+        for (
+            let exampleIndex = 0;
+            exampleIndex < examples.length;
+            exampleIndex += 1
+        ) {
+            const example = examples[exampleIndex];
+            const examplePath = `${itemPath}.examples[${exampleIndex}]`;
+
+            if (typeof example !== 'string') {
+                return `Field "${examplePath}" must be a string.`;
+            }
+
+            if (example.length > GRAMMAR_NOTE_MAX_EXAMPLE_LENGTH) {
+                return `Field "${examplePath}" exceeds the maximum length of ${GRAMMAR_NOTE_MAX_EXAMPLE_LENGTH} characters.`;
+            }
+
+            if (example.trim() === '') {
+                return `Field "${examplePath}" cannot be empty.`;
+            }
+        }
+
+        if (!isValidGrammarKey(item.text as string, item.key as string)) {
+            return `Field "${itemPath}.key" must be 1–4 words copied exactly from text and not the whole note.`;
+        }
+    }
+
+    return null;
+}
+
 function validateTopicTag(
     rawTag: unknown,
 ): { ok: true; tag: AiTopicTag } | { ok: false; error: string } {
@@ -810,11 +921,10 @@ function validateQuestionFields(
             'feedback.phrase',
             EXAMPLE_ITEM_KEYS,
         ) ??
-        validateObjectArray(
+        validateGrammarNotes(
             feedbackObj,
             'grammar_note',
             'feedback.grammar_note',
-            GRAMMAR_NOTE_KEYS,
         ) ??
         assertStringField(
             feedbackObj,
@@ -851,7 +961,13 @@ function validateQuestionFields(
             }),
         ),
         grammar_note: payload.feedback.grammar_note.map((note) =>
-            newNote(toParagraphHtml(note.html)),
+            newNote(
+                buildGrammarNoteHtml(
+                    note.text.trim(),
+                    note.key.trim(),
+                    note.examples.map((example) => example.trim()),
+                ),
+            ),
         ),
         natural_version: toParagraphHtml(payload.feedback.natural_version),
     };

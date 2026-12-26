@@ -82,13 +82,20 @@ export interface AiPhraseRow {
     example: string;
 }
 
+/** One grammar note the AI wrote, already safe HTML for the editor. */
+export interface AiGrammarNoteResult {
+    html: string;
+    /** True when the key part could not be bolded, so Review cannot use it yet. */
+    needs_bold: boolean;
+}
+
 /** The five boxes and the overall remark for one answered question. */
 export interface AiFeedbackResult extends AiCallCost {
     overall_feedback?: string;
     mistakes: AiMistakeRow[];
     vocabulary: AiWordRow[];
     phrases: AiPhraseRow[];
-    grammar_notes: string[];
+    grammar_notes: AiGrammarNoteResult[];
     natural_version: string;
 }
 

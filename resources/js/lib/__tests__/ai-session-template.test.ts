@@ -39,7 +39,13 @@ function validQuestion() {
             ],
             grammar_note: [
                 {
-                    html: 'Say "meet friends" or "meet up with friends", not "meet with my friends" in casual speech.',
+                    text: 'Say "meet friends" or "meet up with friends", not "meet with my friends" in casual speech.',
+                    key: 'meet up with friends',
+                    examples: [
+                        'I met up with friends after work.',
+                        'We usually meet up with friends on weekends.',
+                        'She is meeting up with friends tonight.',
+                    ],
                 },
             ],
             natural_version:
@@ -129,8 +135,99 @@ describe('parseAndValidateAiQuestionResponse', () => {
 
         expect(result.data.feedback.grammar_note).toHaveLength(1);
         expect(result.data.feedback.grammar_note[0]?.id).toBeTruthy();
-        expect(result.data.feedback.grammar_note[0]?.html).toContain(
-            '<p>Say &quot;meet friends&quot;',
+        expect(result.data.feedback.grammar_note[0]?.html).toBe(
+            '<p>Say &quot;meet friends&quot; or &quot;<strong>meet up with friends</strong>&quot;, not &quot;meet with my friends&quot; in casual speech.</p>' +
+                '<p>Examples:</p><ul>' +
+                '<li>I met up with friends after work.</li>' +
+                '<li>We usually meet up with friends on weekends.</li>' +
+                '<li>She is meeting up with friends tonight.</li>' +
+                '</ul>',
+        );
+    });
+
+    it('rejects a grammar note whose key cannot make a review blank', () => {
+        const payload = validExportPayload();
+        payload.questions[0]!.feedback.grammar_note[0].key =
+            'meet friends or meet up with friends';
+
+        const result = parseAndValidateAiQuestionResponse(
+            JSON.stringify(payload),
+        );
+
+        expect(result).toEqual({
+            ok: false,
+            error: 'Item 1: Field "feedback.grammar_note[0].key" must be 1–4 words copied exactly from text and not the whole note.',
+        });
+    });
+
+    it('rejects the old grammar note shape and missing or malformed examples', () => {
+        const oldShape = validExportPayload() as unknown as Record<
+            string,
+            unknown
+        >;
+        const oldShapeQuestion = (
+            oldShape.questions as Array<Record<string, unknown>>
+        )[0]!;
+        (oldShapeQuestion.feedback as Record<string, unknown>).grammar_note = [
+            { html: 'Use the past simple.' },
+        ];
+        expect(
+            parseAndValidateAiQuestionResponse(JSON.stringify(oldShape)),
+        ).toEqual({
+            ok: false,
+            error: 'Item 1: Unexpected field "feedback.grammar_note[0].html".',
+        });
+
+        const missingExamples = validExportPayload() as unknown as Record<
+            string,
+            unknown
+        >;
+        const missingExamplesQuestion = (
+            missingExamples.questions as Array<Record<string, unknown>>
+        )[0]!;
+        delete (
+            (missingExamplesQuestion.feedback as Record<string, unknown>)
+                .grammar_note as Array<Record<string, unknown>>
+        )[0]!.examples;
+        expect(
+            parseAndValidateAiQuestionResponse(JSON.stringify(missingExamples)),
+        ).toEqual({
+            ok: false,
+            error: 'Item 1: Missing required field "feedback.grammar_note[0].examples".',
+        });
+
+        const tooManyExamples = validExportPayload();
+        tooManyExamples.questions[0]!.feedback.grammar_note[0]!.examples = [
+            'One.',
+            'Two.',
+            'Three.',
+            'Four.',
+            'Five.',
+            'Six.',
+        ];
+        expect(
+            parseAndValidateAiQuestionResponse(JSON.stringify(tooManyExamples)),
+        ).toEqual({
+            ok: false,
+            error: 'Item 1: Field "feedback.grammar_note[0].examples" cannot contain more than 5 items.',
+        });
+    });
+
+    it('keeps a grammar note plain when it has no examples', () => {
+        const payload = validExportPayload();
+        payload.questions[0]!.feedback.grammar_note[0]!.examples = [];
+
+        const result = parseAndValidateAiQuestionResponse(
+            JSON.stringify(payload),
+        );
+
+        expect(result.ok).toBe(true);
+        if (!result.ok) {
+            return;
+        }
+
+        expect(result.data.feedback.grammar_note[0]?.html).toBe(
+            '<p>Say &quot;meet friends&quot; or &quot;<strong>meet up with friends</strong>&quot;, not &quot;meet with my friends&quot; in casual speech.</p>',
         );
     });
 

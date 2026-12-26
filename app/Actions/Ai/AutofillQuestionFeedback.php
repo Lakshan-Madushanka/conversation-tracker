@@ -9,6 +9,7 @@ use App\Exceptions\AiAnswerUnusableException;
 use App\Models\User;
 use App\Support\AiAnswers;
 use App\Support\AiGateway;
+use App\Support\GrammarNoteHtml;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 
@@ -33,6 +34,14 @@ final readonly class AutofillQuestionFeedback
 
     private const int MAX_GRAMMAR_NOTES = 4;
 
+    private const int MAX_GRAMMAR_NOTE_LENGTH = 2000;
+
+    private const int MAX_GRAMMAR_KEY_LENGTH = 120;
+
+    private const int MAX_GRAMMAR_EXAMPLES = 5;
+
+    private const int MAX_GRAMMAR_EXAMPLE_LENGTH = 300;
+
     private const int MAX_SENTENCE_LENGTH = 300;
 
     private const int MAX_NATURAL_LENGTH = 2000;
@@ -56,7 +65,7 @@ final readonly class AutofillQuestionFeedback
      *     mistakes: list<array<string, string>>,
      *     vocabulary: list<array<string, string>>,
      *     phrases: list<array<string, string>>,
-     *     grammar_notes: list<string>,
+     *     grammar_notes: list<array{html: string, needs_bold: bool}>,
      *     natural_version: string,
      *     credits_used: string
      * }
@@ -110,7 +119,7 @@ final readonly class AutofillQuestionFeedback
                 ],
                 max: self::MAX_PHRASES,
             ),
-            'grammar_notes' => AiAnswers::texts($data['grammar_notes'] ?? null, self::MAX_GRAMMAR_NOTES),
+            'grammar_notes' => $this->grammarNotes($data['grammar_notes'] ?? null),
             'natural_version' => AiAnswers::text($data['natural_version'] ?? null, self::MAX_NATURAL_LENGTH),
             'credits_used' => $result->creditsUsed,
         ];
@@ -158,14 +167,69 @@ final readonly class AutofillQuestionFeedback
                 ]))
                 ->min(0)->max(self::MAX_PHRASES),
             'grammar_notes' => $schema->array()
-                ->items($schema->string()->max(600))
+                ->items($schema->object([
+                    'text' => $schema->string()->max(self::MAX_GRAMMAR_NOTE_LENGTH)->required()->description('The grammar rule as a short plain-text explanation.'),
+                    'key' => $schema->string()->max(self::MAX_GRAMMAR_KEY_LENGTH)->required()->description('The 1 to 4 word grammar point, copied exactly from text, that Review will blank.'),
+                    'examples' => $schema->array()
+                        ->items($schema->string()->max(self::MAX_GRAMMAR_EXAMPLE_LENGTH))
+                        ->max(self::MAX_GRAMMAR_EXAMPLES)
+                        ->required()
+                        ->description('3 to 5 short example sentences using the grammar point.'),
+                ]))
                 ->min(0)->max(self::MAX_GRAMMAR_NOTES)
-                ->description('Grammar points worth saving on their own, each a short note.'),
+                ->description('Grammar points worth saving on their own, each with its explanation, key part and examples.'),
             'natural_version' => $schema->string()
                 ->max(self::MAX_NATURAL_LENGTH)
                 ->required()
                 ->description('What a fluent speaker would have said for this turn, keeping the learner meaning.'),
         ];
+    }
+
+    /**
+     * @return list<array{html: string, needs_bold: bool}>
+     */
+    private function grammarNotes(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $notes = [];
+
+        foreach ($value as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $text = AiAnswers::text($item['text'] ?? null, self::MAX_GRAMMAR_NOTE_LENGTH);
+
+            if ($text === '') {
+                continue;
+            }
+
+            $key = is_string($item['key'] ?? null)
+                ? AiAnswers::text($item['key'], self::MAX_GRAMMAR_KEY_LENGTH)
+                : '';
+            $examples = AiAnswers::texts(
+                $item['examples'] ?? null,
+                self::MAX_GRAMMAR_EXAMPLES,
+                self::MAX_GRAMMAR_EXAMPLE_LENGTH,
+            );
+
+            $note = GrammarNoteHtml::build($text, $key, $examples);
+
+            if ($note === null) {
+                continue;
+            }
+
+            $notes[] = $note;
+
+            if (count($notes) === self::MAX_GRAMMAR_NOTES) {
+                break;
+            }
+        }
+
+        return $notes;
     }
 
     /**
@@ -227,7 +291,10 @@ final readonly class AutofillQuestionFeedback
             phrases: give chunks of spoken English the learner could reuse in this situation, with when a
             speaker reaches for them and an example. Do not repeat anything already in vocabulary.
             grammar_notes: only a grammar point worth saving by itself, stated as a short instruction the
-            learner can follow. Leave the list empty when the turn raises none.
+            learner can follow. Each note needs "text", a "key" of 1 to 4 exact words copied from the
+            text that names the grammar point (leave the rest of the rule as visible context and never
+            make the whole note the key), and "examples" with 3 to 5 short natural example sentences
+            that use the point. Leave the list empty when the turn raises none.
             natural_version: rewrite the learner's own turn the way a fluent speaker would say it, keeping
             their meaning and their level of detail. Keep it a few sentences, as it will be read aloud.
 

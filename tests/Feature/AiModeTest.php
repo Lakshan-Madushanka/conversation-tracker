@@ -309,7 +309,15 @@ it('fills the overall remark and five feedback boxes from the question and the s
             'meaning' => 'you were comfortable with the people there',
             'example' => 'The staff were so warm that I felt right at home.',
         ]],
-        'grammar_notes' => ['Use "the" before a specific place you both know about.'],
+        'grammar_notes' => [[
+            'text' => 'Use "the" before a specific place you both know about.',
+            'key' => 'the',
+            'examples' => [
+                'I went to the beach.',
+                'The cafe is near here.',
+                'Please close the door.',
+            ],
+        ]],
         'natural_version' => 'I headed to the beach last summer and it was exactly what I needed.',
     ])]);
 
@@ -326,14 +334,23 @@ it('fills the overall remark and five feedback boxes from the question and the s
             'mistakes' => [['original' => 'I go to beach last summer.']],
             'vocabulary' => [['word' => 'seaside']],
             'phrases' => [['phrase' => 'I felt right at home']],
-            'grammar_notes' => ['Use "the" before a specific place you both know about.'],
+            'grammar_notes' => [[
+                'html' => '<p>Use &quot;<strong>the</strong>&quot; before a specific place you both know about.</p>'
+                    .'<p>Examples:</p><ul>'
+                    .'<li>I went to the beach.</li>'
+                    .'<li>The cafe is near here.</li>'
+                    .'<li>Please close the door.</li>'
+                    .'</ul>',
+                'needs_bold' => false,
+            ]],
             'natural_version' => 'I headed to the beach last summer and it was exactly what I needed.',
             'credits_used' => '0.200000',
         ]);
 
     MeteredStructuredAgent::assertPrompted(
         fn (object $prompt): bool => str_contains($prompt->prompt, 'Do you like travelling?')
-            && str_contains($prompt->prompt, 'I go to beach last summer.'),
+            && str_contains($prompt->prompt, 'I go to beach last summer.')
+            && str_contains((string) $prompt->agent->instructions(), '1 to 4 exact words'),
     );
 
     // The answer is only computed. Storing it stays the editor's normal save path,
@@ -342,6 +359,38 @@ it('fills the overall remark and five feedback boxes from the question and the s
         ->and(PracticeFeedbackEntry::query()->count())->toBe(0)
         ->and(Usage::query()->sole()->feature)->toBe(AiFeature::FeedbackAutofill)
         ->and($grant->refresh()->credits_remaining)->toBe('249.80000000');
+});
+
+it('returns a grammar note plain and flagged when its key cannot make a review blank', function (): void {
+    $user = User::factory()->premium()->create();
+    CreditGrant::factory()->for($user)->trial()->create();
+
+    MeteredStructuredAgent::fake([structuredAnswer([
+        'overall_feedback' => 'Clear answer.',
+        'mistakes' => [],
+        'vocabulary' => [],
+        'phrases' => [],
+        'grammar_notes' => [[
+            'text' => 'Use the past simple for finished actions.',
+            'key' => 'past simple for finished actions',
+            'examples' => ['I went to the park yesterday.', 'She finished her homework last night.'],
+        ]],
+        'natural_version' => '',
+    ])]);
+
+    $this->actingAs($user)
+        ->postJson(route('ai.autofill'), [
+            'topic' => 'Holidays',
+            'question' => 'Where did you go?',
+            'answer' => 'I go to the beach.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('grammar_notes.0.html', '<p>Use the past simple for finished actions.</p>'
+            .'<p>Examples:</p><ul>'
+            .'<li>I went to the park yesterday.</li>'
+            .'<li>She finished her homework last night.</li>'
+            .'</ul>')
+        ->assertJsonPath('grammar_notes.0.needs_bold', true);
 });
 
 it('drops the invented rows a provider adds to an empty answer', function (): void {

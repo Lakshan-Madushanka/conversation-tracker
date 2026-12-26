@@ -172,11 +172,31 @@ describe('AiAssistedCreationPanel', () => {
 
         await pasteResponse(validResponseJson);
         expect(control('[data-ai-response-textarea]')).toBeNull();
+        expect(element('[data-ai-response-summary]').textContent).toContain(
+            `Response ready — ${validResponseJson.length} characters`,
+        );
 
         await click('[data-ai-response-toggle]');
         expect(
             element<HTMLTextAreaElement>('[data-ai-response-textarea]').value,
         ).toBe(validResponseJson);
+    });
+
+    it('clears a collapsed long response from the summary', async () => {
+        await mountDialog();
+
+        await pasteResponse(validResponseJson);
+        expect(control('[data-ai-response-summary]')).not.toBeNull();
+
+        await click('[data-ai-response-clear]');
+
+        expect(control('[data-ai-response-summary]')).toBeNull();
+        expect(
+            element<HTMLTextAreaElement>('[data-ai-response-textarea]').value,
+        ).toBe('');
+        expect(
+            element<HTMLButtonElement>('[data-ai-generate-fields]').disabled,
+        ).toBe(true);
     });
 
     it('keeps Generate Fields disabled until response textarea has non-empty content', async () => {

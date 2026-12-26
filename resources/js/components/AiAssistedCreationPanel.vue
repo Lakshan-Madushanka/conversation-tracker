@@ -73,6 +73,14 @@ const canGenerateFields = computed(
 );
 
 const canCollapseResponse = computed(() => isLongResponse(responseText.value));
+const responseCharacterCount = computed(() => responseText.value.length);
+
+function clearResponse(): void {
+    responseText.value = '';
+    uploadedFileName.value = '';
+    errorMessage.value = '';
+    responseOpen.value = true;
+}
 
 function isLongResponse(value: string): boolean {
     return (
@@ -345,7 +353,53 @@ async function generateFields(): Promise<void> {
                     </p>
 
                     <Collapsible v-model:open="responseOpen" class="space-y-2">
-                        <CollapsibleTrigger v-if="canCollapseResponse" as-child>
+                        <div
+                            v-if="canCollapseResponse && !responseOpen"
+                            role="status"
+                            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success-border bg-success-muted px-3 py-2 text-xs text-success-foreground"
+                            data-ai-response-summary
+                        >
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <CheckIcon
+                                    class="size-3.5 shrink-0 text-success"
+                                    aria-hidden="true"
+                                />
+                                Response ready — {{ responseCharacterCount }}
+                                characters. Collapsed so the buttons stay in
+                                view.
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="h-7 gap-1"
+                                    data-ai-response-toggle
+                                    @click="responseOpen = true"
+                                >
+                                    <ChevronDownIcon
+                                        class="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    Show response
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="h-7 text-muted-foreground"
+                                    data-ai-response-clear
+                                    @click="clearResponse"
+                                >
+                                    Clear
+                                </Button>
+                            </span>
+                        </div>
+
+                        <CollapsibleTrigger
+                            v-if="canCollapseResponse && responseOpen"
+                            as-child
+                        >
                             <Button
                                 type="button"
                                 variant="ghost"
@@ -354,20 +408,10 @@ async function generateFields(): Promise<void> {
                                 data-ai-response-toggle
                             >
                                 <ChevronUpIcon
-                                    v-if="responseOpen"
                                     class="size-3.5"
                                     aria-hidden="true"
                                 />
-                                <ChevronDownIcon
-                                    v-else
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{
-                                    responseOpen
-                                        ? 'Collapse pasted response'
-                                        : 'Show pasted response'
-                                }}
+                                Collapse pasted response
                             </Button>
                         </CollapsibleTrigger>
 

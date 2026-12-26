@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
                     <!-- The server builds this safe answer with <mark>. -->
                     <div
                         ref="answerText"
-                        class="mt-1 text-lg break-words [&_mark]:rounded [&_mark]:bg-primary/15 [&_mark]:px-0.5 [&_mark]:font-semibold [&_mark]:text-foreground [&_mark]:underline [&_mark]:decoration-2 [&_mark]:underline-offset-2"
+                        class="mt-1 text-lg break-words [&_mark]:rounded [&_mark]:bg-primary/15 [&_mark]:px-0.5 [&_mark]:font-semibold [&_mark]:text-foreground [&_mark]:underline [&_mark]:decoration-2 [&_mark]:underline-offset-2 [&_p:has(+ul)]:mt-3"
                         :class="
                             isNote
                                 ? 'max-h-80 overflow-y-auto focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'

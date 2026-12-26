@@ -415,7 +415,7 @@ function handleFocusOut(event: FocusEvent): void {
                         >
                             Bold key part for Review
                         </Badge>
-                        <p class="font-medium break-words">
+                        <p class="font-medium break-words [&_p:has(+ul)]:mt-3">
                             <span
                                 v-if="entry.text.formatted"
                                 v-html="entry.text.value"

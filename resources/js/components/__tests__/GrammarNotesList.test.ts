@@ -11,7 +11,9 @@ let wrapper: ReturnType<typeof mountNotes> | null = null;
 function animationFrame(): Promise<void> {
     return new Promise((resolve) => {
         requestAnimationFrame(() => {
-            resolve();
+            requestAnimationFrame(() => {
+                resolve();
+            });
         });
     });
 }
@@ -156,6 +158,20 @@ describe('notes', () => {
         await component.vm.$nextTick();
 
         expect(component.emitted('update:notes')?.at(-1)?.[0]).toEqual([]);
+    });
+
+    it('tags a note whose AI key part still needs to be bolded', () => {
+        const component = mountNotes([
+            {
+                id: 'n1',
+                html: '<p>Use the past simple.</p>',
+                needsBold: true,
+            },
+            { id: 'n2', html: '<p>Use the <strong>past simple</strong>.</p>' },
+        ]);
+
+        expect(component.text()).toContain('Bold key part for Review');
+        expect(component.findAll('[data-slot="badge"]')).toHaveLength(1);
     });
 
     it('keeps a note that holds something', async () => {

@@ -7,6 +7,7 @@ import GrammarNotesList from '@/components/GrammarNotesList.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import SectionLabel from '@/components/SectionLabel.vue';
 import SpeechPlayButton from '@/components/SpeechPlayButton.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { attentionNoteId } from '@/lib/attention';
 import { focusElementById } from '@/lib/dom';
@@ -406,7 +407,15 @@ function handleFocusOut(event: FocusEvent): void {
                         :key="entryIndex"
                         class="rounded-lg border bg-muted/20 px-3 py-2.5 text-sm leading-relaxed"
                     >
-                        <p class="font-medium break-words">
+                        <Badge
+                            v-if="entry.needsBold"
+                            variant="warning"
+                            class="mb-1.5"
+                            title="Bold 1–4 words in this note so it can be used in Review."
+                        >
+                            Bold key part for Review
+                        </Badge>
+                        <p class="font-medium break-words [&_p:has(+ul)]:mt-3">
                             <span
                                 v-if="entry.text.formatted"
                                 v-html="entry.text.value"

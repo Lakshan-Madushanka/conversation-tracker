@@ -11,6 +11,7 @@ import {
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowLeftIcon,
+    BracesIcon,
     CheckIcon,
     ChevronDownIcon,
     ChevronUpIcon,
@@ -23,6 +24,7 @@ import {
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import BackToLibrary from '@/components/BackToLibrary.vue';
+import AiAssistedCreationPanel from '@/components/AiAssistedCreationPanel.vue';
 import AiFeedbackPanel from '@/components/AiFeedbackPanel.vue';
 import AnswerRecorder from '@/components/AnswerRecorder.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -32,6 +34,7 @@ import FinishSessionSummary from '@/components/FinishSessionSummary.vue';
 import GuidedReview from '@/components/GuidedReview.vue';
 import GuidedStep from '@/components/GuidedStep.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ParseJsonQuestionsDialog from '@/components/ParseJsonQuestionsDialog.vue';
 import QuestionCard from '@/components/QuestionCard.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import RolePlayPanel from '@/components/RolePlayPanel.vue';
@@ -82,6 +85,11 @@ import {
 } from '@/lib/guided';
 import type { GuidedView } from '@/lib/guided';
 import { feedbackFromAi, overallFeedbackFromAi } from '@/lib/ai-feedback';
+import type {
+    AiTopicUpdate,
+    MappedQuestionFields,
+    QuestionJsonImportResult,
+} from '@/lib/ai-session-template';
 import {
     AiModeError,
     aiOffer,
@@ -263,6 +271,20 @@ function applyAutofill(
     values: FeedbackValues,
 ): void {
     question.feedback = values;
+
+    const needingBold = values.grammar_note.filter(
+        (note) => note.needsBold === true,
+    ).length;
+
+    if (needingBold === 1) {
+        toast.warning(
+            'AI feedback added. 1 grammar note needs a bold key part before it can be used in Review.',
+        );
+    } else if (needingBold > 1) {
+        toast.warning(
+            `AI feedback added. ${needingBold} grammar notes need a bold key part before they can be used in Review.`,
+        );
+    }
 }
 
 /** The card holds the lock, so a reload reads it back from the saved row. */
@@ -937,6 +959,171 @@ function addQuestion(): void {
     });
 }
 
+/**
+ * AI-Assisted Creation costs no credits because the learner uses an external AI,
+ * so it follows Premium access (`inAiMode`) rather than credit balance.
+ */
+const aiTemplateAllowed = computed(() => inAiMode(props.ai));
+const aiTemplateOpen = ref(false);
+const aiTemplateWarningOpen = ref(false);
+const pendingAiTemplateTarget = ref<'session' | 'guided'>('session');
+
+const hasFilledQuestions = computed(() =>
+    questions.value.some((question) => questionHasContent(question)),
+);
+
+function openAiTemplate(target: 'session' | 'guided' = 'session'): void {
+    if (!aiTemplateAllowed.value) {
+        return;
+    }
+
+    if (hasFilledQuestions.value) {
+        pendingAiTemplateTarget.value = target;
+        aiTemplateWarningOpen.value = true;
+
+        return;
+    }
+
+    if (target === 'guided') {
+        guidedAiTemplateOpen.value = true;
+    } else {
+        aiTemplateOpen.value = true;
+    }
+}
+
+function confirmOpenAiTemplate(): void {
+    aiTemplateWarningOpen.value = false;
+
+    if (!aiTemplateAllowed.value) {
+        return;
+    }
+
+    if (pendingAiTemplateTarget.value === 'guided') {
+        guidedAiTemplateOpen.value = true;
+    } else {
+        aiTemplateOpen.value = true;
+    }
+}
+
+function cancelOpenAiTemplate(): void {
+    aiTemplateWarningOpen.value = false;
+}
+
+const canAddAiTemplate = computed(
+    () =>
+        aiTemplateAllowed.value &&
+        (!atLimit.value ||
+            questions.value.some((question) => !questionHasContent(question))),
+);
+
+watch(canAddAiTemplate, (enabled) => {
+    if (!enabled) {
+        aiTemplateOpen.value = false;
+        aiTemplateWarningOpen.value = false;
+    }
+});
+
+function applyTopicUpdate(topicUpdate?: AiTopicUpdate): void {
+    if (topicUpdate === undefined) {
+        return;
+    }
+
+    const previousTopic = topic.value.trim();
+    const nextTopic = topicUpdate.topic.trim();
+
+    if (nextTopic === '' || nextTopic === previousTopic) {
+        return;
+    }
+
+    const tag = topicUpdate.tag ?? (previousTopic === '' ? 'new' : 'corrected');
+    topic.value = nextTopic;
+
+    if (tag === 'new') {
+        toast.info(`Topic set to "${nextTopic}".`);
+    } else if (tag === 'clarified') {
+        toast.info(`Topic updated to "${nextTopic}" to make it clearer.`);
+    } else {
+        toast.info(`Topic corrected to "${nextTopic}".`);
+    }
+}
+
+interface ApplyQuestionFieldsResult {
+    targetIndex: number | null;
+    addedCount: number;
+    limitSkipped: number;
+}
+
+function populateQuestion(
+    question: PracticeQuestionForm,
+    fields: MappedQuestionFields,
+): void {
+    question.question_html = fields.question_html;
+    question.answer_html = fields.answer_html;
+    question.feedback_html = fields.feedback_html;
+    question.feedback = fields.feedback;
+    opened.value.add(question.uid);
+    collapsed.value.delete(question.uid);
+}
+
+function applyAiTemplates(
+    items: MappedQuestionFields[],
+    topicUpdate?: AiTopicUpdate,
+): ApplyQuestionFieldsResult {
+    if (items.length === 0) {
+        return { targetIndex: null, addedCount: 0, limitSkipped: 0 };
+    }
+
+    applyTopicUpdate(topicUpdate);
+
+    const remaining = [...items];
+    let targetIndex: number | null = null;
+    let addedCount = 0;
+
+    // Reuse the first empty question card so a new session does not keep a blank slot.
+    const emptyIndex = questions.value.findIndex(
+        (question) => !questionHasContent(question),
+    );
+
+    if (emptyIndex !== -1) {
+        const first = remaining.shift()!;
+        const target = questions.value[emptyIndex]!;
+        populateQuestion(target, first);
+        targetIndex = emptyIndex;
+        addedCount += 1;
+    }
+
+    let skipped = 0;
+
+    for (const item of remaining) {
+        if (questions.value.length >= MAX_QUESTIONS) {
+            skipped += 1;
+            continue;
+        }
+
+        const created: PracticeQuestionForm = {
+            uid: nextUid(),
+            question_html: item.question_html,
+            answer_html: item.answer_html,
+            feedback_html: item.feedback_html,
+            feedback: item.feedback,
+        };
+
+        questions.value.push(created);
+        opened.value.add(created.uid);
+        collapsed.value.delete(created.uid);
+        targetIndex ??= questions.value.length - 1;
+        addedCount += 1;
+    }
+
+    if (skipped > 0) {
+        toast.warning(
+            `Only the first ${addedCount} questions were added because a session can hold up to ${MAX_QUESTIONS} questions.`,
+        );
+    }
+
+    return { targetIndex, addedCount, limitSkipped: skipped };
+}
+
 function removeQuestion(index: number): void {
     // A session always keeps at least one question card.
     if (questions.value.length <= 1) {
@@ -1300,6 +1487,146 @@ const guidedQuestionForm = computed(
             Math.min(guidedQuestion.value, questions.value.length - 1)
         ]!,
 );
+
+const guidedQuestionEmpty = computed(
+    () => !questionHasContent(guidedQuestionForm.value),
+);
+
+const guidedCanUseAiTemplate = computed(
+    () => aiTemplateAllowed.value && guidedQuestionEmpty.value,
+);
+
+const guidedAiTemplateOpen = ref(false);
+
+watch(guidedCanUseAiTemplate, (enabled) => {
+    if (!enabled) {
+        guidedAiTemplateOpen.value = false;
+    }
+});
+
+watch(guidedQuestion, () => {
+    guidedAiTemplateOpen.value = false;
+});
+
+function applyGuidedAiTemplates(
+    items: MappedQuestionFields[],
+    topicUpdate?: AiTopicUpdate,
+): void {
+    const { targetIndex } = applyAiTemplates(items, topicUpdate);
+    guidedAiTemplateOpen.value = false;
+    moveTo({ question: targetIndex ?? guidedQuestion.value, view: 'review' });
+}
+
+/* ----------------------------------------------------------------------- */
+/* Parse from JSON: Premium only, for the whole session or one empty card. */
+/* ----------------------------------------------------------------------- */
+
+type JsonParseTarget =
+    | { scope: 'session' }
+    | { scope: 'question'; uid: string; guided: boolean };
+
+const jsonParseAllowed = computed(() => aiTemplateAllowed.value);
+const jsonParseOpen = ref(false);
+const jsonParseTarget = ref<JsonParseTarget>({ scope: 'session' });
+const jsonParseMode = computed<'many' | 'single'>(() =>
+    jsonParseTarget.value.scope === 'session' ? 'many' : 'single',
+);
+const jsonParseUid = computed(() =>
+    jsonParseTarget.value.scope === 'session'
+        ? 'session'
+        : jsonParseTarget.value.uid,
+);
+const jsonParseExistingHtmls = computed(() =>
+    questions.value.map((question) => question.question_html),
+);
+
+watch(jsonParseAllowed, (enabled) => {
+    if (!enabled) {
+        jsonParseOpen.value = false;
+    }
+});
+
+function openSessionJsonParse(): void {
+    if (!jsonParseAllowed.value || !canAddAiTemplate.value) {
+        return;
+    }
+
+    jsonParseTarget.value = { scope: 'session' };
+    jsonParseOpen.value = true;
+}
+
+function openQuestionJsonParse(uid: string, fromGuided = false): void {
+    if (!jsonParseAllowed.value) {
+        return;
+    }
+
+    const target = questions.value.find((question) => question.uid === uid);
+
+    if (target === undefined || questionHasContent(target)) {
+        return;
+    }
+
+    jsonParseTarget.value = { scope: 'question', uid, guided: fromGuided };
+    jsonParseOpen.value = true;
+}
+
+function applyJsonImport(result: QuestionJsonImportResult): void {
+    if (result.items.length === 0) {
+        return;
+    }
+
+    const target = jsonParseTarget.value;
+
+    if (target.scope === 'session') {
+        const outcome = applyAiTemplates(result.items, result.topicUpdate);
+
+        if (outcome.addedCount > 0) {
+            const duplicateNote =
+                result.skippedDuplicates > 0
+                    ? ` ${result.skippedDuplicates} ${result.skippedDuplicates === 1 ? 'duplicate was' : 'duplicates were'} skipped.`
+                    : '';
+            toast.success(
+                `${outcome.addedCount} ${outcome.addedCount === 1 ? 'question' : 'questions'} added from JSON.${duplicateNote}`,
+            );
+        }
+
+        jsonParseOpen.value = false;
+
+        return;
+    }
+
+    const question = questions.value.find(
+        (candidate) => candidate.uid === target.uid,
+    );
+
+    jsonParseOpen.value = false;
+
+    if (question === undefined) {
+        toast.error('That question is no longer in this session.');
+
+        return;
+    }
+
+    const first = result.items[0];
+
+    if (first === undefined) {
+        return;
+    }
+
+    applyTopicUpdate(result.topicUpdate);
+    populateQuestion(question, first);
+    toast.success('1 question populated from JSON.');
+
+    if (target.guided && guided.value) {
+        const targetIndex = questions.value.findIndex(
+            (candidate) => candidate.uid === target.uid,
+        );
+        moveTo({
+            question: targetIndex === -1 ? guidedQuestion.value : targetIndex,
+            view: 'review',
+        });
+    }
+}
 
 /** Whether this step's answer is the one waiting for feedback. */
 const guidedGeneratingFeedback = computed(
@@ -1839,6 +2166,39 @@ onBeforeUnmount(() => {
                         "
                     />
                     <div class="flex flex-wrap items-center gap-2">
+                        <Button
+                            v-if="aiTemplateAllowed && guidedQuestionEmpty"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-8 gap-1.5 text-xs"
+                            title="Generate an AI role-play template"
+                            :aria-expanded="guidedAiTemplateOpen"
+                            data-guided-ai-template-toggle
+                            @click="openAiTemplate('guided')"
+                        >
+                            <SparklesIcon class="size-3.5" aria-hidden="true" />
+                            AI Template
+                        </Button>
+                        <Button
+                            v-if="jsonParseAllowed && guidedQuestionEmpty"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-8 gap-1.5 text-xs"
+                            title="Parse a question from JSON"
+                            aria-haspopup="dialog"
+                            data-guided-parse-json-toggle
+                            @click="
+                                openQuestionJsonParse(
+                                    guidedQuestionForm.uid,
+                                    true,
+                                )
+                            "
+                        >
+                            <BracesIcon class="size-3.5" aria-hidden="true" />
+                            Parse from JSON
+                        </Button>
                         <UnlockQuestionButton
                             v-if="
                                 guidedQuestionForm.aiLocked === true ||
@@ -1856,6 +2216,16 @@ onBeforeUnmount(() => {
                             :target="guidedQuestionTarget"
                         />
                     </div>
+                    <AiAssistedCreationPanel
+                        v-if="guidedCanUseAiTemplate"
+                        v-model:open="guidedAiTemplateOpen"
+                        :uid="guidedQuestionForm.uid"
+                        @apply="
+                            (fields, topicUpdate) =>
+                                applyGuidedAiTemplates([fields], topicUpdate)
+                        "
+                        @apply-many="applyGuidedAiTemplates"
+                    />
                     <p
                         v-if="
                             errorFor(
@@ -2098,6 +2468,53 @@ onBeforeUnmount(() => {
                             Add question
                         </Button>
 
+                        <Button
+                            v-if="aiTemplateAllowed"
+                            type="button"
+                            variant="outline"
+                            :disabled="!canAddAiTemplate"
+                            :title="
+                                !canAddAiTemplate
+                                    ? 'A session can hold up to 50 questions. Remove one to add another.'
+                                    : 'Generate AI role-play questions for this session'
+                            "
+                            :aria-expanded="aiTemplateOpen"
+                            data-ai-template-toggle
+                            @click="openAiTemplate('session')"
+                        >
+                            <SparklesIcon aria-hidden="true" />
+                            AI Template
+                        </Button>
+
+                        <Button
+                            v-if="jsonParseAllowed"
+                            type="button"
+                            variant="outline"
+                            :disabled="!canAddAiTemplate"
+                            :title="
+                                !canAddAiTemplate
+                                    ? 'A session can hold up to 50 questions. Remove one to add another.'
+                                    : 'Parse questions from JSON'
+                            "
+                            aria-haspopup="dialog"
+                            data-parse-json-toggle
+                            @click="openSessionJsonParse"
+                        >
+                            <BracesIcon aria-hidden="true" />
+                            Parse from JSON
+                        </Button>
+
+                        <AiAssistedCreationPanel
+                            v-if="canAddAiTemplate"
+                            v-model:open="aiTemplateOpen"
+                            uid="session"
+                            @apply="
+                                (fields, topicUpdate) =>
+                                    applyAiTemplates([fields], topicUpdate)
+                            "
+                            @apply-many="applyAiTemplates"
+                        />
+
                         <!-- On long sessions, one control opens or shrinks every
                             card at once. -->
                         <template v-if="collapsible">
@@ -2270,6 +2687,9 @@ onBeforeUnmount(() => {
                                     @generate-feedback="
                                         requestGenerateFeedback(question)
                                     "
+                                    @parse-json="
+                                        openQuestionJsonParse(question.uid)
+                                    "
                                     @remove="requestRemove(index)"
                                 />
 
@@ -2345,6 +2765,7 @@ onBeforeUnmount(() => {
                             @generate-feedback="
                                 requestGenerateFeedback(question)
                             "
+                            @parse-json="openQuestionJsonParse(question.uid)"
                             @remove="requestRemove(index)"
                         />
                     </div>
@@ -2409,6 +2830,30 @@ onBeforeUnmount(() => {
             cancel-label="Cancel"
             @confirm="confirmGenerateFeedback"
             @cancel="cancelGenerateFeedback"
+        />
+
+        <!-- AI Template starts a fresh external role-play rather than continuing
+            an existing session, so warn before opening when any question has content. -->
+        <ConfirmDialog
+            v-if="aiTemplateAllowed"
+            v-model:open="aiTemplateWarningOpen"
+            variant="warning"
+            title="Use AI Template on an existing conversation?"
+            description="This feature is intended for starting a new conversation only. Using it here will not continue the current role-play - instead, it will start a new one, so you may receive the same or similar questions."
+            confirm-label="Continue anyway"
+            cancel-label="Cancel"
+            @confirm="confirmOpenAiTemplate"
+            @cancel="cancelOpenAiTemplate"
+        />
+
+        <ParseJsonQuestionsDialog
+            v-if="jsonParseAllowed"
+            v-model:open="jsonParseOpen"
+            :uid="jsonParseUid"
+            :mode="jsonParseMode"
+            :existing-question-htmls="jsonParseExistingHtmls"
+            :current-topic="topic"
+            @apply="applyJsonImport"
         />
     </div>
 </template>

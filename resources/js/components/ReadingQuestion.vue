@@ -419,7 +419,7 @@ function detailSpeechTarget(
                         >
                             <div
                                 :id="`${entryKey(section, entryIndex)}-text`"
-                                class="min-w-0 flex-1"
+                                class="min-w-0 flex-1 [&_p:has(+ul)]:mt-3"
                                 data-speech-text
                             >
                                 <span

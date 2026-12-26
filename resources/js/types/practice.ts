@@ -63,6 +63,8 @@ export type PhraseEntry = {
 export interface GrammarNote {
     id: string;
     html: string;
+    /** Set on a just-filled AI note whose key part could not be bolded. */
+    needsBold?: boolean;
 }
 
 /**

@@ -277,7 +277,7 @@ function toggleOrderedList(): void {
             :class="
                 isInline
                     ? '[&_.ProseMirror]:break-words [&_p]:my-0'
-                    : '[&_.ProseMirror]:break-words [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5'
+                    : '[&_.ProseMirror]:break-words [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:has(+ul)]:mt-3 [&_p:last-child]:mb-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5'
             "
         />
     </div>

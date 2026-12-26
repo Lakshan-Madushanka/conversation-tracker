@@ -137,7 +137,7 @@ final readonly class SubscribersOverview
             $query->where('created_at', '<=', $to->endOfDay());
         }
 
-        return (string) ($query->sum('ai_charge') ?? '0');
+        return (string) $query->sum('ai_charge');
     }
 
     private function netNegativeCount(?CarbonImmutable $from, ?CarbonImmutable $to): int

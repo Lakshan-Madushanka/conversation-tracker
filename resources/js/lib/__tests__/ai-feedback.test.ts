@@ -50,7 +50,12 @@ describe('the boxes the model filled', () => {
                         example: 'It is a long way.',
                     },
                 ],
-                grammar_notes: ['Say the past form of an irregular verb.'],
+                grammar_notes: [
+                    {
+                        html: '<p>Say the <strong>past form</strong> of an irregular verb.</p>',
+                        needs_bold: false,
+                    },
+                ],
                 natural_version: 'I went there yesterday.',
             }),
         );
@@ -71,7 +76,8 @@ describe('the boxes the model filled', () => {
             example_html: 'It is a long way.',
         });
         expect(values.grammar_note[0]).toMatchObject({
-            html: 'Say the past form of an irregular verb.',
+            html: '<p>Say the <strong>past form</strong> of an irregular verb.</p>',
+            needsBold: false,
         });
         expect(values.natural_version).toBe('<p>I went there yesterday.</p>');
     });
@@ -104,7 +110,12 @@ describe('the boxes the model filled', () => {
                         example: 'It is <b>far</b>.',
                     },
                 ],
-                grammar_notes: ['Use <b>past</b> tense.'],
+                grammar_notes: [
+                    {
+                        html: '<p>Use &lt;b&gt;past&lt;/b&gt; tense.</p>',
+                        needs_bold: true,
+                    },
+                ],
                 natural_version: 'I would <b>have</b> gone.',
             }),
         );
@@ -125,8 +136,9 @@ describe('the boxes the model filled', () => {
             example_html: 'It is &lt;b&gt;far&lt;/b&gt;.',
         });
         expect(values.grammar_note[0].html).toBe(
-            'Use &lt;b&gt;past&lt;/b&gt; tense.',
+            '<p>Use &lt;b&gt;past&lt;/b&gt; tense.</p>',
         );
+        expect(values.grammar_note[0].needsBold).toBe(true);
         expect(values.natural_version).toBe(
             '<p>I would &lt;b&gt;have&lt;/b&gt; gone.</p>',
         );

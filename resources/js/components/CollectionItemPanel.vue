@@ -335,7 +335,7 @@ function seeOriginal(event: MouseEvent): void {
 
                     <div
                         ref="noteText"
-                        class="text-sm leading-relaxed [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6"
+                        class="text-sm leading-relaxed [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:has(+ul)]:mt-3 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6"
                         v-html="noteItem.html"
                     ></div>
 
